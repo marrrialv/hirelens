@@ -103,8 +103,17 @@ export interface Database {
  *    degree. Asserting a qualification someone does not have is the worst
  *    error this product can make, and every stored analysis that hit it needs
  *    rebuilding.
+ * 13: recommendations carry the requirement they are about. The analysis page
+ *    used to recover that pairing by searching the recommendation's own prose
+ *    for a requirement's name and taking the longest match — but that prose
+ *    quotes the listing's whole sentence and lists every affected skill, so it
+ *    routinely picked a requirement the advice had nothing to do with. Stored
+ *    analyses render "Move PostgreSQL out of your skills list" under the
+ *    heading *data modelling*, and the data-modelling advice under *NATS or
+ *    comparable streaming platform*. Anyone following their plan edits the
+ *    wrong line of their CV, so every stored analysis needs rebuilding.
  */
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const DATA_FILE = path.join(DATA_DIR, "hirelens.json");

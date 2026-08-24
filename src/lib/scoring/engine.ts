@@ -1106,6 +1106,11 @@ function gapFromDimension(dimension: DimensionScore): string | null {
 interface ImprovementSeed {
   dimension: DimensionKey;
   title: string;
+  /**
+   * The `canonical` of the requirement row this seed was built from, when it
+   * was built from one. See the note on `Improvement.requirement`.
+   */
+  requirement?: string | null;
   /** The exact CV section or requirement this applies to. */
   where: string;
   /** The candidate's current wording, when a specific line is being changed. */
@@ -1206,6 +1211,7 @@ export function buildImprovements(
     {
       dimension: "skills",
       title: `Move ${topUnproven?.skill ?? "a claimed skill"} out of your skills list and into a role`,
+      requirement: topUnproven?.canonical ?? null,
       where: relocationTarget?.locator ?? "Skills section",
       current: relocationTarget,
       why: `The listing states “${truncate(topUnproven?.requirement.quote ?? "", 90)}”. ${list(unproven.map((row) => row.skill))} ${unproven.length === 1 ? "appears" : "appear"} in your skills section only — no role bullet demonstrates ${unproven.length === 1 ? "it" : "them"}. A skills list is a claim; a role bullet is evidence, and screening weights the two very differently.`,
@@ -1223,6 +1229,7 @@ export function buildImprovements(
     {
       dimension: "skills",
       title: `Add a second ${topPartial?.skill ?? "core skill"} example`,
+      requirement: topPartial?.canonical ?? null,
       where: topPartial?.candidateEvidence[0]?.locator ?? "Experience section",
       current: topPartial?.candidateEvidence[0] ?? null,
       why: `${topPartial?.skill} is required here — the listing says “${truncate(topPartial?.requirement.quote ?? "", 90)}”. Your CV evidences it exactly once, in “${truncate(topPartial?.candidateEvidence[0]?.quote ?? "", 80)}”, which reads as exposure rather than depth.`,
@@ -1276,6 +1283,7 @@ export function buildImprovements(
     {
       dimension: "skills",
       title: `Decide how to handle the ${topMissing?.skill ?? "missing requirement"} gap`,
+      requirement: topMissing?.canonical ?? null,
       where: "Cover note, or the role where you have closest experience",
       current: null,
       why: `The listing states “${truncate(topMissing?.requirement.quote ?? "", 90)}”. ${list(missingRequired.map((row) => row.skill))} ${missingRequired.length === 1 ? "is a stated requirement with no evidence" : "are stated requirements with no evidence"} anywhere in your CV — not in a role, a project, or your skills list.`,
@@ -1336,6 +1344,8 @@ export function buildImprovements(
     return {
       rank: index + 1,
       title: entry.seed.title,
+      // Identity, not a guess — see the note on `Improvement.requirement`.
+      requirement: entry.seed.requirement ?? null,
       where: entry.seed.where,
       current: entry.seed.current,
       why: entry.seed.why,

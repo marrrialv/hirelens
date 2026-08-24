@@ -320,6 +320,25 @@ export interface SkillMatchRow {
 export interface Improvement {
   rank: number;
   title: string;
+  /**
+   * The `canonical` of the requirement this recommendation is about, when it is
+   * about one. Null for advice that is not tied to a single requirement —
+   * quantifying bullets, mirroring responsibilities, domain framing.
+   *
+   * This exists so the analysis page can join a recommendation to its
+   * requirement by identity. It used to recover the pairing by searching the
+   * recommendation's own prose for a requirement's name, which reliably picked
+   * the wrong one: `why` quotes the listing's whole sentence and lists every
+   * affected skill, so the text contains names belonging to other requirements.
+   * On a normal backend listing that filed "Move PostgreSQL out of your skills
+   * list" under *data modelling* and "Decide how to handle the data modelling
+   * gap" under *NATS or comparable streaming platform* — both wrong, and a
+   * reader following the plan edits the wrong line of their CV.
+   *
+   * The builder always knows which row it is describing. Carrying it costs one
+   * field and removes the guess entirely.
+   */
+  requirement: string | null;
   /** WHERE — the exact CV section or requirement affected. */
   where: string;
   /** The candidate's existing wording, when this replaces a specific line. */

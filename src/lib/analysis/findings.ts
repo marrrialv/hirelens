@@ -167,46 +167,52 @@ function condense(text: string, limit = 180): string {
  * because that is where `delta` and `effortMinutes` live — the two numbers that
  * make a finding actionable rather than merely true.
  *
- * The join is by substring rather than equality: improvement titles are written
- * as instructions ("Decide how to handle the GCP gap"), so an equality test
- * against `row.skill` never matched, and every finding silently lost its points
- * and its effort estimate. Longest match wins so "data modelling skills" beats a
- * shorter substring of itself.
+ * The join is by identity. `Improvement.requirement` carries the `canonical` of
+ * the row the engine built that recommendation from, so pairing them is a map
+ * lookup rather than a guess about what the prose is referring to.
  */
 export function buildFindings(analysis: AnalysisResult): Finding[] {
   /*
-   * Each improvement attaches to exactly one requirement.
+   * Each improvement attaches to exactly one requirement, by identity.
    *
-   * The first version asked, per row, "which improvements mention me?" — and
-   * because improvement prose quotes the listing, one improvement matched a
-   * dozen rows. Every one of them then inherited the same delta, the same
-   * effort estimate and the same action text. On a real analysis that rendered
-   * eleven findings all worth +8, all carrying advice about a different
-   * requirement, and a plan claiming +24 points against a ceiling of +8 — two
-   * numbers on one screen contradicting each other.
+   * This was a text search, and it was wrong in a way that reached every user.
+   * It matched an improvement to a row by looking for the row's skill name
+   * inside the improvement's own `title + why`, then picked the *longest*
+   * match. But `why` quotes the listing's whole sentence and enumerates every
+   * affected skill — "The listing states 'Solid grounding in PostgreSQL and
+   * data modelling'. PostgreSQL, gRPC and Terraform appear in your skills
+   * section only" — so the haystack is full of names belonging to other
+   * requirements, and the longest one wins regardless of what the advice is
+   * actually about.
    *
-   * Inverting the loop fixes it. Each improvement claims its single best row —
-   * longest matching skill name wins, so "data modelling skills" beats a
-   * shorter substring of itself — and a row already claimed is not claimed
-   * again. Rows with no improvement fall back to their own `pointsAvailable`
-   * and `advice`, both of which are computed per row and are already correct.
+   * On an ordinary backend listing that produced:
+   *
+   *   "Move PostgreSQL out of your skills list"   -> filed under  data modelling
+   *   "Decide how to handle the data modelling gap" -> filed under  NATS or comparable…
+   *
+   * Both wrong, and both rendered under a heading naming a different
+   * requirement — so a reader following the plan edits the wrong line of their
+   * CV. That is the product's core promise failing silently.
+   *
+   * The engine always knew which row it was describing; it just wasn't saying.
+   * Now it does, and the pairing is a lookup. Rows with no improvement fall
+   * back to their own `pointsAvailable` and `advice`, which are computed per
+   * row and were always correct.
+   *
+   * `takenRows` still guards one-to-one: two seeds can name the same row when a
+   * requirement is both unproven and partial, and the larger delta should win.
    */
   const claimed = new Map<string, (typeof analysis.improvements)[number]>();
   const takenRows = new Set<string>();
+  const rowsByCanonical = new Map(analysis.skillRows.map((row) => [row.canonical, row]));
 
   for (const improvement of [...analysis.improvements].sort((a, b) => b.delta - a.delta)) {
-    const haystack = `${improvement.title} ${improvement.why}`.toLowerCase();
-    const match = analysis.skillRows
-      .filter(
-        (row) =>
-          !takenRows.has(row.canonical) &&
-          row.skill.length >= 3 &&
-          haystack.includes(row.skill.toLowerCase()),
-      )
-      .sort((a, b) => b.skill.length - a.skill.length)[0];
-    if (!match) continue;
-    claimed.set(match.canonical, improvement);
-    takenRows.add(match.canonical);
+    const canonical = improvement.requirement;
+    if (!canonical) continue;
+    if (takenRows.has(canonical)) continue;
+    if (!rowsByCanonical.has(canonical)) continue;
+    claimed.set(canonical, improvement);
+    takenRows.add(canonical);
   }
 
   const findings: Finding[] = [];
