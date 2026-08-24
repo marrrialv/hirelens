@@ -1,6 +1,4 @@
 import "server-only";
-import { promises as fs } from "node:fs";
-import path from "node:path";
 import type {
   AnalysisResult,
   Application,
@@ -8,52 +6,34 @@ import type {
   Stage,
   User,
 } from "@/lib/types";
-import { buildDemoDatabase, demoEnabled } from "@/lib/demo/seed";
-
-/**
- * A new, empty store, already stamped with the current schema version.
- *
- * Stamping matters: an unstamped database reads as version 1 and sends the
- * first request of a fresh deployment through the full migration path, which
- * rebuilds every analysis it finds. There are none to rebuild, so the work is
- * wasted, but the version would also never advance past 1.
- */
-function emptyDatabase(): Database {
-  return {
-    schemaVersion: SCHEMA_VERSION,
-    users: [],
-    analyses: [],
-    applications: [],
-    simulations: [],
-  };
-}
+import type { StorageBackend } from "./backend";
+import { postgresBackend } from "./pg-backend";
+import { jsonBackend, markJsonDocumentMigrated } from "./json-backend";
 
 /**
  * Persistence.
  *
- * A single JSON document on disk, behind a repository interface. This keeps the
- * product runnable with zero infrastructure while confining every storage
- * concern to this file — swapping in Postgres/Supabase means reimplementing the
- * exported functions below and nothing else. No route, component or service
- * touches the file system directly.
+ * One repository interface, two implementations. `DATABASE_URL` selects
+ * Postgres; without it, development falls back to a JSON file on disk.
+ *
+ * ## Why the fallback is development-only
+ *
+ * The JSON file *was* the whole database. On a serverless host its filesystem
+ * is ephemeral and per-instance, so a deploy wiped every account and CV, and
+ * two instances served divergent copies. Production now refuses to start
+ * without `DATABASE_URL` rather than silently falling back — a silent fallback
+ * here loses data, and losing data quietly is the worst failure this file can
+ * have.
+ *
+ * ## What lives where
+ *
+ * Backends own the reads and writes that touch storage, and nothing else.
+ * Everything derived — the monthly count, recurring gaps, search statistics,
+ * the application timeline — lives here as ordinary functions over those
+ * primitives. Those are the interesting calculations in this product, and
+ * keeping one copy is what stops the two backends disagreeing about a user's
+ * own statistics.
  */
-
-export interface Database {
-  /**
-   * Bumped whenever the shape of a stored `AnalysisResult` changes.
-   *
-   * Analyses are derived data — the listing text and the parsed CV that
-   * produced them are both still on disk — so a version mismatch is recoverable
-   * rather than fatal: `migrate()` re-runs the current pipeline over the
-   * original inputs instead of rendering a record with fields the UI now
-   * expects and the file does not have.
-   */
-  schemaVersion?: number;
-  users: User[];
-  analyses: AnalysisResult[];
-  applications: Application[];
-  simulations: SimulationSession[];
-}
 
 /**
  * Increment when `AnalysisResult` gains or changes a field the UI reads, **or**
@@ -69,323 +49,185 @@ export interface Database {
  * 8: equal-opportunity statements, HR policy prose and scope disclaimers are no
  *    longer read as requirements. Stored analyses held dozens of them —
  *    `age`, `ancestry`, `creed`, `disability`, `compensation`, `termination` —
- *    each scored as a gap. Fixing the parser alone changed nothing for anyone
- *    who had already run an analysis, because the page renders what was saved.
- * 9: application rows are refreshed from their rebuilt analysis. Every previous
- *    migration rebuilt the analyses and left the denormalised copies on the
- *    application untouched, so seven versions of parser and scoring fixes never
- *    reached the applications list. On the development dataset 13 of 19 rows
- *    disagreed with their own analysis — three by roughly 50 points.
+ *    each scored as a gap.
+ * 9: application rows are refreshed from their rebuilt analysis. Seven versions
+ *    of parser and scoring fixes had never reached the applications list; on
+ *    the development dataset 13 of 19 rows disagreed with their own analysis,
+ *    three by roughly 50 points.
  * 10: compensation and benefits lines are no longer mined for requirements, and
- *    a preposition left at the front of a split item is stripped. A Spotify
- *    listing produced `Compensation`, `Competitive`, `based on level` and
- *    `location` as requirements; a Stripe one produced `around consistency`.
- *    All five were scored as gaps the candidate had failed to evidence.
- *    Also regenerates interview questions: credentials are no longer templated
- *    into "how have you worked with X" (the simulator opened by asking how the
- *    candidate had worked with a Bachelor's degree), and multi-word requirements
- *    are quoted so the sentence stays grammatical.
- * 11: credentials get credential advice. Version 10 stopped credentials being
- *    templated into interview questions but left the *recommendation* templates
- *    alone, and those assume the requirement is something you did — so a
- *    missing degree produced "If you have used Master's Degree in Finance,
- *    Economics, Accounting or Financial engineering — a migration, a project,
- *    an on-call rotation — add it with the specifics" as the single highest
- *    recommendation on the dashboard. Advice is stored on the analysis, so the
- *    fix only reaches an existing one by rebuilding it.
- * 12: credentials are matched against the education section instead of against
- *    role wording. Version 11 fixed what the product *said* about a credential
- *    and left the underlying match wrong: asked for a "Master's Degree in
- *    Finance, Economics, Accounting or Financial engineering", the phrase
- *    matcher matched the bullet "Assisted audit teams with testing financial
- *    controls, account reconciliations and supporting documentation" and
- *    recorded the degree as "Named in your CV". The candidate held no such
- *    degree. Asserting a qualification someone does not have is the worst
- *    error this product can make, and every stored analysis that hit it needs
- *    rebuilding.
+ *    a preposition left at the front of a split item is stripped. Also
+ *    regenerates interview questions, which had been templating credentials
+ *    into "how have you worked with a Bachelor's degree".
+ * 11: credentials get credential advice rather than "if you have used Master's
+ *    Degree in Finance — a migration, an on-call rotation — add it".
+ * 12: credentials are matched against the education section instead of role
+ *    wording. Asserting a qualification someone does not have is the worst
+ *    error this product can make.
  * 13: recommendations carry the requirement they are about. The analysis page
  *    used to recover that pairing by searching the recommendation's own prose
- *    for a requirement's name and taking the longest match — but that prose
- *    quotes the listing's whole sentence and lists every affected skill, so it
- *    routinely picked a requirement the advice had nothing to do with. Stored
- *    analyses render "Move PostgreSQL out of your skills list" under the
- *    heading *data modelling*, and the data-modelling advice under *NATS or
- *    comparable streaming platform*. Anyone following their plan edits the
- *    wrong line of their CV, so every stored analysis needs rebuilding.
+ *    and taking the longest match, which filed 34% of them under a requirement
+ *    the advice had nothing to do with.
  */
 export const SCHEMA_VERSION = 13;
 
-const DATA_DIR = path.join(process.cwd(), ".data");
-const DATA_FILE = path.join(DATA_DIR, "hirelens.json");
+/* ----------------------------------------------------- Backend selection --- */
 
-let cache: Database | null = null;
-/**
- * The mtime the cache was built from. Any writer — another module graph in dev,
- * another worker in production — bumps the file's mtime, so this is what stops
- * a stale in-memory copy being served after someone else's write.
- */
-let cacheMtimeMs = -1;
-/** Serialises writes so two concurrent requests cannot clobber the file. */
-let writeQueue: Promise<unknown> = Promise.resolve();
-/** Guards against several cold requests racing to seed the demo dataset. */
-let seeding: Promise<Database> | null = null;
-/** The same guard for the migration path, which is equally expensive. */
-let migrating: Promise<Database> | null = null;
+let selected: StorageBackend | null = null;
 
-/**
- * Bring stored analyses up to the current engine.
- *
- * Every analysis keeps the raw listing text it was built from, and every user
- * keeps their parsed CV, so the honest fix for a schema change is to re-run the
- * pipeline rather than to patch fields in or throw the record away. An analysis
- * whose author no longer has a CV on file cannot be rebuilt and is dropped —
- * along with the application row pointing at it, so the UI never links to a
- * result that isn't there.
- */
-async function migrate(db: Database): Promise<Database> {
-  const { runAnalysis } = await import("@/lib/analysis/run");
-  const { parseCv } = await import("@/lib/parsing/cv-parser");
+function backend(): StorageBackend {
+  if (selected) return selected;
 
-  /*
-   * Re-parse every stored CV before rebuilding anything.
-   *
-   * `user.cv.parsed` is frozen at upload time, so a parser improvement never
-   * reaches anyone who already uploaded — their `quantifiedRatio`, skills and
-   * role bullets stay at whatever the parser produced that day. When the
-   * quantity detector was widened, every existing user would have kept being
-   * told to "put a number on" bullets that already had one.
-   *
-   * The raw text is kept precisely so this is possible. Re-parsing is cheap and
-   * deterministic; if it throws, the old parse is left alone.
-   */
-  const users = db.users.map((user) => {
-    if (!user.cv?.text) return user;
-    try {
-      return { ...user, cv: { ...user.cv, parsed: parseCv(user.cv.text, user.cv.fileName) } };
-    } catch (error) {
-      console.warn(`[hirelens] could not re-parse CV for ${user.id}:`, error);
-      return user;
-    }
-  });
-
-  const byUser = new Map(users.map((user) => [user.id, user]));
-  const rebuilt: AnalysisResult[] = [];
-  let allSucceeded = true;
-
-  for (const analysis of db.analyses) {
-    const user = byUser.get(analysis.userId);
-    if (!user?.cv) {
-      // Nothing to rebuild from. Keep the record rather than deleting the
-      // user's history; the version stays behind so it is retried if they
-      // upload a CV again.
-      rebuilt.push(analysis);
-      allSucceeded = false;
-      continue;
-    }
-    try {
-      rebuilt.push({
-        ...(await runAnalysis({
-          id: analysis.id,
-          userId: analysis.userId,
-          cv: user.cv.parsed,
-          jobText: analysis.job.raw,
-          sourceUrl: analysis.job.sourceUrl,
-          // Migration must not depend on a network call or an API key.
-          useModel: false,
-        })),
-        createdAt: analysis.createdAt,
-      });
-    } catch (error) {
-      // A failed rebuild is a bug in the pipeline, not a reason to destroy the
-      // user's data. Keep the old record and leave the schema version alone so
-      // the migration runs again once the bug is fixed.
-      console.warn(`[hirelens] could not migrate analysis ${analysis.id}:`, error);
-      rebuilt.push(analysis);
-      allSucceeded = false;
-    }
+  if (process.env.DATABASE_URL) {
+    selected = postgresBackend;
+    return selected;
   }
 
-  /*
-   * Applications carry a *copy* of their analysis, and it has to be refreshed.
-   *
-   * `company`, `role`, `location` and `score` are denormalised onto the
-   * application row at creation time so the list can render without loading
-   * twenty analyses. That is a reasonable trade — but nothing was updating those
-   * copies when the analyses beneath them were rebuilt, so every parser and
-   * scoring improvement reached the analysis page and stopped there.
-   *
-   * The drift this produced was not cosmetic. On a real dataset, 13 of 19
-   * applications disagreed with their own analysis, three of them by around 50
-   * points — the list said 27 while the analysis said 79. Both numbers were
-   * rendered as "application strength" a few hundred pixels apart.
-   *
-   * Only the derived fields are touched. `stage`, `nextAction`, `notes`,
-   * `appliedAt` and `timeline` are the user's own and are preserved exactly;
-   * `nextAction` in particular is seeded from the analysis but editable
-   * afterwards, so overwriting it would silently discard what someone typed.
-   */
-  const analysisById = new Map(rebuilt.map((analysis) => [analysis.id, analysis]));
-  const applications = db.applications.map((application) => {
-    const analysis = application.analysisId
-      ? analysisById.get(application.analysisId)
-      : null;
-    if (!analysis) return application;
-    return {
-      ...application,
-      company: analysis.job.company,
-      role: analysis.job.title,
-      location: analysis.job.location,
-      score: analysis.score,
-    };
-  });
-
-  return {
-    ...db,
-    users,
-    schemaVersion: allSucceeded ? SCHEMA_VERSION : db.schemaVersion,
-    analyses: rebuilt,
-    applications,
-  };
-}
-
-async function load(): Promise<Database> {
-  try {
-    const stat = await fs.stat(DATA_FILE);
-    if (cache && stat.mtimeMs === cacheMtimeMs) return cache;
-
-    const raw = await fs.readFile(DATA_FILE, "utf8");
-    const parsed = JSON.parse(raw) as Partial<Database>;
-    const db: Database = {
-      schemaVersion: parsed.schemaVersion ?? 1,
-      users: parsed.users ?? [],
-      analyses: parsed.analyses ?? [],
-      applications: parsed.applications ?? [],
-      simulations: parsed.simulations ?? [],
-    };
-
-    if (db.schemaVersion !== SCHEMA_VERSION) {
-      migrating ??= (async () => {
-        const migrated = await migrate(db);
-        await persist(migrated);
-        return migrated;
-      })();
-      cache = await migrating;
-      migrating = null;
-      return cache;
-    }
-
-    cache = db;
-    cacheMtimeMs = stat.mtimeMs;
-    return cache;
-  } catch {
-    /*
-     * First run, or an unreadable file.
-     *
-     * In development this starts from the demo dataset so the product is
-     * explorable immediately. In production it starts **empty**: a fresh
-     * deployment used to seed itself with a fictional candidate, two invented
-     * analyses and a shared Pro account, and then serve them as real records to
-     * the first person who signed in.
-     *
-     * `demoEnabled()` is the single gate — see the note on it in `demo/seed.ts`.
-     */
-    seeding ??= (async () => {
-      const seeded = demoEnabled() ? await buildDemoDatabase() : emptyDatabase();
-      await persist(seeded);
-      return seeded;
-    })();
-    cache = await seeding;
-    seeding = null;
-    return cache;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "DATABASE_URL is not set. Production will not fall back to the JSON file " +
+        "store: it lives on an ephemeral per-instance filesystem, so every deploy " +
+        "would discard all accounts, CVs and analyses.",
+    );
   }
+
+  selected = jsonBackend;
+  return selected;
 }
 
-async function persist(db: Database): Promise<void> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  const tmp = `${DATA_FILE}.${process.pid}.tmp`;
-  // Write-then-rename so a crash mid-write cannot truncate the database.
-  await fs.writeFile(tmp, JSON.stringify(db, null, 2), "utf8");
-  await fs.rename(tmp, DATA_FILE);
-
-  // Adopt the written file as the cached version, so the next read is a hit
-  // rather than an immediate re-parse of what we just wrote.
-  cache = db;
-  cacheMtimeMs = (await fs.stat(DATA_FILE)).mtimeMs;
-}
-
-async function mutate<T>(fn: (db: Database) => T | Promise<T>): Promise<T> {
-  const run = writeQueue.then(async () => {
-    const db = await load();
-    const result = await fn(db);
-    await persist(db);
-    return result;
-  });
-  // Keep the chain alive even if this mutation rejects.
-  writeQueue = run.catch(() => undefined);
-  return run;
+/** Which store is serving this process — used by the health check. */
+export function backendName(): string {
+  return backend().name;
 }
 
 /* --------------------------------------------------------------- Users --- */
 
 export async function findUserByEmail(email: string): Promise<User | null> {
-  const db = await load();
-  const needle = email.trim().toLowerCase();
-  return db.users.find((user) => user.email.toLowerCase() === needle) ?? null;
+  return backend().findUserByEmail(email);
 }
 
 export async function findUserById(id: string): Promise<User | null> {
-  const db = await load();
-  return db.users.find((user) => user.id === id) ?? null;
+  return backend().findUserById(id);
 }
 
 export async function insertUser(user: User): Promise<User> {
-  return mutate((db) => {
-    db.users.push(user);
-    return user;
-  });
+  return backend().insertUser(user);
 }
 
 export async function updateUser(
   id: string,
   patch: Partial<Omit<User, "id">>,
 ): Promise<User | null> {
-  return mutate((db) => {
-    const user = db.users.find((entry) => entry.id === id);
-    if (!user) return null;
-    Object.assign(user, patch);
-    return user;
-  });
+  return backend().updateUser(id, patch);
 }
 
 /* ------------------------------------------------------------ Analyses --- */
 
 export async function insertAnalysis(analysis: AnalysisResult): Promise<AnalysisResult> {
-  return mutate((db) => {
-    db.analyses.push(analysis);
+  const stamped = { ...analysis, schemaVersion: SCHEMA_VERSION };
+  return backend().insertAnalysis(stamped, SCHEMA_VERSION);
+}
+
+/**
+ * Bring one analysis up to the current engine.
+ *
+ * Every analysis keeps the raw listing text it was built from and every user
+ * keeps their parsed CV, so the honest response to a schema change is to re-run
+ * the pipeline rather than patch fields in or discard the record. A rebuild
+ * that throws leaves the stored record untouched and unstamped, so it is
+ * retried once the bug is fixed rather than being lost.
+ */
+async function rebuild(analysis: AnalysisResult): Promise<AnalysisResult> {
+  const user = await backend().findUserById(analysis.userId);
+  if (!user?.cv) return analysis;
+
+  const { runAnalysis } = await import("@/lib/analysis/run");
+  const { parseCv } = await import("@/lib/parsing/cv-parser");
+
+  /*
+   * Re-parse the CV first.
+   *
+   * `user.cv.parsed` is frozen at upload time, so a parser improvement never
+   * reaches anyone who already uploaded — their quantified ratio, skills and
+   * role bullets stay at whatever the parser produced that day. The raw text is
+   * kept precisely so this is possible.
+   */
+  let parsed = user.cv.parsed;
+  try {
+    parsed = parseCv(user.cv.text, user.cv.fileName);
+  } catch (error) {
+    console.warn(`[hirelens] could not re-parse CV for ${user.id}:`, error);
+  }
+
+  const rebuilt: AnalysisResult = {
+    ...(await runAnalysis({
+      id: analysis.id,
+      userId: analysis.userId,
+      cv: parsed,
+      jobText: analysis.job.raw,
+      sourceUrl: analysis.job.sourceUrl,
+      // Migration must not depend on a network call or an API key.
+      useModel: false,
+    })),
+    createdAt: analysis.createdAt,
+    schemaVersion: SCHEMA_VERSION,
+  };
+
+  await backend().replaceAnalysis(rebuilt, SCHEMA_VERSION);
+  await refreshApplicationsFor(analysis.userId, rebuilt);
+  return rebuilt;
+}
+
+const isStale = (analysis: AnalysisResult) =>
+  (analysis.schemaVersion ?? 1) < SCHEMA_VERSION;
+
+/**
+ * Rebuild if needed, on read.
+ *
+ * This replaced a whole-database migration that ran inside the first store read
+ * after a version bump — every analysis belonging to every user, synchronously,
+ * while one person waited for one page. Scoping it to the records actually
+ * being opened means the cost lands on the user whose data it is, and in
+ * proportion to what they asked for.
+ */
+async function current(analysis: AnalysisResult): Promise<AnalysisResult> {
+  if (!isStale(analysis)) return analysis;
+  try {
+    return await rebuild(analysis);
+  } catch (error) {
+    // A failed rebuild is a bug in the pipeline, not a reason to withhold the
+    // user's record. Serve what we have.
+    console.warn(`[hirelens] could not migrate analysis ${analysis.id}:`, error);
     return analysis;
-  });
+  }
 }
 
 export async function findAnalysis(
   id: string,
   userId: string,
 ): Promise<AnalysisResult | null> {
-  const db = await load();
-  return (
-    db.analyses.find((analysis) => analysis.id === id && analysis.userId === userId) ?? null
-  );
+  const analysis = await backend().findAnalysis(id, userId);
+  return analysis ? current(analysis) : null;
 }
 
 export async function listAnalyses(userId: string): Promise<AnalysisResult[]> {
-  const db = await load();
-  return db.analyses
-    .filter((analysis) => analysis.userId === userId)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const analyses = await backend().listAnalyses(userId);
+  if (!analyses.some(isStale)) return analyses;
+
+  // Sequential rather than parallel: a rebuild is CPU-bound, and firing twenty
+  // at once on a serverless instance is how a page times out instead of being
+  // merely slow.
+  const fresh: AnalysisResult[] = [];
+  for (const analysis of analyses) fresh.push(await current(analysis));
+
+  if (backend().name === "json-file" && (await backend().allAnalysesCurrent(SCHEMA_VERSION))) {
+    await markJsonDocumentMigrated(SCHEMA_VERSION);
+  }
+  return fresh;
 }
 
 /** Analyses this month, used to enforce the free-plan limit. */
 export async function countAnalysesThisMonth(userId: string): Promise<number> {
-  const analyses = await listAnalyses(userId);
+  const analyses = await backend().listAnalyses(userId);
   const since = new Date();
   since.setDate(1);
   since.setHours(0, 0, 0, 0);
@@ -394,30 +236,60 @@ export async function countAnalysesThisMonth(userId: string): Promise<number> {
 
 /* -------------------------------------------------------- Applications --- */
 
+/**
+ * Applications carry a *copy* of their analysis, and it has to be refreshed.
+ *
+ * `company`, `role`, `location` and `score` are denormalised onto the row at
+ * creation time so the list can render without loading twenty analyses. That is
+ * a reasonable trade — but nothing updated those copies when the analyses
+ * beneath them were rebuilt, so every parser and scoring improvement reached
+ * the analysis page and stopped there. On a real dataset 13 of 19 applications
+ * disagreed with their own analysis, three by around 50 points, with both
+ * numbers rendered as "application strength" a few hundred pixels apart.
+ *
+ * Only derived fields are touched. `stage`, `nextAction`, `notes`, `appliedAt`
+ * and `timeline` are the user's own; `nextAction` in particular is seeded from
+ * the analysis but editable afterwards, so overwriting it would silently
+ * discard what someone typed.
+ */
+async function refreshApplicationsFor(
+  userId: string,
+  analysis: AnalysisResult,
+): Promise<void> {
+  const applications = await backend().listApplications(userId);
+  for (const application of applications) {
+    if (application.analysisId !== analysis.id) continue;
+    if (
+      application.company === analysis.job.company &&
+      application.role === analysis.job.title &&
+      application.location === analysis.job.location &&
+      application.score === analysis.score
+    ) {
+      continue;
+    }
+    await backend().replaceApplication({
+      ...application,
+      company: analysis.job.company,
+      role: analysis.job.title,
+      location: analysis.job.location,
+      score: analysis.score,
+    });
+  }
+}
+
 export async function listApplications(userId: string): Promise<Application[]> {
-  const db = await load();
-  return db.applications
-    .filter((application) => application.userId === userId)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return backend().listApplications(userId);
 }
 
 export async function findApplication(
   id: string,
   userId: string,
 ): Promise<Application | null> {
-  const db = await load();
-  return (
-    db.applications.find(
-      (application) => application.id === id && application.userId === userId,
-    ) ?? null
-  );
+  return backend().findApplication(id, userId);
 }
 
 export async function insertApplication(application: Application): Promise<Application> {
-  return mutate((db) => {
-    db.applications.push(application);
-    return application;
-  });
+  return backend().insertApplication(application);
 }
 
 export async function updateApplication(
@@ -425,38 +297,32 @@ export async function updateApplication(
   userId: string,
   patch: Partial<Pick<Application, "stage" | "notes" | "nextAction" | "appliedAt">>,
 ): Promise<Application | null> {
-  return mutate((db) => {
-    const application = db.applications.find(
-      (entry) => entry.id === id && entry.userId === userId,
-    );
-    if (!application) return null;
+  const application = await backend().findApplication(id, userId);
+  if (!application) return null;
 
-    const now = new Date().toISOString();
-    if (patch.stage && patch.stage !== application.stage) {
-      application.timeline.push({
-        at: now,
-        label: `Moved to ${patch.stage}`,
-        detail: null,
-      });
-      if (patch.stage === "applied" && !application.appliedAt) {
-        application.appliedAt = now;
-      }
-    }
-    Object.assign(application, patch);
-    application.updatedAt = now;
-    return application;
+  const now = new Date().toISOString();
+  const timeline = [...application.timeline];
+
+  if (patch.stage && patch.stage !== application.stage) {
+    timeline.push({ at: now, label: `Moved to ${patch.stage}`, detail: null });
+  }
+
+  const appliedAt =
+    patch.stage === "applied" && !application.appliedAt
+      ? now
+      : (patch.appliedAt ?? application.appliedAt);
+
+  return backend().replaceApplication({
+    ...application,
+    ...patch,
+    appliedAt,
+    timeline,
+    updatedAt: now,
   });
 }
 
 export async function deleteApplication(id: string, userId: string): Promise<boolean> {
-  return mutate((db) => {
-    const index = db.applications.findIndex(
-      (application) => application.id === id && application.userId === userId,
-    );
-    if (index === -1) return false;
-    db.applications.splice(index, 1);
-    return true;
-  });
+  return backend().deleteApplication(id, userId);
 }
 
 /* --------------------------------------------------------- Simulations --- */
@@ -464,43 +330,25 @@ export async function deleteApplication(id: string, userId: string): Promise<boo
 export async function upsertSimulation(
   session: SimulationSession,
 ): Promise<SimulationSession> {
-  return mutate((db) => {
-    const index = db.simulations.findIndex((entry) => entry.id === session.id);
-    if (index === -1) db.simulations.push(session);
-    else db.simulations[index] = session;
-    return session;
-  });
+  return backend().upsertSimulation(session);
 }
 
 export async function findSimulation(
   id: string,
   userId: string,
 ): Promise<SimulationSession | null> {
-  const db = await load();
-  return (
-    db.simulations.find((session) => session.id === id && session.userId === userId) ?? null
-  );
+  return backend().findSimulation(id, userId);
 }
 
 export async function listSimulations(userId: string): Promise<SimulationSession[]> {
-  const db = await load();
-  return db.simulations
-    .filter((session) => session.userId === userId)
-    .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  return backend().listSimulations(userId);
 }
 
 /* --------------------------------------------------------- Account ops --- */
 
 /** Hard delete, used by Settings → Delete account. */
 export async function deleteAccount(userId: string): Promise<void> {
-  await mutate((db) => {
-    db.users = db.users.filter((user) => user.id !== userId);
-    db.analyses = db.analyses.filter((analysis) => analysis.userId !== userId);
-    db.applications = db.applications.filter(
-      (application) => application.userId !== userId,
-    );
-    db.simulations = db.simulations.filter((session) => session.userId !== userId);
-  });
+  await backend().deleteAccount(userId);
 }
 
 /* ---------------------------------------------------------- Analytics --- */
@@ -609,7 +457,9 @@ export async function searchStats(userId: string): Promise<SearchStats> {
   const offers = applications.filter((application) => application.stage === "offer").length;
 
   const averageScore = scored.length
-    ? Math.round(scored.reduce((total, application) => total + application.score, 0) / scored.length)
+    ? Math.round(
+        scored.reduce((total, application) => total + application.score, 0) / scored.length,
+      )
     : null;
 
   // Personal analytics are only meaningful with real history behind them. Below

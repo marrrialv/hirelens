@@ -470,6 +470,15 @@ export interface AnalysisResult {
   id: string;
   createdAt: string;
   userId: string;
+  /**
+   * The engine version that produced this record.
+   *
+   * Travels with the analysis so staleness is answerable from the record
+   * itself, which is what lets migration happen when someone opens their own
+   * analyses rather than for the whole database at boot. Absent on records
+   * written before this field existed; treat that as version 1.
+   */
+  schemaVersion?: number;
   job: ParsedJob;
   cvSnapshot: {
     name: string | null;

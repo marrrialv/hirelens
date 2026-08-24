@@ -1,6 +1,7 @@
 import "server-only";
 import type { Application, Stage, User } from "@/lib/types";
-import { SCHEMA_VERSION, type Database } from "@/lib/db/store";
+import { SCHEMA_VERSION } from "@/lib/db/store";
+import type { JsonDatabase } from "@/lib/db/json-backend";
 import { parseCv } from "@/lib/parsing/cv-parser";
 import { hashPassword } from "@/lib/auth/password";
 import { runAnalysis } from "@/lib/analysis/run";
@@ -247,7 +248,7 @@ function buildApplications(
   });
 }
 
-export async function buildDemoDatabase(): Promise<Database> {
+export async function buildDemoDatabase(): Promise<JsonDatabase> {
   const parsedCv = parseCv(DEMO_CV, "alex-morgan-cv.pdf");
 
   const user: User = {
@@ -301,8 +302,10 @@ export async function buildDemoDatabase(): Promise<Database> {
     schemaVersion: SCHEMA_VERSION,
     users: [user],
     analyses: [
-      { ...analysis, createdAt: daysAgo(10) },
-      { ...secondary, createdAt: daysAgo(9) },
+      // Stamped: these came out of the current engine a moment ago, so leaving
+      // them unversioned would have the demo user rebuild both on first read.
+      { ...analysis, createdAt: daysAgo(10), schemaVersion: SCHEMA_VERSION },
+      { ...secondary, createdAt: daysAgo(9), schemaVersion: SCHEMA_VERSION },
     ],
     applications: buildApplications(analysis.id, analysis.score, secondary),
     simulations: [],
