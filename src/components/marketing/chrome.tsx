@@ -106,6 +106,19 @@ export function MarketingFooter() {
               { label: "Settings", href: "/settings" },
             ]}
           />
+          {/*
+            The legal column. Its absence was a launch blocker rather than a
+            missing link: the product stores full CV text, and there was no
+            policy saying what happens to it and no address to ask.
+          */}
+          <FooterColumn
+            title="Legal"
+            links={[
+              { label: "Privacy", href: "/privacy" },
+              { label: "Terms", href: "/terms" },
+              { label: "Contact", href: "/contact" },
+            ]}
+          />
         </div>
       </div>
 

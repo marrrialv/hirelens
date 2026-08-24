@@ -22,9 +22,12 @@ const FAQS = [
       "One CV measured against one job listing. Re-reading a result you already ran, re-running the interview simulator, and updating an application never count again.",
   },
   {
-    question: "Can I cancel?",
+    // This used to describe paying for a period and keeping Pro until it ran
+    // out. Nothing charges anyone yet, so that answer described an arrangement
+    // that does not exist.
+    question: "How do I get Pro?",
     answer:
-      "Any time, from Settings. You keep Pro until the end of the period you have already paid for, and your analyses stay readable afterwards.",
+      "By asking us. We're still connecting a payment provider, so Pro accounts are set up by hand for now — write to us from Settings and we'll sort it. Nothing in the product will charge you, and no card details are collected anywhere yet. You can drop back to Free from Settings whenever you like, and your analyses stay readable either way.",
   },
   {
     question: "Do you sell or share my CV?",

@@ -24,9 +24,28 @@ export default function AuthLayout({
       </main>
 
       <footer className="border-t border-line py-5">
+        {/*
+          The policy links belong here, not only in the marketing footer. This
+          is the screen where someone hands over a CV, and it is the last point
+          at which "what happens to this?" is a question they can still act on.
+        */}
         <p className="container text-center text-caption text-ink-subtle">
           Your CV is used only to analyse the jobs you choose. You can delete it
-          at any time from Settings.
+          at any time from Settings. Read the{" "}
+          <Link
+            href="/privacy"
+            className="focus-ring rounded text-ink-muted underline-offset-4 hover:text-ink hover:underline"
+          >
+            privacy policy
+          </Link>{" "}
+          and{" "}
+          <Link
+            href="/terms"
+            className="focus-ring rounded text-ink-muted underline-offset-4 hover:text-ink hover:underline"
+          >
+            terms
+          </Link>
+          .
         </p>
       </footer>
     </div>
