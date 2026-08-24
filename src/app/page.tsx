@@ -362,10 +362,17 @@ function CompanySection() {
             <p className="eyebrow mb-4">Company intelligence</p>
           </Reveal>
           <Reveal delay={0.06}>
+            {/*
+              This promised "counts you can check" over a panel of invented
+              counts. The product has no corpus to count — what it does have is
+              a rule that every claim names where it came from, which is the
+              honest version of the same promise.
+            */}
             <h2 className="display-lg text-balance text-section text-ink-strong">
-              Evidence, with a denominator.{" "}
+              Every claim, with its source.{" "}
               <span className="text-ink-subtle">
-                Not &ldquo;this company values ownership&rdquo; — counts you can check.
+                Not &ldquo;this company values ownership&rdquo; — what they published, and
+                what we only inferred.
               </span>
             </h2>
           </Reveal>
