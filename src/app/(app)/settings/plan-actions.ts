@@ -7,14 +7,33 @@ import { updateUser } from "@/lib/db/store";
 /**
  * Plan changes.
  *
- * There is no payment processor wired up on this deployment, so switching to
- * Pro takes effect immediately and free of charge. That is stated plainly
- * everywhere the control appears rather than mocked up as a fake checkout —
- * a pretend payment form is the one thing here that would actually be
- * dishonest.
+ * ## What this used to do
  *
- * When billing is added, this is the single function that changes: take the
- * subscription id from the processor's webhook and set `plan` from it.
+ * Set `plan` to whatever it was asked for. The pricing page advertises Pro at
+ * $20/month; this function granted it for nothing, to anyone who clicked. Every
+ * paid feature — unlimited analyses, CV optimisation, the interview simulator —
+ * was one request away, and every one of those analyses spends the API budget
+ * of whoever owns the key.
+ *
+ * ## The rule now
+ *
+ * **Upgrades are not self-serve.** Until a payment processor is connected there
+ * is no honest way for a user to acquire Pro through the product, so the server
+ * refuses to grant it and says why. Downgrades are always allowed: someone who
+ * has Pro must be able to leave it, and refusing that would be the worse
+ * failure.
+ *
+ * The gate lives here rather than in the UI because the UI is not a security
+ * boundary — a hidden button is still a callable server action.
+ *
+ * ## When billing arrives
+ *
+ * This is still the one function that changes. Stripe's webhook calls
+ * `updateUser(id, { plan })` directly with the subscription's state, and
+ * `setPlan` keeps refusing to grant Pro from a browser click. `HIRELENS_SELF_SERVE_PRO`
+ * exists so Pro can be exercised in development without a processor; it is off
+ * in production unless deliberately set, following the same convention as
+ * `SESSION_SECRET` and `HIRELENS_DEMO`.
  */
 
 export interface PlanResult {
@@ -23,11 +42,28 @@ export interface PlanResult {
   error?: string;
 }
 
+/** Can a user grant themselves Pro on this deployment? */
+function selfServeProEnabled(): boolean {
+  if (process.env.HIRELENS_SELF_SERVE_PRO === "1") return true;
+  if (process.env.HIRELENS_SELF_SERVE_PRO === "0") return false;
+  return process.env.NODE_ENV !== "production";
+}
+
 export async function setPlan(plan: "free" | "pro"): Promise<PlanResult> {
   const user = await requireUser();
 
   if (plan !== "free" && plan !== "pro") {
     return { ok: false, plan: user.plan, error: "Unknown plan." };
+  }
+
+  // The whole point of this function. An upgrade has to be paid for, and
+  // nothing here can take a payment.
+  if (plan === "pro" && user.plan !== "pro" && !selfServeProEnabled()) {
+    return {
+      ok: false,
+      plan: user.plan,
+      error: "Pro isn't self-serve yet — get in touch and we'll set you up.",
+    };
   }
 
   const updated = await updateUser(user.id, { plan });
@@ -51,4 +87,14 @@ export async function setPlan(plan: "free" | "pro"): Promise<PlanResult> {
   revalidatePath("/analysis/[id]", "layout");
 
   return { ok: true, plan };
+}
+
+/**
+ * Is the upgrade path open, for rendering purposes?
+ *
+ * Exported so the settings page can show the right control without duplicating
+ * the rule. The server action enforces it regardless of what the page renders.
+ */
+export async function proIsSelfServe(): Promise<boolean> {
+  return selfServeProEnabled();
 }

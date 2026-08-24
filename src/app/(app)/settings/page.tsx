@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, PageHeader, SectionHeading } from "@/components/ui/primitives";
 import { DangerZone } from "@/components/app/danger-zone";
 import { PlanControl } from "@/components/app/plan-control";
-import { setPlan } from "./plan-actions";
+import { setPlan, proIsSelfServe } from "./plan-actions";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { deleteAccountAction } from "./actions";
 import { formatDate } from "@/lib/utils";
@@ -52,7 +52,7 @@ export default async function SettingsPage() {
             description="Change it whenever you like — nothing you've already analysed is lost either way."
           />
           <div className="mt-4">
-            <PlanControl plan={user.plan} action={setPlan} />
+            <PlanControl plan={user.plan} action={setPlan} selfServe={await proIsSelfServe()} />
           </div>
         </section>
 
