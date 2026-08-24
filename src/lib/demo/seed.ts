@@ -18,6 +18,32 @@ import { DEMO_CV, DEMO_JOB, DEMO_JOB_SECONDARY } from "./fixtures";
 
 export const DEMO_EMAIL = "demo@hirelens.app";
 export const DEMO_PASSWORD = "hirelens2026";
+
+/**
+ * Is the shared demo account available on this deployment?
+ *
+ * This exists because the demo account is a **published credential**: the
+ * sign-in page printed the address and password on the page, and the account it
+ * opens is on the Pro plan. On a public deployment that is unlimited free
+ * access to every paid feature, billed to whoever owns the API key, on an
+ * account any visitor can also empty.
+ *
+ * The rule mirrors `SESSION_SECRET` in `lib/auth/session.ts`: convenient in
+ * development, a hard no in production unless someone deliberately turns it on.
+ * `NODE_ENV` is the floor rather than the whole test, because Vercel preview
+ * deployments build as production and are publicly reachable — a check like
+ * `VERCEL_ENV !== "production"` would leave the credential live on every
+ * preview URL.
+ *
+ * One flag governs both the seeding and the hint, so the page can never
+ * advertise an account that does not exist, and no account can exist that the
+ * page has not been told about.
+ */
+export function demoEnabled(): boolean {
+  if (process.env.HIRELENS_DEMO === "1") return true;
+  if (process.env.HIRELENS_DEMO === "0") return false;
+  return process.env.NODE_ENV !== "production";
+}
 export const DEMO_USER_ID = "usr_demo_alex_morgan";
 export const DEMO_ANALYSIS_ID = "anl_demo_stripe_payments";
 export const DEMO_ANALYSIS_SECONDARY_ID = "anl_demo_cloudflare_platform";

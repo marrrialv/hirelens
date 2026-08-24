@@ -8,7 +8,25 @@ import type {
   Stage,
   User,
 } from "@/lib/types";
-import { buildDemoDatabase } from "@/lib/demo/seed";
+import { buildDemoDatabase, demoEnabled } from "@/lib/demo/seed";
+
+/**
+ * A new, empty store, already stamped with the current schema version.
+ *
+ * Stamping matters: an unstamped database reads as version 1 and sends the
+ * first request of a fresh deployment through the full migration path, which
+ * rebuilds every analysis it finds. There are none to rebuild, so the work is
+ * wasted, but the version would also never advance past 1.
+ */
+function emptyDatabase(): Database {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    users: [],
+    analyses: [],
+    applications: [],
+    simulations: [],
+  };
+}
 
 /**
  * Persistence.
@@ -251,10 +269,19 @@ async function load(): Promise<Database> {
     cacheMtimeMs = stat.mtimeMs;
     return cache;
   } catch {
-    // First run, or an unreadable file — start from the demo dataset so the
-    // product is explorable immediately.
+    /*
+     * First run, or an unreadable file.
+     *
+     * In development this starts from the demo dataset so the product is
+     * explorable immediately. In production it starts **empty**: a fresh
+     * deployment used to seed itself with a fictional candidate, two invented
+     * analyses and a shared Pro account, and then serve them as real records to
+     * the first person who signed in.
+     *
+     * `demoEnabled()` is the single gate — see the note on it in `demo/seed.ts`.
+     */
     seeding ??= (async () => {
-      const seeded = await buildDemoDatabase();
+      const seeded = demoEnabled() ? await buildDemoDatabase() : emptyDatabase();
       await persist(seeded);
       return seeded;
     })();
