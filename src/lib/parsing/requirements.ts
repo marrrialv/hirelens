@@ -1,0 +1,694 @@
+import type { RequirementImportance, SkillCategory } from "@/lib/types";
+import { detectSkills } from "@/lib/parsing/taxonomy";
+
+/**
+ * Requirement extraction, without a vocabulary list.
+ *
+ * The original approach asked "which of the skills I know about appear in this
+ * listing?" — which means a listing can only ever be understood to the extent
+ * that someone already wrote its vocabulary down. Given a risk-management
+ * posting naming a dozen domain terms, desktop tools and regulatory
+ * frameworks, it recognised one of them, and then scored a candidate against
+ * that one thing with a straight face.
+ *
+ * The failure is structural rather than a matter of coverage. Adding finance
+ * terms would fix finance and leave law, medicine, marketing, teaching and
+ * operations broken in exactly the same way, each waiting for someone to notice
+ * and hand-write another list.
+ *
+ * So this module inverts the question: read the requirement bullets as
+ * *sentences*, pull out the phrases a requirement is made of, and consult the
+ * taxonomy only afterwards — to *normalise* a phrase we already found, never to
+ * decide whether it counted. What the taxonomy recognises gets aliases and
+ * adjacency. What it doesn't still becomes a real, scoreable requirement,
+ * quoted in the listing's own words.
+ *
+ * The tradeoff is honest and deliberate: this extracts phrases, not concepts.
+ * It cannot know that "Value-at-Risk" and "VaR modelling" are the same thing
+ * the way the taxonomy knows Postgres is PostgreSQL. It compensates by matching
+ * conservatively — see `requirementTokens` — because telling someone they have
+ * a requirement covered when they don't is far worse than admitting uncertainty.
+ */
+
+export interface ExtractedRequirement {
+  /** The phrase as the listing wrote it, used verbatim in the UI. */
+  phrase: string;
+  /** Match key: a taxonomy canonical when recognised, else `phrase:<slug>`. */
+  canonical: string;
+  /** Whether the taxonomy recognised this — controls alias/adjacency matching. */
+  known: boolean;
+  category: SkillCategory;
+  /**
+   * `hard` is a capability that a CV can evidence. `soft` is a disposition —
+   * "highly motivated", "works well in a team". Both are genuinely in the
+   * listing, so both are shown, but only `hard` is scored: no honest reading of
+   * a CV establishes whether someone has sound judgment, and pretending
+   * otherwise is precisely the generic output this product exists to avoid.
+   */
+  kind: "hard" | "soft";
+  importance: RequirementImportance;
+  /** Stemmed content tokens, for matching phrases the taxonomy doesn't know. */
+  tokens: string[];
+  /**
+   * Token sets for each acceptable alternative, when the listing offered a
+   * choice ("Tableau or PowerBI"). Satisfying any one satisfies the
+   * requirement. A single-element array for ordinary requirements.
+   */
+  tokenGroups: string[][];
+  /** The full bullet this came from — the quote shown as justification. */
+  evidence: string;
+}
+
+/* ------------------------------------------------------------- Tokenising --- */
+
+const STOPWORDS = new Set([
+  "a", "an", "and", "or", "the", "of", "in", "on", "at", "to", "for", "with",
+  "as", "by", "from", "into", "about", "such", "including", "include", "like",
+  "e.g", "eg", "etc", "is", "are", "be", "been", "being", "have", "has", "had",
+  "you", "your", "we", "our", "their", "its", "it", "this", "that", "these",
+  "those", "will", "would", "can", "could", "should", "must", "may", "any",
+  "all", "both", "other", "others", "more", "most", "some", "very", "strong",
+  "good", "excellent", "solid", "deep", "great", "proven", "relevant", "prior",
+  "related", "similar", "equivalent", "plus", "bonus", "preferred", "required",
+  "ideally", "least", "minimum", "years", "year", "experience", "experienced",
+  "knowledge", "understanding", "familiarity", "proficiency", "expertise",
+  "ability", "skills", "skill", "background", "working", "hands", "on",
+]);
+
+/**
+ * Light suffix stripping so "modelling" matches "models" and "pipelines"
+ * matches "pipeline". Order matters: an earlier version ran a single
+ * `/(ing|ed|es|s)$/` and turned "pipelines" into "pipelin", which silently
+ * broke the one comparison it existed to make.
+ */
+export function stemToken(word: string): string {
+  let value = word;
+  if (value.length > 6 && value.endsWith("ling")) return `${value.slice(0, -4)}l`;
+  if (value.length > 5 && /(?:ing|ed)$/.test(value)) value = value.replace(/(?:ing|ed)$/, "");
+  if (value.endsWith("ies") && value.length > 4) return `${value.slice(0, -3)}y`;
+  if (value.endsWith("ss")) return value;
+  if (value.endsWith("es") && value.length > 4) value = value.slice(0, -2);
+  else if (value.endsWith("s") && value.length > 3) value = value.slice(0, -1);
+  return value;
+}
+
+/** Content tokens of a phrase, lowercased, de-punctuated, stemmed, deduped. */
+export function requirementTokens(phrase: string): string[] {
+  const words = phrase
+    .toLowerCase()
+    .replace(/[^a-z0-9+#./\- ]/g, " ")
+    // Hyphenated technical terms ("value-at-risk") are one concept, but each
+    // part is also a searchable word, so split rather than keeping them fused.
+    .split(/[\s/\-]+/)
+    .map((word) => word.replace(/^[.]+|[.]+$/g, ""))
+    .filter((word) => word.length > 1 && !STOPWORDS.has(word));
+
+  return [...new Set(words.map(stemToken))];
+}
+
+/* ------------------------------------------------------------- Extraction --- */
+
+/**
+ * Lead-ins that announce a requirement without being one. "Strong understanding
+ * of X" is a requirement for X, not for "strong understanding".
+ */
+const LEAD_IN = new RegExp(
+  String.raw`^(?:(?:strong|solid|deep|proven|demonstrated|excellent|good|basic|working|hands[\s-]?on|extensive|relevant|prior|practical|advanced|thorough|sound|significant|substantial)\s+)*` +
+    // A qualifier can sit a couple of words away from its head noun ("Deep
+    // *production* experience with"). Conjunctions are excluded so that
+    // "Strong analytical and quantitative skills" isn't swallowed down to
+    // nothing — the words either side of an "and" are the requirement.
+    String.raw`(?:(?!and\b|or\b)\w+\s+){0,2}` +
+    String.raw`(?:understanding|knowledge|proficiency|proficient|experience|experienced|familiarity|familiar|expertise|exposure|background|competency|competence|command|fluency|fluent|grasp|track\s+record|skills?|ability|able|capable|capability)` +
+    String.raw`\s+(?:of|in|with|to|for)\s+`,
+  "i",
+);
+
+/**
+ * A trailing "with 5+ years of litigation experience" rider on a prose clause.
+ *
+ * The subject is captured rather than discarded: "Admitted to practice law in
+ * New York with 5+ years of litigation experience" states two requirements, and
+ * deleting the rider to get at the first one silently threw away the second.
+ * The year count itself is scored separately as `minYears`.
+ */
+const TRAILING_YEARS =
+  /[,;]?\s*(?:with|and)?\s*\d+\+?\s*(?:[-–—]\s*\d+\s*)?years?(?:'|’s)?\s+(?:of\s+)?([\w\s-]{0,40}?)\s*(?:experience|background)\b.*$/i;
+
+/** A leading "<Company> seeks candidates who …" frame around the real content. */
+const LEADING_FRAME =
+  /^.{0,80}?\b(?:seeks?|looking for|recruiting|hiring|wants?|requires?)\b.{0,40}?\b(?:who|that|with)\s+/i;
+
+/** "4 to 6 years of relevant experience in …" — the years are scored elsewhere. */
+const YEARS_LEAD_IN =
+  /^\d+\s*(?:[-–—+]|to)?\s*\d*\+?\s*years?(?:'|’s)?\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?(?:experience|background)\s+(?:in|with|as|of)\s+/i;
+
+/** Trailing importance markers, once their signal has been read off the line. */
+const TRAILING_MARKER =
+  /[,;]?\s*(?:is\s+)?(?:a\s+)?(?:required|preferred|a\s+plus|a\s+bonus|a\s+strong\s+plus|desirable|an\s+advantage|an\s+asset|nice\s+to\s+have|essential|mandatory)\s*[.]?$/i;
+
+/** Phrases that introduce an enumeration; what follows is a list of items. */
+const ENUMERATION = /,?\s*\b(?:including|such\s+as|e\.g\.|eg\.|for\s+example|like|especially|particularly|namely|ranging\s+from)\s+/i;
+
+
+/**
+ * Fragments that are grammar rather than requirement. Rejected only when the
+ * fragment is *entirely* one of these — "risk management techniques" survives,
+ * the bare "techniques" left behind by splitting on "and" does not.
+ */
+const EMPTY_FRAGMENT =
+  /^(?:a|an|the|or|and|other|others|more|etc|such|similar|equivalent|plus|bonus|advantage|asset|methods?|techniques?|tools?|technologies|technology|systems?|processes|practices?|principles?|concepts?|standards?|topics?|areas?|fields?|domains?|disciplines?|industries|industry|environments?|frameworks?|platforms?|languages?|applications?|solutions?|products?|services?|teams?|stakeholders?|others|related\s+\w+|\w+\s+discipline|\w+\s+field|its\s+equivalent)$/i;
+
+/**
+ * Lines that are legal or administrative furniture, not requirements.
+ *
+ * Every serious listing ends with an equal-opportunity statement, a "duties
+ * described here are not exhaustive" disclaimer, and an accommodation notice.
+ * They sit in the same bulleted prose as the qualifications, so phrase
+ * extraction happily mined them — and a real posting produced requirements
+ * called `age`, `ancestry`, `creed`, `disability`, `gender identity`,
+ * `citizenship status`, `without notice` and `please contact Human Resources`,
+ * every one scored as a gap the candidate had failed to evidence.
+ *
+ * That is worse than noise. Protected characteristics are precisely the things
+ * an employer must *not* select on, so listing them as unmet requirements
+ * inverts their meaning, and it buried the ten real requirements among twice as
+ * many fabricated ones.
+ *
+ * Matching is at line level and deliberately broad: the cost of dropping one
+ * genuine requirement that happens to sit in a legal paragraph is far lower
+ * than the cost of scoring someone against their own protected characteristics.
+ */
+const BOILERPLATE_LINE = new RegExp(
+  [
+    // Equal opportunity and non-discrimination.
+    String.raw`\bequal\s+(?:employment\s+)?opportunit`,
+    String.raw`\bwithout\s+regard\s+to\b`,
+    String.raw`\bprotected\s+(?:by\s+law|veteran|characteristic|class|categor)`,
+    String.raw`\bqualified\s+applicants\s+will\s+receive`,
+    String.raw`\baffirmative\s+action\b`,
+    String.raw`\brace,\s*colou?r\b`,
+    String.raw`\b(?:sexual\s+orientation|gender\s+identity|genetic\s+(?:information|predisposition)|marital\s+status|citizenship\s+status)\b`,
+    /*
+     * HR policy prose.
+     *
+     * "This policy applies to all terms and conditions of employment, including
+     * but not limited to hiring, placement, promotion, termination, layoff,
+     * recall, transfer, leaves of absence, compensation and training" is a
+     * single line that produced twelve requirements — `compensation`,
+     * `termination`, `layoff`, `recall`, `training` — each scored as something
+     * the candidate had failed to evidence.
+     *
+     * "but not limited to" is the reliable tell. It occasionally introduces a
+     * genuine list of tools, and dropping that costs one requirement; leaving it
+     * in costs a dozen fabricated ones on every listing with an HR section.
+     */
+    String.raw`\bthis\s+policy\s+applies\b`,
+    String.raw`\bdepending\s+on\s+the\s+position\b`,
+    String.raw`\bgeographic\s+deliverables?\b`,
+    /*
+     * Application-form instructions.
+     *
+     * Pasting a listing from a careers portal drags in the form around it —
+     * "When you have finished click Submit at the bottom of this form",
+     * "Failure to provide this information may compromise the follow-up of your
+     * application". These became requirements the candidate was scored against.
+     */
+    String.raw`\bclick\s+submit\b`,
+    String.raw`\bsubmit\s+your\s+application\b`,
+    String.raw`\bcomplete\s+the\s+form\b`,
+    String.raw`\bbottom\s+of\s+this\s+form\b`,
+    String.raw`\brecruiting\s+contact\b`,
+    String.raw`\bfailure\s+to\s+provide\b`,
+    String.raw`\bcase[\s-]by[\s-]case\s+basis\b`,
+    String.raw`\byour\s+application\b`,
+    String.raw`\bterms\s+and\s+conditions\s+of\s+employment\b`,
+    String.raw`\bconditions\s+of\s+employment\b`,
+    String.raw`\bbut\s+not\s+limited\s+to\b`,
+    String.raw`\bleaves?\s+of\s+absence\b`,
+    String.raw`\bsole\s+discretion\b`,
+    // Scope disclaimers.
+    String.raw`\bnot\s+exhaustive\b`,
+    String.raw`\bwith\s+or\s+without\s+notice\b`,
+    String.raw`\bsubject\s+to\s+change\b`,
+    String.raw`\bduties\s+and\s+responsibilities\s+described\b`,
+    String.raw`\bthis\s+(?:job\s+)?description\s+(?:is|does\s+not)\b`,
+    String.raw`\bmay\s+be\s+(?:changed|assigned|required)\s+at\s+any\s+time\b`,
+    /*
+     * Compensation, benefits and logistics.
+     *
+     * "Compensation: Competitive, based on level and location" produced four
+     * requirements — `Compensation`, `Competitive`, `based on level`,
+     * `location` — and the candidate was scored as having evidenced none of
+     * them. Nothing in a CV can evidence a salary band.
+     *
+     * These are written as whole phrases rather than bare nouns on purpose.
+     * `\bcompensation\b` alone would drop a genuine requirement from a
+     * compensation-analyst listing, and `\bbonus\b` would drop the extremely
+     * common "Bonus: experience with Rust", which is a real preferred
+     * requirement. Over-filtering is not the safe direction — it is the same
+     * failure as under-filtering, just harder to notice.
+     */
+    // The bare section heading only. `^compensation\b` would also drop
+    // "Compensation analysis for executive pay bands", which is a real
+    // requirement on a compensation-analyst listing.
+    String.raw`^compensation\s*[:–—-]?\s*$`,
+    String.raw`\bbased\s+on\s+(?:level|location|experience)\b`,
+    String.raw`\b(?:base\s+)?salary\s+(?:range|band)\b`,
+    String.raw`\bcompensation\s+(?:range|band|package|is\s+competitive)\b`,
+    String.raw`\bequity\s+(?:grant|package|refresh)\b`,
+    String.raw`\b401\s*\(?k\)?\s*(?:match|plan)?\b`,
+    String.raw`\bhealth\s+(?:insurance|care\s+coverage|and\s+dental)\b`,
+    String.raw`\bpaid\s+(?:time\s+off|parental\s+leave)\b`,
+    String.raw`\bbenefits\s+package\b`,
+    String.raw`\bvisa\s+sponsorship\b`,
+    // Accommodation, privacy and screening notices.
+    String.raw`\breasonable\s+accommodation\b`,
+    String.raw`\bcontact\s+human\s+resources\b`,
+    String.raw`\bapplicant\s+privacy\b`,
+    String.raw`\b(?:background\s+check|drug\s+screen|e-verify|at-will\s+employment)\b`,
+  ].join("|"),
+  "i",
+);
+
+/**
+ * Lines that describe the job rather than the person.
+ *
+ * Listings state duties as gerunds — "Attending client meetings where you are
+ * discussing Blackstone products and/or answering client questions",
+ * "Marketing Blackstone funds to new or existing clients", "Structuring or
+ * creating Blackstone funds/products". These are responsibilities, and the
+ * parser already collects them separately.
+ *
+ * Mined for requirements they produced nonsense: the whole clause became one
+ * "requirement", and splitting it produced orphans like `client questions`.
+ * A candidate was then marked as failing to evidence "client questions", which
+ * is not a skill anyone can put on a CV.
+ *
+ * Detection is on the opening word, because that is what actually distinguishes
+ * the two shapes. A qualification names a thing ("Proficiency in MS Excel");
+ * a responsibility names an activity ("Attending client meetings").
+ */
+const RESPONSIBILITY_LINE =
+  /^(?:and\s+|or\s+)?(?:attending|marketing|structuring|supervising|managing|leading|drafting|monitoring|preparing|producing|reporting|liaising|coordinating|overseeing|reviewing|conducting|performing|executing|maintaining|developing|building|creating|designing|implementing|delivering|driving|supporting|assisting|participating|contributing|collaborating|partnering|engaging|advising|providing|ensuring|handling|processing|tracking|updating|documenting)\b/i;
+
+/** Clause markers. A requirement names a thing; it does not make a statement. */
+const IS_A_STATEMENT = /\b(?:is|are|was|were|may|will|would|can|could|should|must|shall)\s+(?:a|an|the|not|required|preferred|considered|an\s+asset)\b/i;
+
+/** "IT languages", "technical skills" — a category label, not a requirement. */
+const CATEGORY_LABEL =
+  /^(?:it|i\.t\.|technical|business|professional|relevant|general|core|key|other|additional)\s+(?:languages?|skills?|tools?|systems?|knowledge|experience|abilities|competenc\w*)$/i;
+
+/** Dispositions. Real requirements, but nothing in a CV can evidence them. */
+const SOFT_TRAIT =
+  /\b(?:motivated|team\s*player|works?\s+well|collaborat|communicat|interpersonal|attention\s+to\s+detail|detail[\s-]orient|self[\s-]start|proactive|passionate|enthusiastic|adaptab|flexib|organis|organiz|time\s+management|work\s+ethic|judgm?ent|excellence|integrity|curious|curiosity|willingness|eager|drive|ambitio|resilien|autonom|independent|pressure|fast[\s-]paced|dynamic\s+environment|multitask|prioriti[sz]|personable|positive\s+attitude|can[\s-]do|confident|on\s+time|to\s+deadlines?|wide\s+range\s+of\s+assignments|multi[\s-]?task|organi[sz]e\s+workload|problem\s+solve|written|verbal|analytical|quantitative\s+skills|work\s+collaboratively|appetite\s+for|commitment\s+to)\w*/i;
+/*
+ * The trailing `\w*` above is not cosmetic.
+ *
+ * These patterns are written as prefixes — `prioriti[sz]`, `collaborat`,
+ * `communicat`, `adaptab`, `organis`, `motivat` — and the expression used to end
+ * in `\b`. A word boundary cannot follow "prioritis" inside "prioritise",
+ * because the next character is a letter, so *every* prefix pattern silently
+ * failed to match the words it was written for. "prioritise" was classified as
+ * a hard requirement and scored as a skill the candidate had failed to evidence.
+ */
+
+/**
+ * Split an enumeration into its items.
+ *
+ * Commas do most of the work; " and "/" or " handles "Word and PowerPoint" and
+ * "Apache Spark and distributed data processing", which carry two requirements
+ * with no comma between them. The junk this produces — a stray "methods" from
+ * "techniques and methods" — is caught by `EMPTY_FRAGMENT` rather than by
+ * trying to be clever about which conjunctions join requirements.
+ */
+function splitItems(segment: string): { items: string[]; disjunctive: boolean } {
+  /*
+   * The conjunction branch comes first so it can absorb a preceding comma.
+   * With the bare-comma branch leading, "Financial engineering, or a related
+   * discipline" split on the comma alone, the "or" was never seen, and a list
+   * of alternative degrees was read as a list of simultaneous requirements.
+   */
+  // The slash needs surrounding space to count as a separator: "AWS / GCP" is a
+  // choice, but "A/B testing" is one thing, and splitting it produced a
+  // requirement called "B testing".
+  const parts = segment.split(/(\s*[,;]?\s+(?:and|or)\s+|\s*[,;]\s*|\s+\/\s+|\s*\|\s*)/i);
+  const items: string[] = [];
+  let sawOr = false;
+  let sawAnd = false;
+
+  for (let index = 0; index < parts.length; index += 2) {
+    const item = parts[index]?.trim();
+    if (item) items.push(item);
+    const separator = parts[index + 1];
+    if (separator && /\bor\b|\//i.test(separator)) sawOr = true;
+    else if (separator && /\band\b/i.test(separator)) sawAnd = true;
+  }
+
+  /*
+   * A list is a choice only when nothing in it is joined by "and".
+   *
+   * Reading the *last* conjunction was wrong: "building and operating batch and
+   * streaming pipelines on AWS or GCP" ends in "or", but that "or" binds only
+   * AWS and GCP — the rest of the list is conjunctive. Treating the whole line
+   * as alternatives collapsed four separate requirements into one. Mixed lists
+   * fall back to "all of these", which is the conservative reading: it can ask
+   * the candidate for something the listing merely offered as an option, but it
+   * never quietly waives a requirement that was actually mandatory.
+   */
+  return { items, disjunctive: sawOr && !sawAnd && items.length > 1 };
+}
+
+/** Strip leading connectives and trailing punctuation from a split fragment. */
+function tidy(fragment: string): string {
+  return fragment
+    // Repeated: splitting "or a related discipline" leaves "a related
+    // discipline", and a single anchored pass strips only the "or".
+    //
+    // The prepositions matter as much as the articles. "Strong system design
+    // skills, particularly around consistency, idempotency and failure
+    // handling" splits into items, and the first arrives as "around
+    // consistency" — which was rendered as a requirement by that name and
+    // scored as a gap. A listing asks for "consistency", never for "around
+    // consistency", so the preposition belongs to the sentence and not to the
+    // requirement.
+    .replace(
+      /^(?:(?:and|or|the|a|an|of|in|with|to|as|are|is|be|being|around|across|within|via|through|regarding|concerning|about|on|for|at|by|such\s+as|including|like)\s+)+/i,
+      "",
+    )
+    .replace(/^(?:experience|knowledge|proficiency|understanding|familiarity)\s+(?:of|in|with)\s+/i, "")
+    .replace(/\s+(?:is|are|would\s+be)\s+(?:a\s+)?(?:plus|bonus|required|preferred|desirable)\s*$/i, "")
+    .replace(/\s+experience$/i, "")
+    .replace(/^[^\w(]+|[^\w)%+#]+$/g, "")
+    .trim();
+}
+
+/**
+ * Verbs that carry no requirement on their own. Splitting a compound like
+ * "building and operating batch pipelines" on its "and" leaves a dangling
+ * "building", which was being scored as a required skill the candidate lacked.
+ *
+ * Words that name a real capability — mentoring, designing, forecasting,
+ * auditing — are deliberately absent: this list only holds verbs that say
+ * nothing without their object.
+ */
+const GENERIC_ACTION =
+  /^(?:build|operat|work|us|develop|manag|support|deliver|driv|ensur|maintain|creat|implement|handl|perform|execut|particip|contribut|assist|help|provid|conduct|lead|oversee|overse|coordinat|collaborat|engag|improv|streamlin|increas|reduc|optimi|enhanc|strengthen|promot)/i;
+
+function isMeaningful(fragment: string): boolean {
+  // The cap is generous because some requirements genuinely are a clause —
+  // "Admitted to practice law in New York" has no shorter honest form, and
+  // truncating it would be worse than carrying it whole.
+  if (fragment.length < 2 || fragment.length > 90) return false;
+  if (EMPTY_FRAGMENT.test(fragment)) return false;
+  // "Big 4 is an asset" states something; it does not name a requirement.
+  if (IS_A_STATEMENT.test(fragment)) return false;
+  // "IT languages" is the heading for a list, not an item in it.
+  if (CATEGORY_LABEL.test(fragment)) return false;
+  // A phrase opening with a duty verb is a responsibility that survived a split.
+  if (RESPONSIBILITY_LINE.test(fragment)) return false;
+
+  // Must carry at least one content word once stopwords are removed.
+  const tokens = requirementTokens(fragment);
+  if (!tokens.length) return false;
+
+  // A bare action verb, or a verb with a single trailing modifier, is the
+  // wreckage of a split compound rather than a requirement in its own right.
+  if (tokens.every((token) => GENERIC_ACTION.test(token))) return false;
+  const words = fragment.trim().split(/\s+/);
+  if (words.length <= 2 && GENERIC_ACTION.test(stemToken(words[0].toLowerCase()))) return false;
+
+  return true;
+}
+
+/**
+ * Pull the requirement phrases out of one bullet.
+ *
+ * Exported for its own tests — this is the piece most likely to drift, and it
+ * is much easier to check against real listing lines than through the full
+ * analysis pipeline.
+ */
+export function phraseGroupsFromLine(line: string): string[][] {
+  let working = line.trim().replace(TRAILING_MARKER, "").trim();
+  working = working.replace(LEADING_FRAME, "").trim();
+
+  /*
+   * The leading form runs first. "4 to 6 years of relevant experience in the
+   * financial services industry, such as …" is a *lead-in*, and letting the
+   * trailing-rider pattern see it made it match from "6 years" and swallow the
+   * entire enumeration that followed — the bullet's whole payload.
+   */
+  working = working.replace(YEARS_LEAD_IN, "").trim();
+
+  const rider = working.match(TRAILING_YEARS);
+  const carried: string[] = [];
+  if (rider?.index !== undefined) {
+    const subject = rider[1]?.trim();
+    if (subject) carried.push(subject);
+    working = working.slice(0, rider.index).trim();
+  }
+
+  working = working.replace(LEAD_IN, "").trim();
+
+  /*
+   * An enumeration keeps its head as a requirement in its own right: "risk
+   * management techniques, including Value-at-Risk" asks for both.
+   *
+   * Splitting has to repeat, because one bullet can carry two lists — "IT
+   * languages like VBA, SQL, and experience with tools like Anaplan, Tableau"
+   * introduces a second enumeration halfway through, and a single split left
+   * "tools like Anaplan" glued together as one requirement.
+   */
+  /*
+   * Sentence boundaries first.
+   *
+   * A bullet often carries two requirements in two sentences — "…including
+   * Value-at-Risk and counterparty risk. Familiarity with regulatory
+   * requirements for AIFs is a plus." Nothing split on the full stop, so both
+   * arrived as one requirement whose label ran across the sentence break:
+   * "counterparty risk. Familiarity with regulatory requirements for AIFs".
+   * That label matches nothing in any CV, so it scored as a gap twice over.
+   *
+   * Decimals and abbreviations are protected by requiring a following capital.
+   */
+  const sentences = [working, ...carried].flatMap((part) =>
+    // `\s*` rather than `\s+`: pasted listings lose the space after a full stop
+    // often enough that "Big 4 is an asset.Strong understanding of risk" arrived
+    // as a single requirement.
+    part.split(/(?<=[a-z0-9)])\.\s*(?=[A-Z])/).map((piece) => piece.trim()).filter(Boolean),
+  );
+
+  let segments: string[] = sentences.length ? sentences : [working, ...carried];
+  for (let depth = 0; depth < 4; depth += 1) {
+    let split = false;
+    const next: string[] = [];
+    for (const segment of segments) {
+      const enumeration = segment.match(ENUMERATION);
+      if (enumeration?.index === undefined) {
+        next.push(segment);
+        continue;
+      }
+      split = true;
+      const head = segment.slice(0, enumeration.index).trim();
+      const tail = segment.slice(enumeration.index + enumeration[0].length).trim();
+      if (head) next.push(head);
+      if (tail) next.push(tail);
+    }
+    segments = next;
+    if (!split) break;
+  }
+
+  const groups: string[][] = [];
+  for (const segment of segments) {
+    const { items, disjunctive } = splitItems(segment);
+    const cleaned = items
+      .map((item) => tidy(item.replace(LEAD_IN, "")))
+      .filter(isMeaningful);
+    if (!cleaned.length) continue;
+
+    /*
+     * "A, B, or C" is one requirement satisfied three ways; "A, B, and C" is
+     * three requirements. Treating the first as the second is not a cosmetic
+     * difference — a listing asking for a degree in "Finance, Economics,
+     * Accounting, Financial engineering, or a related discipline" was producing
+     * four separate required rows, all marked missing, so a candidate holding
+     * one of those four degrees was penalised four times for it.
+     */
+    if (disjunctive) groups.push(cleaned);
+    else for (const item of cleaned) groups.push([item]);
+  }
+
+  return groups;
+}
+
+/** Flat list of every phrase found, alternatives included. */
+export function phrasesFromLine(line: string): string[] {
+  return [...new Set(phraseGroupsFromLine(line).flat())];
+}
+
+function slug(phrase: string): string {
+  return phrase
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 48);
+}
+
+/**
+ * Guess a category for a phrase the taxonomy doesn't know.
+ *
+ * Deliberately shallow. Category drives grouping in the UI, not scoring, so a
+ * wrong guess is cosmetic — whereas inventing a confident-looking classification
+ * for an unrecognised phrase would be the kind of fabrication this product is
+ * supposed to refuse. Everything uncertain lands in `domain`, which reads as
+ * "subject-matter requirement" and is true of anything that gets this far.
+ */
+function guessCategory(phrase: string): SkillCategory {
+  if (/\b(?:excel|word|powerpoint|outlook|tableau|power\s*bi|powerbi|anaplan|sap|salesforce|jira|figma|bloomberg|sharepoint|visio)\b/i.test(phrase)) {
+    return "tooling";
+  }
+  if (/\b(?:sql|vba|python|r|matlab|sas|scripting|macros?)\b/i.test(phrase)) return "language";
+  if (/\b(?:modell?ing|analysis|analytics|reporting|forecasting|valuation|testing|research|data)\b/i.test(phrase)) {
+    return "data";
+  }
+  return "domain";
+}
+
+/**
+ * Build the requirement list for a listing.
+ *
+ * `requiredLines` and `preferredLines` are the bucketed requirement sections;
+ * `fallbackText` is used only when neither section was found.
+ */
+export function extractRequirements(
+  requiredLines: string[],
+  preferredLines: string[],
+  classifyImportance: (line: string, fallback: RequirementImportance) => RequirementImportance,
+): ExtractedRequirement[] {
+  const found = new Map<string, ExtractedRequirement>();
+
+  const ingest = (lines: string[], fallback: RequirementImportance) => {
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (line.length < 3) continue;
+      // Legal and administrative furniture is skipped whole — see BOILERPLATE_LINE.
+      if (BOILERPLATE_LINE.test(line)) continue;
+      // Duty descriptions belong to responsibilities, not requirements.
+      if (RESPONSIBILITY_LINE.test(line)) continue;
+      const importance = classifyImportance(line, fallback);
+
+      /*
+       * The taxonomy runs first, on the whole line, so anything it recognises
+       * keeps its canonical key — and with it the alias and adjacency matching
+       * that phrase comparison cannot do. Phrase extraction then fills in
+       * everything the taxonomy stayed silent about.
+       */
+      const knownLines = new Set<string>();
+      for (const { skill } of detectSkills(line).values()) {
+        knownLines.add(skill.label.toLowerCase());
+        const existing = found.get(skill.canonical);
+        if (existing && (existing.importance === "required" || importance === "preferred")) {
+          continue;
+        }
+        found.set(skill.canonical, {
+          phrase: skill.label,
+          canonical: skill.canonical,
+          known: true,
+          category: skill.category,
+          kind: "hard",
+          importance,
+          tokens: requirementTokens(skill.label),
+          tokenGroups: [requirementTokens(skill.label)],
+          evidence: line.slice(0, 240),
+        });
+      }
+
+      for (const group of phraseGroupsFromLine(line)) {
+        // Don't list a phrase the taxonomy already claimed under its own name.
+        const alternatives = group.filter((phrase) => !knownLines.has(phrase.toLowerCase()));
+        if (!alternatives.length) continue;
+
+        const tokenGroups = alternatives.map(requirementTokens).filter((set) => set.length);
+        if (!tokenGroups.length) continue;
+
+        /*
+         * "Tableau or PowerBI" reads as one requirement, and says so.
+         *
+         * The join is capped because each alternative passes the 90-character
+         * check on its own while the joined label has no limit of its own: a
+         * long comma-separated legal sentence produced a single 250-character
+         * "requirement" that filled the width of the page. A choice between
+         * more than four things is also not a requirement anyone screens on.
+         */
+        if (alternatives.length > 4) continue;
+        const phrase =
+          alternatives.length > 1
+            ? `${alternatives.slice(0, -1).join(", ")} or ${alternatives[alternatives.length - 1]}`
+            : alternatives[0];
+        if (phrase.length > 90) continue;
+
+        const key = `phrase:${slug(phrase)}`;
+        if (key === "phrase:") continue;
+
+        const existing = found.get(key);
+        if (existing && (existing.importance === "required" || importance === "preferred")) {
+          continue;
+        }
+
+        found.set(key, {
+          phrase,
+          canonical: key,
+          known: false,
+          category: guessCategory(phrase),
+          kind: alternatives.every((item) => SOFT_TRAIT.test(item)) ? "soft" : "hard",
+          importance,
+          tokens: tokenGroups[0],
+          tokenGroups,
+          evidence: line.slice(0, 240),
+        });
+      }
+    }
+  };
+
+  ingest(requiredLines, "required");
+  ingest(preferredLines, "preferred");
+
+  /*
+   * A phrase wholly contained in a longer one is the same requirement stated
+   * twice — "Value-at-Risk" alongside "Value-at-Risk modelling". Keep the
+   * longer, more specific wording and drop the subset, so the reader isn't
+   * asked to satisfy the same thing twice and the score isn't double-counted.
+   */
+  const all = [...found.values()];
+  const kept = all.filter((candidate) => {
+    if (candidate.known) return true;
+
+    /*
+     * A phrase containing a requirement the taxonomy already recognised is that
+     * same requirement in longer words — "Apache Spark" beside "Spark",
+     * "Strong SQL" beside "SQL". The taxonomy entry is the one to keep, because
+     * only it carries aliases and adjacency; the phrase would otherwise make
+     * the candidate answer for one skill twice and score it twice.
+     */
+    const coveredByTaxonomy = candidate.tokenGroups.every((group) =>
+      all.some(
+        (other) =>
+          other.known &&
+          other.tokens.length > 0 &&
+          other.tokens.every((token) => group.includes(token)),
+      ),
+    );
+    if (coveredByTaxonomy) return false;
+
+    return !all.some((other) => {
+      if (other === candidate || other.tokens.length <= candidate.tokens.length) return false;
+      return candidate.tokens.every((token) => other.tokens.includes(token));
+    });
+  });
+
+  return kept.sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === "hard" ? -1 : 1;
+    if (a.importance !== b.importance) return a.importance === "required" ? -1 : 1;
+    return a.phrase.localeCompare(b.phrase);
+  });
+}

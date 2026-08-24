@@ -1,0 +1,124 @@
+import { NextResponse } from "next/server";
+import { currentUser } from "@/lib/auth/session";
+import { updateUser } from "@/lib/db/store";
+import {
+  ACCEPTED_EXTENSIONS,
+  ExtractionError,
+  MAX_UPLOAD_BYTES,
+  extractText,
+} from "@/lib/parsing/extract-text";
+import { parseCv } from "@/lib/parsing/cv-parser";
+
+export const runtime = "nodejs";
+
+export interface CvUploadResponse {
+  fileName: string;
+  uploadedAt: string;
+  totalYears: number;
+  skillCount: number;
+  roleCount: number;
+  name: string | null;
+  warnings: string[];
+}
+
+function badRequest(error: string, hint?: string, status = 400) {
+  return NextResponse.json({ error, hint: hint ?? null }, { status });
+}
+
+export async function POST(request: Request) {
+  const user = await currentUser();
+  if (!user) return badRequest("You need to be signed in.", undefined, 401);
+
+  let text: string;
+  let fileName: string;
+  let warnings: string[] = [];
+
+  const contentType = request.headers.get("content-type") ?? "";
+
+  if (contentType.includes("application/json")) {
+    // Paste-as-text path — the fallback whenever a file cannot be read.
+    const body = (await request.json().catch(() => null)) as {
+      text?: unknown;
+    } | null;
+
+    if (typeof body?.text !== "string" || body.text.trim().length < 200) {
+      return badRequest(
+        "That doesn't look like a complete CV.",
+        "Paste the full text, including your roles and skills — at least a couple of hundred characters.",
+      );
+    }
+    text = body.text.trim();
+    fileName = "pasted-cv.txt";
+  } else {
+    const formData = await request.formData().catch(() => null);
+    const file = formData?.get("file");
+
+    if (!(file instanceof File)) {
+      return badRequest("No file was received.", "Choose a file and try again.");
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return badRequest(
+        "That file is larger than 8 MB.",
+        "Export a text-based PDF, which is usually far smaller.",
+      );
+    }
+    if (!ACCEPTED_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext))) {
+      return badRequest(
+        "That file type isn't supported.",
+        `Upload one of: ${ACCEPTED_EXTENSIONS.join(", ")}.`,
+      );
+    }
+
+    try {
+      const buffer = Buffer.from(await file.arrayBuffer());
+      const extracted = await extractText(buffer, file.name);
+      text = extracted.text;
+      warnings = extracted.warnings;
+      fileName = file.name;
+    } catch (error) {
+      if (error instanceof ExtractionError) {
+        return badRequest(error.message, error.hint);
+      }
+      return badRequest(
+        "We couldn't read that file.",
+        "Try a different export, or paste your CV as text.",
+      );
+    }
+  }
+
+  const parsed = parseCv(text, fileName);
+
+  // A CV with no detectable roles or skills would produce a meaningless score,
+  // so refuse it here rather than silently analysing nothing.
+  if (!parsed.skills.length && !parsed.roles.length) {
+    return badRequest(
+      "We couldn't find any roles or skills in that document.",
+      "Check you uploaded your CV rather than a cover letter, or paste the text instead.",
+    );
+  }
+
+  const uploadedAt = new Date().toISOString();
+  await updateUser(user.id, {
+    cv: { fileName, uploadedAt, text, parsed },
+  });
+
+  const response: CvUploadResponse = {
+    fileName,
+    uploadedAt,
+    totalYears: parsed.totalYears,
+    skillCount: parsed.skills.length,
+    roleCount: parsed.roles.length,
+    name: parsed.name,
+    warnings: [...warnings, ...parsed.warnings],
+  };
+
+  return NextResponse.json(response);
+}
+
+export async function DELETE() {
+  const user = await currentUser();
+  if (!user) return badRequest("You need to be signed in.", undefined, 401);
+
+  await updateUser(user.id, { cv: null });
+  return NextResponse.json({ ok: true });
+}

@@ -1,0 +1,151 @@
+"use client";
+
+import * as React from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Badge, FilterPill } from "@/components/ui/primitives";
+import type { CompanyClaim } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+/**
+ * What is known about the company, split by how well it is known.
+ *
+ * This page was the one part of the analysis with no interaction at all — six
+ * stacked cards of read-only text. The reflex fix is to make things expandable,
+ * but these claims are single sentences: collapsing them would hide the content
+ * and reveal nothing.
+ *
+ * The interaction this page actually wants is the distinction it already makes.
+ * Every claim is labelled `observed` (traceable to public material we can link)
+ * or `inferred` (our reading of the listing). That labelling is the product's
+ * central honesty commitment, and it was doing nothing but sitting in a badge.
+ *
+ * Letting a reader isolate "only what is actually sourced" turns it into
+ * something they can use — the question "what do you genuinely know about this
+ * company?" answered in one click. The counts are on the filters, so choosing
+ * `Observed` is an informed choice rather than a gamble, and an empty result
+ * says so plainly instead of rendering a blank column.
+ */
+
+type Basis = "all" | "observed" | "inferred";
+
+export interface ClaimGroup {
+  title: string;
+  claims: CompanyClaim[];
+  empty: string;
+}
+
+export function CompanyClaims({ groups }: { groups: ClaimGroup[] }) {
+  const reduced = useReducedMotion();
+  const [basis, setBasis] = React.useState<Basis>("all");
+
+  const all = React.useMemo(() => groups.flatMap((g) => g.claims), [groups]);
+  const counts = React.useMemo(
+    () => ({
+      all: all.length,
+      observed: all.filter((c) => c.basis === "observed").length,
+      inferred: all.filter((c) => c.basis !== "observed").length,
+    }),
+    [all],
+  );
+
+  const matches = (claim: CompanyClaim) =>
+    basis === "all" ||
+    (basis === "observed" ? claim.basis === "observed" : claim.basis !== "observed");
+
+  const visible = groups
+    .map((g) => ({ ...g, claims: g.claims.filter(matches) }))
+    .filter((g) => g.claims.length > 0);
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            ["all", "Everything"],
+            ["observed", "Observed only"],
+            ["inferred", "Inferred only"],
+          ] as const
+        ).map(([key, label]) => {
+          return (
+            <FilterPill
+              key={key}
+              active={basis === key}
+              count={counts[key]}
+              disabled={counts[key] === 0}
+              onClick={() => setBasis(key)}
+            >
+              {label}
+            </FilterPill>
+          );
+        })}
+      </div>
+
+      {visible.length === 0 ? (
+        <p className="text-body leading-relaxed text-ink-muted">
+          Nothing in this analysis is{" "}
+          {basis === "observed" ? "traceable to public material" : "inferred"} — every
+          claim here is {basis === "observed" ? "inferred from the listing" : "sourced"}.
+        </p>
+      ) : (
+        <div className="space-y-10">
+          {visible.map((group) => (
+            <section key={group.title}>
+              {/*
+                A heading and a divided list, not a card with a bordered header
+                bar. Six of those stacked down one column was the densest
+                box-on-box composition left in the product.
+              */}
+              <h3 className="text-body font-semibold text-ink-strong">{group.title}</h3>
+              <ul className="mt-3 divide-y divide-line/70">
+                <AnimatePresence initial={false}>
+                  {group.claims.map((claim) => (
+                    <motion.li
+                      key={claim.text}
+                      layout={reduced ? false : "position"}
+                      initial={reduced ? false : { opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={
+                        reduced
+                          ? { duration: 0 }
+                          : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
+                      }
+                      className="flex gap-3 py-3.5"
+                    >
+                      <Badge
+                        tone={claim.basis === "observed" ? "accent" : "outline"}
+                        className="mt-0.5 h-fit shrink-0"
+                      >
+                        {claim.basis === "observed" ? "Observed" : "Inferred"}
+                      </Badge>
+                      <div className="min-w-0">
+                        <p className="text-body leading-relaxed text-ink">
+                          {claim.text}
+                        </p>
+                        {claim.source ? (
+                          <p className="mt-1 text-caption text-ink-subtle">
+                            Source: {claim.source}
+                          </p>
+                        ) : null}
+                      </div>
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {/* Groups with nothing to show at all, stated once rather than as empty
+          cards taking up a column each. */}
+      {groups
+        .filter((g) => g.claims.length === 0)
+        .map((g) => (
+          <p key={g.title} className="text-caption text-ink-subtle">
+            {g.title}: {g.empty}
+          </p>
+        ))}
+    </div>
+  );
+}

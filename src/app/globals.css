@@ -1,0 +1,1073 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /*
+     * Cool neutrals, and one blue.
+     *
+     * These were warm — 40deg, a paper off-white — and against white surfaces
+     * the tint read as beige rather than as warmth. A neutral grey at 225-240deg
+     * is what sits correctly beneath white cards and beside system blue, and it
+     * is the ground every Apple surface uses.
+     *
+     * The saturation is 4-12%: enough that the greys are not dead, low enough
+     * that nothing here reads as a colour.
+     */
+    --canvas: 240 11% 96.5%;    /* cool light grey — the page */
+    --surface: 0 0% 100%;       /* white — a card on it */
+    --raised: 240 14% 98.4%;    /* between the two, for quiet strips */
+    --sunken: 240 12% 93%;      /* tracks, wells, filled fields */
+    --dark: 225 6% 10%;         /* near-black — inverted surfaces */
+
+    --ink-strong: 225 8% 10%;   /* near-black — 17.8:1 on white */
+    --ink: 225 6% 19%;          /* 12.6:1 */
+    --ink-muted: 225 5% 35%;    /* 7.3:1 */
+    --ink-subtle: 225 4% 45%;   /* 5.0:1 on white, 4.7:1 on a raised strip */
+    --ink-inverted: 0 0% 100%;
+
+    /* Two dividers, and they are used sparingly. */
+    --line: 240 12% 90.5%;
+    --line-strong: 240 10% 83%;
+
+    /*
+     * There is no accent hue.
+     *
+     * The palette is white, warm off-white, black, and three greys — plus red
+     * and green, and those two are reserved for outcomes. A brand colour would
+     * be a fifth thing competing for attention on a page whose entire job is to
+     * rank four findings, and the moment an interface has an accent, every
+     * button wants to be it.
+     *
+     * So the primary action is black. It is the highest-contrast object
+     * available, it needs no explanation, and it cannot be confused with the
+     * red and green that carry meaning here.
+     *
+     * These tokens stay named `accent` rather than being renamed across ninety
+     * call sites; what changed is what they resolve to.
+     */
+    /*
+     * Apple blue, back — as the accent, not as every surface.
+     *
+     * The palette went fully monochrome and lost the one colour that tells a
+     * reader where to act. Blue is doing three jobs here and no others: the
+     * primary action, links, and the selected state of a control. Everything
+     * structural stays grey, and red and green stay reserved for outcomes, so
+     * blue never competes with a finding for attention.
+     *
+     * Two values because one cannot do both jobs: #0071E3 carries white text
+     * on a fill at 4.7:1, and a darker #0064CF clears 4.5:1 as link text on
+     * white. Using the fill colour for text fails; using the text colour for
+     * the fill makes the button look muddy.
+     */
+    --accent: 211 100% 41%;      /* link and label text — 5.6:1 on white */
+    --accent-fill: 211 100% 44%; /* #0071E3 — the primary button */
+    --accent-hover: 211 100% 37%;
+    --accent-soft: 211 100% 96.5%;
+    --on-accent: 0 0% 100%;
+
+    /*
+     * Two meanings, and they are the only colour in the product.
+     *
+     * Green says "this is evidenced", red says "this is not". Amber sits
+     * between them for partial evidence and is deliberately desaturated
+     * further than the other two — a three-colour scale where all three shout
+     * is a traffic light, and a page of traffic lights ranks nothing.
+     */
+    --positive: 152 58% 28%;
+    --positive-soft: 152 44% 96%;
+    --caution: 32 70% 34%;
+    --caution-soft: 36 62% 96.5%;
+    --negative: 4 68% 45%;
+    --negative-soft: 6 72% 97%;
+
+    /*
+     * Depth, or the absence of it.
+     *
+     * The card shadows are set to none rather than deleted, so any
+     * component still referencing them draws nothing instead of failing
+     * to compile. Float and lift survive for the two marketing surfaces
+     * that genuinely lift off the page.
+     */
+    --glass: 0 0% 100%;
+    --glass-alpha: 0.72;
+    --glass-line: 0 0% 100%;
+    --nav-edge: 240 3% 12%;
+    --nav-sheen: 0 0% 100%;
+    --ambient-a: 211 100% 50%;
+    --ambient-b: 240 2% 53%;
+    --ambient-strength: 0.06;
+
+    --shadow-card: none;
+    --shadow-card-hover: none;
+    --shadow-float: 0 4px 24px -8px hsl(240 3% 12% / 0.12);
+    --shadow-lift: 0 8px 40px -12px hsl(240 3% 12% / 0.16);
+
+    /*
+     * A grey ramp, not a categorical palette.
+     *
+     * Five hues were right for a chart distinguishing five unrelated series.
+     * Nothing in this product has five unrelated series — the charts show one
+     * quantity, or an ordered scale, and an ordered scale should be ordered.
+     * Where a chart genuinely encodes good/bad it uses the semantic pair above.
+     */
+    --viz-1: 211 100% 44%;      /* the lead series is the accent */
+    --viz-2: 225 8% 32%;
+    --viz-3: 225 6% 50%;
+    --viz-4: 228 8% 68%;
+    --viz-5: 230 10% 82%;
+    --viz-grid: 240 12% 90.5%;
+  }
+
+  /*
+   * Dark theme, and it is not an inversion.
+   *
+   * The surfaces step *upward* in lightness as they come forward — a warm
+   * near-black page, a lighter card on it — which is the same single
+   * separation mechanism the light theme uses, running the other way.
+   *
+   * Text tops out at a warm off-white rather than pure white, which cuts the
+   * halation white-on-black produces. The primary action inverts with it:
+   * black on light, off-white on dark.
+   */
+  .dark {
+    --canvas: 228 10% 6%;       /* cool near-black — the page */
+    --surface: 228 8% 11%;      /* a card on it */
+    --raised: 228 7% 15%;
+    --sunken: 228 7% 20%;
+
+    /*
+     * `--dark` and `--ink-inverted` are a *pair*: an inverted surface and
+     * the text that sits on it. They must flip together - leaving --dark
+     * near-black while the page is also near-black produced 1.08:1 text,
+     * invisible on every primary button at once.
+     */
+    --dark: 240 14% 95%;
+    --ink-inverted: 225 8% 10%;
+
+    --ink-strong: 240 14% 95%;
+    --ink: 235 10% 86%;
+    --ink-muted: 232 7% 67%;
+    --ink-subtle: 230 7% 62%;  /* 4.9:1 on the quote surface, the floor here */
+
+    --line: 228 7% 19%;
+    --line-strong: 228 7% 27%;
+
+    /*
+     * Two blues, because on a black page one cannot do both jobs.
+     *
+     * #0A84FF is Apple's dark-mode system blue. As *text* on black it is
+     * excellent. As a *fill* under white text it measures 3.65:1 — Apple
+     * ships that too, and it fails.
+     *
+     * Lightening it fixes the fill and ruins nothing; darkening it fixes the
+     * fill and breaks the link text. So the fill is a separate token, several
+     * steps darker, and the text value goes brighter than Apple's rather than
+     * dimmer. Both clear AA; neither stops looking like system blue.
+     */
+    /* System blue, dark variant. Brighter as text, deeper as a fill. */
+    --accent: 211 100% 66%;      /* link text — 7.9:1 on the page */
+    --accent-fill: 211 100% 43%; /* white on it is 5.0:1 */
+    --accent-hover: 211 100% 52%;
+    --accent-soft: 214 60% 16%;
+    --on-accent: 0 0% 100%;
+
+    /* Apple system colours, dark variants: they get brighter, not darker. */
+    --positive: 152 52% 58%;
+    --positive-soft: 152 32% 13%;
+    --caution: 36 72% 62%;
+    --caution-soft: 36 34% 13%;
+    --negative: 4 78% 66%;
+    --negative-soft: 4 38% 14%;
+
+    --glass: 240 3% 12%;
+    --glass-alpha: 0.72;
+    --glass-line: 240 11% 96%;
+    --nav-edge: 240 11% 96%;
+    --nav-sheen: 0 0% 100%;
+    --ambient-a: 211 100% 52%;
+    --ambient-b: 240 2% 58%;
+    --ambient-strength: 0.10;
+
+    /*
+     * Flat here too. On a black ground a shadow has no light to occlude, so
+     * separation is carried entirely by the surface step - #000 page against
+     * a #1D1D1F card is a clearer boundary than any shadow could draw.
+     */
+    --shadow-card: none;
+    --shadow-card-hover: none;
+    --shadow-float: 0 4px 24px -8px hsl(0 0% 0% / 0.6);
+    --shadow-lift: 0 8px 40px -12px hsl(0 0% 0% / 0.7);
+
+    --viz-1: 211 100% 62%;
+    --viz-2: 235 12% 78%;
+    --viz-3: 232 9% 60%;
+    --viz-4: 230 8% 45%;
+    --viz-5: 228 8% 33%;
+    --viz-grid: 228 7% 20%;
+  }
+
+  * {
+    @apply border-line;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-canvas text-ink text-body antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    text-rendering: optimizeLegibility;
+    /*
+     * 400, which is Apple's.
+     *
+     * A previous pass set 450 to chase a different reference whose whole page
+     * runs at 500. Apple does not: body copy, nav links, captions and button
+     * labels are all regular, and the weight in the system is spent entirely
+     * on headings at 600. That two-value scheme — 400 for everything you read,
+     * 600 for everything you scan — is why their pages have such obvious
+     * structure without looking heavy.
+     */
+    font-weight: 400;
+    /*
+     * No transition here, deliberately.
+     *
+     * Transitioning a property whose value comes from a custom property
+     * (`hsl(var(--canvas))`) leaves the computed background stuck on its old
+     * value when only the variable changes — the page text and every card flip
+     * to the dark theme while the body stays white. Every other surface swaps
+     * instantly, so an instant body swap is also the consistent choice.
+     */
+  }
+
+  /*
+   * Native controls (scrollbars, select popups, date pickers) follow the theme.
+   *
+   * In practice `ThemeProvider` sets `documentElement.style.colorScheme`
+   * inline alongside the class, and an inline style beats both of these rules —
+   * so these are the fallback, not the mechanism. They matter if the provider
+   * ever fails to run, or for anything that toggles `.dark` as a scope class on
+   * a subtree rather than on `<html>`.
+   *
+   * `:root.dark` rather than `.dark` because `:root` and `.dark` match `<html>`
+   * at identical specificity, which leaves the outcome to source order. One
+   * extra class removes the tie permanently.
+   */
+  :root {
+    color-scheme: light;
+  }
+  :root.dark {
+    color-scheme: dark;
+  }
+
+  /*
+   * Applied for one frame while the theme swaps.
+   *
+   * Every colour in this system comes from a custom property. When only the
+   * variable changes, a property that is mid-`transition` keeps resolving to
+   * its old value — so nav links, buttons and anything else carrying
+   * `transition-colors` would stay in the previous theme until something else
+   * forced a recompute. Killing transitions for the swap frame makes the change
+   * atomic, which is also how it should look.
+   */
+  .theme-switching,
+  .theme-switching *,
+  .theme-switching *::before,
+  .theme-switching *::after {
+    transition: none !important;
+  }
+
+  /*
+   * `.display` is the heading style everywhere: sans, semibold, tightly
+   * tracked.
+   *
+   * This was a light serif. It read as a printed document rather than an
+   * instrument, and light weights at interface sizes are hard to scan — so the
+   * serif is gone entirely rather than confined to the marketing pages, where
+   * it would still have set the wrong first impression.
+   */
+  /*
+   * ===================================================================
+   * TWO WEIGHTS, AND THAT IS THE WHOLE SCHEME
+   * ===================================================================
+   *
+   * Apple runs 400 for everything you read and 600 for everything you scan.
+   * Nothing on their page is 500, and nothing is 700. Hierarchy comes from
+   * size and colour; weight only ever answers "is this a heading".
+   *
+   * These three classes exist so a heading cannot accidentally be set at body
+   * weight — which is exactly what happened when an earlier edit deleted
+   * `.display-xl` and `.display-lg` from this file: every headline on the
+   * landing page silently dropped to 400 and nothing errored, because a
+   * missing class is indistinguishable from a class that does nothing.
+   *
+   * They set weight and nothing else. Size, tracking and leading all come
+   * from the `text-*` token paired with them, which is where those decisions
+   * are written down.
+   */
+  .display,
+  .display-xl,
+  .display-lg {
+    @apply font-sans font-semibold;
+  }
+
+  ::selection {
+    background: hsl(var(--accent) / 0.16);
+  }
+
+  /* Numeric data should align in columns. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+}
+
+@layer components {
+  /*
+   * Micro-label above a heading or field group. Uppercase and tracked so it
+   * reads instantly as a label rather than as the start of a sentence — the
+   * distinction matters on dense screens where labels and values sit close.
+   */
+  /*
+   * A data label — the name of the value sitting under it.
+   *
+   * This was uppercase, 11px, semibold, tracked to 0.11em, and used 88 times
+   * across the product. At that density the treatment stops reading as emphasis
+   * and starts reading as the house style of a dashboard template: every panel
+   * shouting a tiny all-caps word before it says anything. Uppercase micro-type
+   * is also the least legible thing on any screen, and these labels carry the
+   * names of numbers that appear nowhere else.
+   *
+   * Sentence case at a readable size, weight doing the separation instead of
+   * letterspacing. It labels; it no longer announces.
+   */
+  .eyebrow {
+    /* On the scale: `caption` (13px), not a bespoke 12.5. This class was the
+       last hard-coded size in the codebase and, because it lives in CSS rather
+       than JSX, it survived the migration that cleared the other 572. */
+    @apply text-caption font-semibold tracking-normal text-ink-subtle;
+  }
+
+  /*
+   * ===================================================================
+   * HAIRLINE POLICY
+   * ===================================================================
+   *
+   * A hairline may only *enclose* something: a panel, an input, a row in
+   * a list or table, the navigation, the page footer. It may never
+   * punctuate a label, open a section, underline a column heading, or
+   * close a paragraph.
+   *
+   * The product had accumulated about forty of the second kind — a rule
+   * above every `.microlabel`, under every panel header, over every
+   * caption. Individually each looked considered. Stacked down a page
+   * they are what makes an interface read as a printed report rather
+   * than as software: the eye is given a ruled form to fill in.
+   *
+   * Hierarchy is carried instead by space, by type size and weight, and
+   * where a region genuinely needs to be set apart, by a surface —
+   * `.quiet` below, or `bg-raised`. A surface separates without drawing,
+   * which is the difference between calm and quiet-but-busy.
+   *
+   * `.rule` stays for the handful of places that are enclosure. If you
+   * are reaching for it to sit above a heading, use margin.
+   */
+  .rule {
+    @apply border-t border-line;
+  }
+
+  /*
+   * A quiet region inside a panel: quoted evidence, a summary bar, a
+   * footnote that belongs to the block above it.
+   *
+   * This replaces the 2px left bar that used to mark quoted CV and
+   * listing text. That bar is the blockquote of a printed document, and
+   * with a label above it the product was using two devices to say one
+   * thing. A soft surface says it with none.
+   *
+   * Named `.quiet` rather than `.inset` on purpose: `cn()` runs
+   * tailwind-merge, which groups `inset-0` / `inset-x-*` under an
+   * `inset` key, and a bare `inset` class lands in that group and gets
+   * dropped as a conflict. The same trap that once ate `text-figure`.
+   */
+  .quiet {
+    @apply rounded-lg bg-raised/60 px-4 py-3;
+  }
+
+  /*
+   * ===================================================================
+   * GLASS CONTROLS
+   * ===================================================================
+   *
+   * The same material as the navigation bar, at control scale. Used on
+   * secondary and tertiary buttons, segmented controls and floating
+   * toolbars — never on content surfaces, because a translucent card
+   * over scrolling text is unreadable and a page of them is fog.
+   *
+   * What makes it read as glass rather than as a grey button:
+   *
+   * 1. **Saturation, not just blur.** `backdrop-saturate` keeps what is
+   *    behind the control alive; blur alone turns it grey and dead.
+   * 2. **An inset top highlight.** One pixel of white along the upper
+   *    edge, which is where real glass catches light. This is carried by
+   *    an inset box-shadow rather than a pseudo-element so it survives
+   *    on `<button>` without extra markup.
+   * 3. **A hairline that is darker at the bottom** than the top, so the
+   *    control has a direction to its light.
+   *
+   * The blur value lives here rather than as a utility because these are
+   * small surfaces: 12px is enough to separate the control from the page
+   * without the expensive full-page-blur cost of the 20px the nav uses.
+   */
+  .glass-control {
+    background: hsl(var(--surface) / 0.62);
+    backdrop-filter: blur(12px) saturate(1.8);
+    -webkit-backdrop-filter: blur(12px) saturate(1.8);
+    border: 1px solid hsl(var(--nav-edge) / 0.1);
+    box-shadow:
+      inset 0 1px 0 hsl(0 0% 100% / 0.55),
+      0 1px 2px hsl(225 8% 10% / 0.05);
+    transition:
+      background-color var(--dur-react) var(--ease-out),
+      border-color var(--dur-react) var(--ease-out),
+      box-shadow var(--dur-react) var(--ease-out);
+  }
+
+  .glass-control:hover {
+    background: hsl(var(--surface) / 0.82);
+    border-color: hsl(var(--nav-edge) / 0.16);
+  }
+
+  /*
+   * Dark glass is barely lighter than its ground, and its highlight is a
+   * tenth the strength. A 55%-white top edge on a near-black control
+   * reads as a filament rather than as a catch of light.
+   */
+  .dark .glass-control {
+    background: hsl(var(--surface) / 0.6);
+    border-color: hsl(var(--nav-edge) / 0.14);
+    box-shadow:
+      inset 0 1px 0 hsl(0 0% 100% / 0.07),
+      0 1px 2px hsl(0 0% 0% / 0.35);
+  }
+
+  .dark .glass-control:hover {
+    background: hsl(var(--surface) / 0.8);
+  }
+
+  /* Focus ring used across every interactive element. */
+  /*
+   * Apple's focus ring: a solid blue halo, tight to the control.
+   *
+   * Theirs is 3-4px of accent at partial opacity with no offset gap — it hugs
+   * the shape rather than floating a ring around it. The 2px offset this used
+   * to carry reads as a browser default, and on a filled control it draws a
+   * gap of page colour between the field and its own focus state.
+   */
+  .focus-ring {
+    @apply outline-none focus-visible:ring-[3px] focus-visible:ring-accent/45;
+  }
+
+  .skeleton {
+    @apply relative overflow-hidden bg-raised;
+  }
+
+  .skeleton::after {
+    content: "";
+    @apply absolute inset-0 -translate-x-full animate-shimmer;
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      hsl(var(--surface) / 0.9),
+      transparent
+    );
+  }
+
+  /*
+   * A glass panel.
+   *
+   * Three things separate this from a div with opacity: the backdrop blur, the
+   * hairline top highlight that reads as a lit edge, and a shadow deep enough
+   * to place the panel above the page rather than on it. Used for the floating
+   * product surfaces on the marketing pages — never for a data table, where
+   * translucency costs legibility for nothing.
+   */
+  .glass {
+    background: hsl(var(--glass) / var(--glass-alpha));
+    backdrop-filter: blur(20px) saturate(1.6);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    /* A faintly violet hairline rather than grey — the border should look like
+       the edge of a lit surface, not a drawn outline. */
+    border: 1px solid hsl(265 40% 60% / 0.14);
+    box-shadow: var(--shadow-float);
+    position: relative;
+  }
+
+  .dark .glass {
+    border-color: hsl(var(--glass-line) / 0.12);
+  }
+
+  .glass::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      hsl(var(--glass-line) / 0.5),
+      transparent
+    );
+    pointer-events: none;
+  }
+
+  .glass-deep {
+    box-shadow: var(--shadow-lift);
+  }
+
+  /*
+   * Bar glass — the floating navigation surface.
+   *
+   * Separate from `.glass` because a navigation bar is a much thinner object
+   * than a content panel: it sits a few millimetres off the page, not a few
+   * centimetres. `.glass`'s shadow would make a 56px bar look like it was
+   * hovering a foot above the document.
+   *
+   * The depth comes from the material, not the shadow — blur plus saturation
+   * so the page reads *through* it and shifts as you scroll, a hairline that
+   * defines the edge, and a top highlight one pixel tall that catches light the
+   * way a real bevelled surface does. The shadow is only there to stop the
+   * bottom edge floating free.
+   *
+   * `saturate` above 1 is what keeps this from looking like frosted plastic:
+   * the colour behind stays colour rather than washing to grey.
+   */
+  /*
+   * NOTE: the blur lives on the element as Tailwind `backdrop-*` utilities,
+   * not here. A raw `backdrop-filter` declared inside `@layer components` was
+   * silently dropped from the compiled stylesheet — the rule shipped with its
+   * background, border and transition intact and no filter at all, so the bar
+   * was a flat translucent panel with nothing behind it resolving. Utilities
+   * are generated from the source string and cannot be stripped that way.
+   */
+  /*
+   * ===================================================================
+   * THE FLOATING GLASS BAR
+   * ===================================================================
+   *
+   * A rounded, translucent, blurred bar that hovers over the page rather
+   * than sitting on top of it. This is the newest thing Apple is doing —
+   * the Liquid Glass tab bars and toolbars float clear of the content and
+   * let it pass beneath them — and it is a genuinely different idea from
+   * the full-bleed header it replaces: the page is not divided into
+   * chrome and content, it is one surface with a control layer above it.
+   *
+   * ## What actually makes glass look like glass
+   *
+   * Four things, and the blur is only one of them:
+   *
+   * 1. **Saturation, not just blur.** `backdrop-saturate` is what stops
+   *    blurred content going grey and dead behind the panel. Blur alone
+   *    reads as frosted plastic.
+   * 2. **A lit top edge.** Real glass catches light along its upper rim.
+   *    That is the ::before below — one pixel, brightest at the centre,
+   *    fading out at both ends.
+   * 3. **A contact shadow.** This is the one place in the product that
+   *    still casts one, and it has to: a floating object with no shadow
+   *    is not floating, it is just a lighter rectangle.
+   * 4. **A hairline edge** at very low alpha, so the shape has a boundary
+   *    without being outlined.
+   *
+   * ## The alpha floor
+   *
+   * 0.72 is not a look, it is a legibility floor. Below about 0.65 the
+   * page scrolling underneath starts showing through hard enough to move
+   * the effective contrast of the nav labels around as you scroll — text
+   * that passes over the header and fails over a dark chart. Anything
+   * translucent carrying text has to be opaque enough that what is behind
+   * it cannot change the answer.
+   */
+  /*
+   * This class deliberately does **not** set a background.
+   *
+   * It did, as the `background` shorthand, and that made the scrolled state
+   * impossible to express: no `bg-*` utility could override it from the call
+   * site, so the bar kept its resting translucency at every scroll position
+   * however the state was wired. Verified in the browser — forcing any
+   * background utility onto the element changed nothing.
+   *
+   * The material (radius, edge, rim, shadow, transition) lives here; the
+   * *opacity of the glass* is state, so it lives with the component that owns
+   * the state. `bg-surface/72` at rest, `bg-surface/90` once scrolled.
+   */
+  .nav-glass {
+    position: relative;
+    border-radius: theme(borderRadius.2xl);
+    border: 1px solid hsl(var(--nav-edge) / 0.08);
+    box-shadow:
+      0 1px 1px hsl(240 3% 12% / 0.04),
+      0 6px 20px -6px hsl(240 3% 12% / 0.12);
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out);
+  }
+
+  /* The lit rim. One pixel, brightest at the centre, gone at the ends. */
+  .nav-glass::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 1px;
+    border-radius: inherit;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      hsl(var(--nav-sheen) / 0.9) 22%,
+      hsl(var(--nav-sheen) / 0.9) 78%,
+      transparent
+    );
+    pointer-events: none;
+  }
+
+  /*
+   * Scrolled: the same object, resolved harder.
+   *
+   * Nothing resizes and nothing moves. The glass just becomes less
+   * transparent and its shadow deepens slightly, which is what a real
+   * panel does as the thing behind it gets busier.
+   */
+  /*
+   * There is no `.nav-glass-lifted` rule here, deliberately.
+   *
+   * There was, and it never shipped. Tailwind tree-shakes `@layer components`
+   * against the classes it finds in content, and this one kept getting pruned
+   * out of the compiled stylesheet — adding the class by hand in the browser
+   * changed nothing, because the rule did not exist. The base `.nav-glass`
+   * survived, so the bar looked right and simply never responded to scroll.
+   *
+   * The scrolled state is expressed as utilities at the call site instead.
+   * Utilities are generated from the literal strings in the source, so they
+   * cannot be pruned while the string is still there.
+   */
+
+
+  /*
+   * Dark glass is barely lighter than its ground, deliberately.
+   *
+   * Lifting it toward the obvious "light film" value puts every muted text
+   * tier on it below 4.5:1. A dark panel reads as elevated through its rim
+   * and its shadow, not through brightness — which is also how glass
+   * behaves in a dark room.
+   */
+  .dark .nav-glass {
+    border-color: hsl(var(--nav-edge) / 0.1);
+    box-shadow:
+      0 1px 1px hsl(0 0% 0% / 0.4),
+      0 8px 28px -8px hsl(0 0% 0% / 0.6);
+  }
+
+
+  .dark .nav-glass::before {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      hsl(0 0% 100% / 0.1) 22%,
+      hsl(0 0% 100% / 0.1) 78%,
+      transparent
+    );
+  }
+
+  /*
+   * A surface is white sitting on grey. That is the whole mechanism.
+   *
+   * This panel used to carry four separation signals at once: a background
+   * gradient, a 1px border, a two-layer shadow, and a lit top edge drawn with a
+   * ::before. Four ways of saying "this is a card", stacked, on every card.
+   *
+   * Apple uses one. #FFFFFF on #F5F5F7, radius 18, and nothing else — no
+   * border, no shadow, no gradient, no highlight. Counted across the MacBook
+   * Pro page, seven elements out of several thousand carry any shadow at all,
+   * and the heaviest is a half-pixel inset hairline.
+   *
+   * The reason it works is that the page is not white. The moment the ground
+   * moved to #F5F5F7 the border became redundant, and a redundant border on
+   * every surface is exactly what makes an interface look drawn rather than
+   * built.
+   */
+  .panel {
+    position: relative;
+    border-radius: theme(borderRadius.xl);
+    background: hsl(var(--surface));
+    transition:
+      background-color var(--dur-react) var(--ease-out),
+      opacity var(--dur-react) var(--ease-out);
+  }
+
+
+  /*
+   * Dark mode does the same thing in the other direction.
+   *
+   * The page goes to true black and the card to #1D1D1F, so the surface is
+   * *lighter* than its ground rather than darker. Same single mechanism, no
+   * gradient and no highlight, because a lit top edge on a near-black card
+   * reads as a hot filament rather than as a highlight.
+   */
+  .dark .panel,
+  .dark .panel-hero {
+    background: hsl(var(--surface));
+  }
+
+  /*
+   * Hover, without lifting anything.
+   *
+   * The card used to rise 2px and gain a shadow. Apple does not move surfaces
+   * on hover - their cards brighten fractionally, or reveal a control, and
+   * that is all. A page where every card jumps under the cursor is a page that
+   * feels nervous, and the 2px rise was also fighting the shadow removal: with
+   * nothing under the card to occlude, translating it up just detaches it from
+   * nothing.
+   *
+   * What replaces it is the surface warming toward the accent by 4%, which is
+   * legible as a state and invisible as an effect.
+   */
+  .panel-interactive {
+    cursor: pointer;
+  }
+
+  .panel-interactive:hover {
+    background: color-mix(in srgb, hsl(var(--accent)) 4%, hsl(var(--surface)));
+  }
+
+  /*
+   * Press is an opacity drop, matching the buttons. 100ms, because feedback
+   * that arrives late reads as lag rather than as response.
+   */
+  .panel-interactive:active {
+    opacity: 0.86;
+    transition-duration: var(--dur-instant);
+  }
+
+  /*
+   * The hero. An ambient violet field behind the score, masked to a soft ellipse
+   * so it lights the panel from within instead of sitting on it as a gradient.
+   */
+  /*
+   * The hero surface, and it is the same white card at a larger radius.
+   *
+   * This carried two violet radial gradients, a vertical wash, a border and a
+   * three-layer shadow — five effects on one element, and the only thing on the
+   * analysis page that still looked like it came from a different product than
+   * the rest.
+   *
+   * Apple's equivalent — the top card on a product page — is white on grey at a
+   * 28px radius. When they want a hero to feel different they change the
+   * *ground* underneath it, not the card: a full-bleed dark band, or a photo.
+   * That is a page-level decision, which is where it belongs, and it is why
+   * their heroes read as a change of scene rather than as a fancier box.
+   */
+  .panel-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: theme(borderRadius.2xl);
+    background: hsl(var(--surface));
+  }
+
+  /*
+   * No grid overlay here.
+   *
+   * A tiled hairline grid used to sit on this surface, justified in its own
+   * comment as an "instrument reference". It was not one: it encoded nothing,
+   * and `.panel-hero` is used on two screens — the analysis verdict, where the
+   * score ring already carries the measurement, and the interview room, which
+   * has no measurement surface at all. On that second screen it was texture
+   * with a story attached.
+   *
+   * The hero already carries two radial light fields, a base gradient, a lit
+   * top edge, a three-layer tinted shadow and a single sheen sweep. A sixth
+   * layer was not depth. A tiled grid is also the most recognisable
+   * generated-interface signature there is, which is the one thing this
+   * product's visual direction rules out by name.
+   */
+
+  /* Status edge: a saturated 3px rail, glowing faintly in its own hue. */
+  .edge-positive,
+  .edge-caution,
+  .edge-negative {
+    position: relative;
+  }
+  .edge-positive::before,
+  .edge-caution::before,
+  .edge-negative::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 10px;
+    bottom: 10px;
+    width: 3px;
+    border-radius: 9999px;
+  }
+  .edge-positive::before {
+    background: hsl(var(--positive));
+    box-shadow: 0 0 10px hsl(var(--positive) / 0.45);
+  }
+  .edge-caution::before {
+    background: hsl(var(--caution));
+    box-shadow: 0 0 10px hsl(var(--caution) / 0.45);
+  }
+  .edge-negative::before {
+    background: hsl(var(--negative));
+    box-shadow: 0 0 10px hsl(var(--negative) / 0.45);
+  }
+
+  /* One slow sweep across the hero once it lands. Runs once, never loops. */
+  @keyframes sheen-sweep {
+    0% { transform: translateX(-120%) skewX(-14deg); opacity: 0; }
+    18% { opacity: 1; }
+    100% { transform: translateX(220%) skewX(-14deg); opacity: 0; }
+  }
+  .sheen {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .sheen::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 38%;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      hsl(0 0% 100% / 0.55),
+      transparent
+    );
+    animation: sheen-sweep 1500ms var(--ease-out) 380ms 1 both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheen::after { animation: none; }
+}
+
+/* The orb's rotation. One keyframe, used by the halo and the thinking ring. */
+@keyframes orb-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* The question's entrance. Nothing appears from nothing — it arrives slightly
+   small and slightly low, then settles. */
+@keyframes question-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/*
+ * The route transition. Applied by `(app)/template.tsx`, which remounts on every
+ * navigation between major areas.
+ *
+ * Deliberately restrained — 6px and 260ms. A route change happens dozens of
+ * times a session, and anything longer or larger turns navigating the product
+ * into waiting for the product. The rise is small enough to read as the page
+ * settling rather than as a slide.
+ */
+/*
+ * Transform only — deliberately no opacity.
+ *
+ * This animates the entire route, so anything that stops it running is a blank
+ * screen. And a CSS animation *can* stop running: `document.timeline` does not
+ * advance while a tab is hidden, so a page loaded in a background tab sits
+ * frozen at 0% with `fill-mode: both` holding the first keyframe. Fading from
+ * `opacity: 0` would mean the whole app renders invisible until the tab is
+ * looked at.
+ *
+ * Rising 6px degrades the right way instead: frozen, the page is simply there,
+ * six pixels low, and nobody can tell. It is also the more restrained gesture —
+ * the page settles rather than materialising.
+ */
+@keyframes route-in {
+  from { transform: translateY(6px); }
+  to { transform: none; }
+}
+
+.route-enter {
+  animation: route-in var(--dur-base) var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-enter { animation: none; }
+}
+
+/*
+ * The staggered entrance for a group of sibling surfaces.
+ *
+ * `capability-bento.tsx` has applied `.stack-in` since the day the inline
+ * opacity transition was replaced — and the class was never defined, so the
+ * cells have been landing with no entrance at all. A class name that resolves
+ * to nothing fails exactly like a working one: silently, and only in the way it
+ * looks.
+ *
+ * Transform-only, for the same reason `route-in` is: `document.timeline` does
+ * not advance in a hidden tab, so a fade with `both` fill would hold every cell
+ * at `opacity: 0` until someone looked at it — the exact failure this class was
+ * introduced to fix. Frozen, this one is simply there, ten pixels low.
+ *
+ * `--stagger-index` is set per item by the caller; the cap keeps a twelve-item
+ * grid from making the last one wait a second and a half.
+ */
+@keyframes stack-in {
+  from { transform: translateY(10px); }
+  to { transform: none; }
+}
+
+.stack-in {
+  animation: stack-in var(--dur-enter) var(--ease-out) both;
+  animation-delay: calc(min(var(--stagger-index, 0), 6) * 70ms);
+}
+
+/*
+ * A quantity filling its track.
+ *
+ * The one place a bar is allowed to animate: it is showing an amount, and the
+ * sweep from empty to the measured value *is* the amount being stated.
+ *
+ * Only the drawn fill is scaled — its width is already set inline from the real
+ * number — so a frozen animation still leaves the bar at its true length rather
+ * than at zero, which would misreport the figure printed beside it.
+ */
+@keyframes meter-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.meter-fill {
+  transform-origin: left center;
+  animation: meter-fill var(--dur-deliberate) var(--ease-out) both;
+}
+
+/*
+ * The same idea, growing upward.
+ *
+ * `meter-fill` scales X from the left edge, which is right for a bar and wrong
+ * for a column — a column animated on X grows sideways out of its own slot.
+ * Same duration and curve, so a page carrying both reads as one gesture.
+ */
+@keyframes meter-rise {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+.meter-rise {
+  transform-origin: bottom center;
+  animation: meter-rise var(--dur-deliberate) var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stack-in,
+  .meter-fill,
+  .meter-rise { animation: none; }
+}
+
+@layer components {
+  /*
+   * The micro-label above a value.
+   *
+   * This exact combination — meta size, medium weight, uppercase, widened
+   * tracking — had been retyped at six call sites with four different tracking
+   * values (0.06em, 0.12em, 0.16em, 0.18em, 0.2em), which is the same decision
+   * made six ways. Uppercase genuinely needs more letter-spacing than the
+   * `meta` token carries for lowercase, so the override was right; repeating it
+   * by hand was not.
+   *
+   * Distinct from `.eyebrow`, which is sentence-case and sits above headings.
+   * This one labels an adjacent value and never a heading.
+   *
+   * ## Why it is not called `.overline`
+   *
+   * It was, and that name drew a line above every label in the product.
+   *
+   * `overline` is a **built-in Tailwind utility** — `text-decoration-line:
+   * overline`. A component-layer class of the same name loses to it, because
+   * utilities are emitted after components, so every `className="overline"` in
+   * the app silently got a rule painted over the text. Nothing in this
+   * definition was wrong, which is exactly why it survived a hunt for the
+   * "decorative lines above small labels": the cause was a name collision, and
+   * a name collision is invisible in the file that declares it.
+   *
+   * Renaming is the whole fix. Do not name a component class after a Tailwind
+   * utility — `underline`, `truncate`, `container`, `shadow` and friends will
+   * all do the same thing.
+   */
+  .microlabel {
+    @apply text-meta font-semibold uppercase text-ink-subtle;
+    letter-spacing: 0.14em;
+  }
+}
+
+@layer base {
+  :root {
+    /*
+     * Motion tokens.
+     *
+     * `lib/motion.ts` already declared the house curve and a duration scale for
+     * anything animated in JS, and these mirror it.
+     */
+    /*
+     * ===================================================================
+     * MOTION, MEASURED FROM APPLE
+     * ===================================================================
+     *
+     * Counted across apple.com, one curve dominates everything:
+     *
+     *   cubic-bezier(0.4, 0, 0.6, 1)   229 uses
+     *   ease                           on opacity/transform, 171
+     *   ease-in-out                    on opacity, 54
+     *
+     * That first curve is the surprise. It is **symmetric** - it eases in
+     * as much as it eases out - where this system had been running expo
+     * ease-outs that dump 90% of the distance in the first third and then
+     * creep. Expo reads as eager. Apple's reads as considered: it takes a
+     * moment to leave, and arrives without overshoot.
+     *
+     * There are no springs and no bounces anywhere on the page.
+     *
+     * Durations are short and clustered: 0.1s, 0.12s, 0.24s, 0.32s, 0.344s.
+     * Nothing on a content page runs longer than about a third of a second.
+     * The 620-900ms entrances this file used to define were roughly three
+     * times Apple's longest, which is most of why the product felt slow to
+     * respond even though nothing was actually slow.
+     */
+    --ease-out: cubic-bezier(0.4, 0, 0.6, 1);
+    --ease-in-out: cubic-bezier(0.4, 0, 0.6, 1);
+
+    /*
+     * The one asymmetric curve, for things that leave the screen or answer
+     * a press. `ease-out` proper, matching the 0.12s colour transitions on
+     * Apple's own controls.
+     */
+    --ease-snap: cubic-bezier(0.25, 0.1, 0.25, 1);
+
+    /*
+     * Five durations, and the longest is a third of a second.
+     *
+     * `--dur-enter` at 320ms replaces a 620ms entrance. A reveal that takes
+     * two-thirds of a second is not elegant, it is something you wait for -
+     * and on a page with a dozen of them staggered, it is a page that is
+     * still assembling itself after you have started reading.
+     */
+    --dur-instant: 100ms;
+    --dur-react: 120ms;
+    --dur-fast: 240ms;
+    --dur-base: 320ms;
+    --dur-enter: 320ms;
+    --dur-slow: 340ms;
+    --dur-deliberate: 500ms;
+  }
+}
+

@@ -1,0 +1,198 @@
+import type { AnalysisResult, ParsedCv, ParsedJob, ScoreBand } from "@/lib/types";
+import { BAND_LABEL } from "@/lib/types";
+import { parseJob } from "@/lib/parsing/job-parser";
+import {
+  bandFor,
+  buildImprovements,
+  buildPositioning,
+  scoreApplication,
+} from "@/lib/scoring/engine";
+import { researchCompany } from "@/lib/research/company";
+import { generateQuestions, questionsToAsk } from "@/lib/interview/questions";
+import { buildRewrites, rewriteIntroducesFacts } from "./rewrite";
+import { enforceSpecificity } from "./specificity";
+import { rewriteBullets, writeVerdict } from "@/lib/ai/provider";
+
+/**
+ * The analysis pipeline.
+ *
+ * Stage order matters and is mirrored by the loading UI, so what the candidate
+ * watches is what is actually happening:
+ *
+ *   1. Parse the CV        (already done at upload time)
+ *   2. Parse the listing
+ *   3. Compare and score   — deterministic, explainable
+ *   4. Research the company
+ *   5. Generate questions
+ *   6. Write recommendations
+ *
+ * Only steps 6 and the headline sentence involve a model, and both fall back to
+ * deterministic copy when none is configured.
+ */
+
+export interface RunAnalysisInput {
+  id: string;
+  userId: string;
+  cv: ParsedCv;
+  /** Either raw pasted text, or text already fetched from a URL. */
+  jobText: string;
+  sourceUrl: string | null;
+  /** Set false for the demo seed so builds stay hermetic and fast. */
+  useModel?: boolean;
+}
+
+/**
+ * Each band writes the whole opening sentence around the role phrase. Slotting
+ * one role string into a shared template forces every band into the same
+ * grammar, which is where sentences like "This is a stretch for you: this X
+ * role at Y" come from.
+ */
+const BAND_OPENER: Record<ScoreBand, (role: string) => string> = {
+  exceptional: (role) => `You are an exceptional match for ${role}.`,
+  strong: (role) => `You are a strong candidate for ${role}.`,
+  competitive: (role) => `You are competitive for ${role}.`,
+  stretch: (role) => `${capitalise(role)} is a stretch for you.`,
+  "significant-gaps": (role) =>
+    `There are significant gaps between your CV and ${role}.`,
+};
+
+function deterministicSummary(
+  job: ParsedJob,
+  score: number,
+  gaps: string[],
+  topImprovement: string | null,
+): string {
+  const band = bandFor(score);
+  const role = `this ${job.title} role at ${job.company}`;
+
+  const holdingBack = gaps.length
+    ? `${gaps.length === 1 ? "One thing is" : `${Math.min(gaps.length, 3)} things are`} holding you back. Most significantly: ${gaps[0]}`
+    : "Nothing significant is holding you back.";
+
+  return [
+    BAND_OPENER[band](role),
+    holdingBack,
+    topImprovement
+      ? `The highest-impact change available to you is to ${lowerFirst(topImprovement)}.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** Lowercase only the first character, preserving acronyms like AWS and CV. */
+function lowerFirst(value: string): string {
+  return value.charAt(0).toLowerCase() + value.slice(1);
+}
+
+function capitalise(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+export async function runAnalysis(input: RunAnalysisInput): Promise<AnalysisResult> {
+  const { id, userId, cv, jobText, sourceUrl, useModel = true } = input;
+
+  const job = parseJob(jobText, sourceUrl);
+  const breakdown = scoreApplication(job, cv);
+  const improvements = buildImprovements(job, cv, breakdown);
+  const positioning = buildPositioning(job, breakdown, id);
+  const company = await researchCompany(job);
+
+  const questions = generateQuestions(job, cv, company, breakdown.skillRows);
+  const band = bandFor(breakdown.score);
+
+  // Nothing generic reaches the user. In development this throws at the point
+  // of generation so a regression is impossible to miss; in production the
+  // offending item is dropped instead.
+  const vetted = enforceSpecificity({
+    improvements,
+    skillRows: breakdown.skillRows,
+    questions,
+  });
+
+  /* --- Recommendations: model-written where available, guarded always --- */
+
+  let cvSuggestions = buildRewrites(cv, job);
+
+  if (useModel) {
+    const requiredSkills = job.requirements
+      .filter((requirement) => requirement.importance === "required")
+      .map((requirement) => requirement.label);
+
+    const modelRewrites = await rewriteBullets(
+      cvSuggestions.map((suggestion) => suggestion.original),
+      `${job.title} at ${job.company}`,
+      requiredSkills,
+    );
+
+    if (modelRewrites) {
+      cvSuggestions = cvSuggestions.map((fallback) => {
+        const candidate = modelRewrites.find(
+          (rewrite) => rewrite.original.trim() === fallback.original.trim(),
+        );
+        // Reject any rewrite that introduced a number or a name the candidate
+        // never wrote. Fabricating CV content is the one failure we will not
+        // ship, so the deterministic version wins by default.
+        if (!candidate || rewriteIntroducesFacts(fallback.original, candidate.recommended)) {
+          return fallback;
+        }
+        return {
+          original: fallback.original,
+          recommended: candidate.recommended,
+          why: candidate.why,
+          needsInput: candidate.needsInput,
+          inputNeeded: candidate.inputNeeded,
+        };
+      });
+    }
+  }
+
+  const fallbackSummary = deterministicSummary(
+    job,
+    breakdown.score,
+    breakdown.gaps,
+    vetted.improvements[0]?.title ?? null,
+  );
+
+  const summary = useModel
+    ? ((await writeVerdict({
+        role: job.title,
+        company: job.company,
+        score: breakdown.score,
+        band: BAND_LABEL[band],
+        percentile: positioning.percentile,
+        strengths: breakdown.strengths,
+        gaps: breakdown.gaps,
+        topImprovement: vetted.improvements[0]?.title ?? null,
+      })) ?? fallbackSummary)
+    : fallbackSummary;
+
+  return {
+    id,
+    createdAt: new Date().toISOString(),
+    userId,
+    job,
+    cvSnapshot: {
+      name: cv.name,
+      fileName: cv.fileName,
+      totalYears: cv.totalYears,
+      topSkills: cv.skills.slice(0, 8).map((skill) => skill.label),
+    },
+    score: breakdown.score,
+    band,
+    headline: BAND_LABEL[band],
+    summary,
+    dimensions: breakdown.dimensions,
+    skillRows: vetted.skillRows,
+    strengths: breakdown.strengths,
+    gaps: breakdown.gaps,
+    improvements: vetted.improvements,
+    positioning,
+    company,
+    interview: {
+      questions: vetted.questions,
+      questionsToAsk: questionsToAsk(job, company),
+    },
+    cvSuggestions,
+  };
+}
