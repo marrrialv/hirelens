@@ -84,7 +84,16 @@ console.log(
   `  users ${users.length} · analyses ${analyses.length} · applications ${applications.length} · simulations ${simulations.length}`,
 );
 console.log(`  document schema version: ${documentVersion}`);
-console.log("Target: " + url.replace(/:[^:@/]+@/, ":****@"));
+/*
+ * The target is deliberately not printed — not even with the password masked.
+ *
+ * A masked string still exposes the host and the database user, and this output
+ * lands in terminal transcripts, CI logs and screenshots. Confirming that a
+ * connection string was found is all the operator needs; if the wrong database
+ * is configured, that is a problem with the environment, not something this
+ * line would have caught.
+ */
+console.log("Target: DATABASE_URL (value not shown)");
 console.log(APPLY ? (RESET ? "\nMode: APPLY (with reset)\n" : "\nMode: APPLY\n") : "\nMode: dry run — nothing will be written\n");
 
 const pool = new pg.Pool({
