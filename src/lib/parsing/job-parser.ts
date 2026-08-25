@@ -714,6 +714,9 @@ function buildRequirements(
     kind: item.kind,
     tokens: item.tokens,
     tokenGroups: item.tokenGroups,
+    ...(item.alternativeCanonicals?.length
+      ? { alternativeCanonicals: item.alternativeCanonicals }
+      : {}),
     evidence: item.evidence,
   });
 

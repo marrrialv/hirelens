@@ -139,6 +139,27 @@ function searchableLines(cv: ParsedCv): { line: string; inRole: boolean }[] {
   for (const role of cv.roles) {
     lines.push({ line: `${role.title} ${role.company}`, inRole: true });
     for (const bullet of role.bullets) lines.push({ line: bullet, inRole: true });
+
+    /*
+     * The role as a whole, not just its parts.
+     *
+     * Requirements are routinely evidenced *across* a role rather than inside
+     * one line of it: "Valid NMC registration as a Registered Nurse" is proved
+     * by the job title on one line and "NMC registered since 2019" on another.
+     * Testing every line in isolation meant neither line carried all the
+     * tokens, so a nurse with the registration stated plainly in a dated
+     * nursing role was told no evidence of it existed anywhere in their CV.
+     *
+     * A person reading that CV would not hesitate. Adding the concatenation as
+     * one more searchable unit lets the matcher read it the same way, without
+     * loosening the all-tokens rule that keeps single-line matches honest.
+     */
+    if (role.bullets.length) {
+      lines.push({
+        line: `${role.title} ${role.company} ${role.bullets.join(" ")}`,
+        inRole: true,
+      });
+    }
   }
   for (const project of cv.projects) {
     lines.push({ line: `${project.name} ${project.description}`, inRole: true });
@@ -169,6 +190,43 @@ function searchableLines(cv: ParsedCv): { line: string; inRole: boolean }[] {
  * CV" invites the candidate to check, while a false "strongly evidenced" tells
  * them to stop looking at the very thing that will sink the interview.
  */
+/**
+ * Does this CV line cover a requirement token?
+ *
+ * Exact match first. Failing that, two long words that agree on their first six
+ * characters are treated as the same word.
+ *
+ * ## Why a prefix rule rather than a better stemmer
+ *
+ * The stemmer handles inflections — "modelling"/"models", "engineering"/
+ * "engineer" — but not the nominalisations English forms irregularly:
+ * *registration* against *registered*, *certification* against *certified*,
+ * *qualification* against *qualified*. No suffix table reduces those pairs to
+ * one root without also mangling unrelated words.
+ *
+ * The cost of getting it wrong was severe and one-directional: a nurse whose CV
+ * said "Registered Nurse" and "NMC registered since 2019" was told there was no
+ * evidence of NMC registration anywhere in their CV. Six characters of
+ * agreement between two long words is a strong signal, and the rare false
+ * positive ("community" against "communication") costs a requirement being
+ * marked met rather than a real qualification being denied.
+ *
+ * Short words are excluded entirely, because four characters of agreement is
+ * not a signal — it would match "care" to "career".
+ */
+const PREFIX_MATCH_MIN = 6;
+
+function covers(lineTokens: Set<string>, token: string): boolean {
+  if (lineTokens.has(token)) return true;
+  if (token.length < PREFIX_MATCH_MIN) return false;
+
+  const head = token.slice(0, PREFIX_MATCH_MIN);
+  for (const candidate of lineTokens) {
+    if (candidate.length >= PREFIX_MATCH_MIN && candidate.startsWith(head)) return true;
+  }
+  return false;
+}
+
 function classifyPhraseMatch(requirement: JobRequirement, cv: ParsedCv): MatchResult {
   const groups = requirement.tokenGroups?.length
     ? requirement.tokenGroups
@@ -187,7 +245,7 @@ function classifyPhraseMatch(requirement: JobRequirement, cv: ParsedCv): MatchRe
     let matched = false;
     for (const group of groups) {
       if (!group.length) continue;
-      const covered = group.filter((token) => lineTokens.has(token)).length;
+      const covered = group.filter((token) => covers(lineTokens, token)).length;
       if (covered === group.length) matched = true;
       best = Math.max(best, covered / group.length);
     }
@@ -347,7 +405,23 @@ function classifyMatch(requirement: JobRequirement, cv: ParsedCv): MatchResult {
   // they are matched on wording instead.
   if (!requirement.known) return classifyPhraseMatch(requirement, cv);
 
-  const canonical = requirement.canonical;
+  /*
+   * A disjunctive requirement is met by *any* of its alternatives.
+   *
+   * "Strong proficiency in Go or Rust" is one requirement offering a choice.
+   * Matching only the primary canonical meant a candidate with eleven years of
+   * Go was scored against Rust and marked missing — the listing offered an
+   * option and the scorer turned it into an obligation. Whichever alternative
+   * the CV actually evidences becomes the one that is scored, and the row is
+   * relabelled so the reader sees why it passed.
+   */
+  const alternatives =
+    requirement.alternativeCanonicals?.length
+      ? requirement.alternativeCanonicals
+      : [requirement.canonical];
+
+  const evidenced = alternatives.find((key) => cv.skills.some((skill) => skill.canonical === key));
+  const canonical = evidenced ?? requirement.canonical;
   const direct = cv.skills.find((skill) => skill.canonical === canonical);
 
   if (direct) {

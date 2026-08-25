@@ -23,7 +23,16 @@ import { INDUSTRY_HINTS } from "./industries";
 
 const SECTION_PATTERNS: { key: SectionKey; re: RegExp }[] = [
   { key: "summary", re: /^(professional\s+)?(summary|profile|about|objective)\b/i },
-  { key: "experience", re: /^(work\s+|professional\s+|relevant\s+)?(experience|employment|history)\b/i },
+  {
+    key: "experience",
+    /*
+     * The prefix set was three words, and it was mandatory in practice: a CV
+     * headed "Career History" or "Employment Record" fell through to no
+     * experience section at all. Every qualifier is optional now, and the
+     * heading nouns cover what CVs actually use.
+     */
+    re: /^(?:work|professional|relevant|career|previous|employment)?\s*(experience|employment|history|background|roles|positions|record)\b/i,
+  },
   { key: "education", re: /^education\b/i },
   { key: "skills", re: /^(technical\s+)?(skills|technologies|tech\s+stack|competencies)\b/i },
   { key: "projects", re: /^(selected\s+)?projects\b/i },
@@ -402,7 +411,25 @@ export function parseCv(text: string, fileName: string | null = null): ParsedCv 
     sections.summary.map((line) => line.trim()).find(Boolean) ??
     null;
 
-  const roles = parseRoles(sections.experience);
+  /*
+   * Roles are self-identifying, so a missing heading must not cost the reader
+   * their entire work history.
+   *
+   * `parseRoles` requires a date range on the title line or the one under it,
+   * which is a strong enough signal to run without a section heading at all.
+   * Without this fallback a CV that simply lists its jobs — no "EXPERIENCE"
+   * banner, or one worded in a way the pattern above misses — parsed to **zero
+   * roles and zero years**, and every requirement was then scored as missing.
+   * The candidate got a confident, catastrophic score built on nothing, which
+   * is precisely the failure `/api/analyze` refuses to serve.
+   *
+   * Education, skills and certifications are excluded: they carry date ranges
+   * too, and a degree is not a job.
+   */
+  let roles = parseRoles(sections.experience);
+  if (!roles.length) {
+    roles = parseRoles([...sections.header, ...sections.summary, ...sections.projects]);
+  }
   if (!roles.length) {
     warnings.push(
       "No dated roles were detected. Experience scoring will fall back to whole-document signals.",

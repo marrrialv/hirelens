@@ -55,6 +55,11 @@ export interface ExtractedRequirement {
    * requirement. A single-element array for ordinary requirements.
    */
   tokenGroups: string[][];
+  /**
+   * Every taxonomy canonical that satisfies this requirement, when the listing
+   * offered a choice. See `JobRequirement.alternativeCanonicals`.
+   */
+  alternativeCanonicals?: string[];
   /** The full bullet this came from — the quote shown as justification. */
   evidence: string;
 }
@@ -73,6 +78,26 @@ const STOPWORDS = new Set([
   "ideally", "least", "minimum", "years", "year", "experience", "experienced",
   "knowledge", "understanding", "familiarity", "proficiency", "expertise",
   "ability", "skills", "skill", "background", "working", "hands", "on",
+  /*
+   * Qualifiers that describe a requirement without being part of it.
+   *
+   * These were counted as content, so they had to be found in the CV for a
+   * requirement to match. "6+ years of **professional** backend engineering"
+   * tokenised to [professional, backend, engineer]; a CV reading "Senior
+   * Backend Engineer" for eleven years matched two of the three and was
+   * reported as *"Adjacent experience only — you have adjacent experience, not
+   * professional backend engineering"*, directly above the job title that
+   * refutes it. The only token missing was an adjective.
+   *
+   * "qualified" is deliberately absent: "Qualified Teacher Status" and
+   * "Qualified solicitor" are the requirement, not a description of one.
+   */
+  "professional", "valid", "current", "demonstrated", "demonstrable",
+  "extensive", "practical", "advanced", "basic", "substantial", "significant",
+  "thorough", "sound", "commercial", "recent", "direct", "genuine",
+  "considerable", "previous", "exposure", "competency", "competence",
+  "command", "fluency", "grasp", "track", "record", "able", "capable",
+  "capability", "solid", "hands-on", "real",
 ]);
 
 /**
@@ -90,6 +115,31 @@ export function stemToken(word: string): string {
   if (value.endsWith("es") && value.length > 4) value = value.slice(0, -2);
   else if (value.endsWith("s") && value.length > 3) value = value.slice(0, -1);
   return value;
+}
+
+/**
+ * Split a phrase that carries its own abbreviation into both names.
+ *
+ * "Qualified Teacher Status (QTS)" states one requirement under two names, and
+ * a CV will use one or the other. Tokenising the whole string made *both*
+ * mandatory, so a teacher whose CV read "Achieved Qualified Teacher Status in
+ * 2017" failed on the missing "QTS" and was told the requirement was only
+ * adjacently met.
+ *
+ * Returns the alternatives when there is a parenthetical, and a single entry
+ * when there is not — the caller already knows how to treat several groups as
+ * "any one of these satisfies it".
+ */
+export function abbreviationAlternatives(phrase: string): string[] {
+  const match = phrase.match(/^(.+?)\s*\(([^)]{2,40})\)\s*$/);
+  if (!match) return [phrase];
+
+  const [, long, short] = match;
+  // Only a genuine abbreviation, not a parenthetical clarification such as
+  // "Kubernetes (in production)". Abbreviations are short and mostly capitals.
+  const isAbbreviation = /^[A-Za-z0-9.\s/&-]{2,12}$/.test(short) && /[A-Z]/.test(short);
+  if (!isAbbreviation) return [long.trim()];
+  return [long.trim(), short.trim()];
 }
 
 /** Content tokens of a phrase, lowercased, de-punctuated, stemmed, deduped. */
@@ -643,23 +693,74 @@ export function extractRequirements(
        * everything the taxonomy stayed silent about.
        */
       const knownLines = new Set<string>();
-      for (const { skill } of detectSkills(line).values()) {
-        knownLines.add(skill.label.toLowerCase());
-        const existing = found.get(skill.canonical);
-        if (existing && (existing.importance === "required" || importance === "preferred")) {
-          continue;
-        }
-        found.set(skill.canonical, {
-          phrase: skill.label,
-          canonical: skill.canonical,
-          known: true,
-          category: skill.category,
-          kind: "hard",
-          importance,
-          tokens: requirementTokens(skill.label),
-          tokenGroups: [requirementTokens(skill.label)],
-          evidence: line.slice(0, 240),
+      // Ordered as the listing wrote them, so an alternation is labelled
+      // "Go or Rust" rather than whatever order the taxonomy map happened to
+      // yield. The reader is checking this against the sentence they pasted.
+      const detected = [...detectSkills(line).values()]
+        .map((entry) => entry.skill)
+        .sort((a, b) => {
+          const ia = line.toLowerCase().indexOf(a.label.toLowerCase());
+          const ib = line.toLowerCase().indexOf(b.label.toLowerCase());
+          return (ia === -1 ? 1e6 : ia) - (ib === -1 ? 1e6 : ib);
         });
+
+      /*
+       * "Go or Rust" is one requirement, even when the taxonomy knows both.
+       *
+       * The disjunction rule lived only in the phrase-extraction path, so a
+       * line naming two *recognised* skills bypassed it entirely and produced
+       * two required rows. A candidate with eleven years of Go was marked as
+       * missing a required Rust requirement they were never asked to meet — the
+       * listing offered a choice and the parser turned it into an obligation.
+       *
+       * The same shape appears everywhere: "Java or Kotlin", "Tableau or Power
+       * BI", "AWS, GCP or Azure". Detecting it here rather than listing the
+       * pairs is what stops it recurring in the next industry.
+       */
+      const alternation =
+        detected.length > 1 &&
+        /\bor\b/i.test(line) &&
+        !/\band\b/i.test(line.replace(/\b(?:and|&)\s+(?:a|an|the)?\s*$/i, ""));
+
+      if (alternation) {
+        // One row, satisfied by any of the alternatives. The first is the label
+        // because the listing named it first.
+        const primary = detected[0];
+        for (const skill of detected) knownLines.add(skill.label.toLowerCase());
+        const existing = found.get(primary.canonical);
+        if (!existing || (existing.importance !== "required" && importance === "required")) {
+          found.set(primary.canonical, {
+            phrase: detected.map((skill) => skill.label).join(" or "),
+            canonical: primary.canonical,
+            known: true,
+            category: primary.category,
+            kind: "hard",
+            importance,
+            tokens: requirementTokens(primary.label),
+            tokenGroups: detected.map((skill) => requirementTokens(skill.label)),
+            alternativeCanonicals: detected.map((skill) => skill.canonical),
+            evidence: line.slice(0, 240),
+          });
+        }
+      } else {
+        for (const skill of detected) {
+          knownLines.add(skill.label.toLowerCase());
+          const existing = found.get(skill.canonical);
+          if (existing && (existing.importance === "required" || importance === "preferred")) {
+            continue;
+          }
+          found.set(skill.canonical, {
+            phrase: skill.label,
+            canonical: skill.canonical,
+            known: true,
+            category: skill.category,
+            kind: "hard",
+            importance,
+            tokens: requirementTokens(skill.label),
+            tokenGroups: [requirementTokens(skill.label)],
+            evidence: line.slice(0, 240),
+          });
+        }
       }
 
       for (const group of phraseGroupsFromLine(line)) {
@@ -667,7 +768,16 @@ export function extractRequirements(
         const alternatives = group.filter((phrase) => !knownLines.has(phrase.toLowerCase()));
         if (!alternatives.length) continue;
 
-        const tokenGroups = alternatives.map(requirementTokens).filter((set) => set.length);
+        /*
+         * A parenthetical abbreviation widens the alternatives rather than
+         * adding tokens — see `abbreviationAlternatives`. Either name proves
+         * the requirement; requiring both proves nothing except that the CV
+         * used the same wording as the listing.
+         */
+        const tokenGroups = alternatives
+          .flatMap(abbreviationAlternatives)
+          .map(requirementTokens)
+          .filter((set) => set.length);
         if (!tokenGroups.length) continue;
 
         /*

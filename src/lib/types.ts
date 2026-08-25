@@ -143,6 +143,15 @@ export interface JobRequirement {
    */
   known: boolean;
   /**
+   * Every canonical that satisfies this requirement, when the listing offered a
+   * choice — "Go or Rust", "Tableau or Power BI", "AWS, GCP or Azure".
+   *
+   * Absent for ordinary requirements. Present ones are met by any single
+   * member: scoring against only the first turned an option into an obligation
+   * and marked candidates missing a skill they were never asked to have.
+   */
+  alternativeCanonicals?: string[];
+  /**
    * `soft` marks a disposition ("highly motivated"). It is shown, because the
    * listing really does ask for it, but never scored: a CV cannot evidence it,
    * and guessing would be exactly the invented judgement this product refuses.
