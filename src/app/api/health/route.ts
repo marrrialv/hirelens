@@ -21,8 +21,33 @@ export const dynamic = "force-dynamic";
  * 503 when the database is unreachable, so an uptime monitor can watch it.
  */
 export async function GET() {
-  const backend = backendName();
   const production = process.env.NODE_ENV === "production";
+
+  /*
+   * Selecting the backend can throw — that is the point of the guard in
+   * `store.ts`, which refuses to fall back to the JSON file in production.
+   *
+   * A health check must survive it. The first version let the throw escape and
+   * returned a bare 500, which is the single least useful response to "why is
+   * my deployment broken": it looks identical to a crash in any other part of
+   * the app. Catching it turns the most likely launch-day misconfiguration into
+   * a sentence naming the missing variable.
+   */
+  let backend: string;
+  try {
+    backend = backendName();
+  } catch (error) {
+    return NextResponse.json(
+      {
+        status: "misconfigured",
+        backend: "none",
+        database: "unavailable",
+        detail:
+          error instanceof Error ? error.message.split(".")[0] : "storage unavailable",
+      },
+      { status: 503 },
+    );
+  }
 
   let database: "ok" | "unreachable" | "not-applicable" = "not-applicable";
   if (backend === "postgres") {
