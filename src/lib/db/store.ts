@@ -76,8 +76,14 @@ import { jsonBackend, markJsonDocumentMigrated } from "./json-backend";
  *    requirement as missing; qualifier words like "professional" were required
  *    to appear in the CV, which downgraded genuine matches to "adjacent"; and
  *    "Go or Rust" was scored as two obligations rather than one choice.
+ * 15: technical requirements were being deleted as personality traits. The
+ *    soft-trait pattern matches the prefix `drive`, so "event-driven
+ *    architecture" was classified as a disposition — and dispositions are
+ *    excluded from scoring, so it was parsed, counted, and then vanished before
+ *    it reached a row. The same applied to test-driven development,
+ *    domain-driven design, and data-driven anything.
  */
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 /* ----------------------------------------------------- Backend selection --- */
 

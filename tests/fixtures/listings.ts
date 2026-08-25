@@ -48,8 +48,10 @@ What you will do
 Requirements
 - 6+ years of professional backend engineering experience
 - Strong proficiency in Go or Rust
+- Deep experience with distributed systems and event-driven architecture
 - Production experience with Kubernetes
 - Solid grounding in PostgreSQL and data modelling
+- Self-motivated and comfortable working under pressure
 
 Nice to have
 - Familiarity with gRPC and protocol buffers

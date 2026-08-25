@@ -68,13 +68,37 @@ note(
   "no benefits copy scored as a requirement",
 );
 
-/* The invariant: parsed requirements and scored rows must correspond exactly. */
+/*
+ * The invariant: every *hard* requirement produces exactly one scored row.
+ *
+ * Dispositions are excluded from scoring by design — no reading of a CV
+ * establishes "works well under pressure" — so they are allowed to have no row.
+ * Anything else disappearing is a silent drop, which is how "event-driven
+ * architecture" went missing: the soft-trait pattern matched the prefix `drive`
+ * inside "driven", classified a technical requirement as a personality trait,
+ * and deleted it from the analysis entirely.
+ */
 const rowCanonicals = new Set(breakdown.skillRows.map((r) => r.canonical));
-const unscored = job.requirements.filter((r) => !rowCanonicals.has(r.canonical));
+const hard = job.requirements.filter((r) => r.kind !== "soft");
+const unscored = hard.filter((r) => !rowCanonicals.has(r.canonical));
 note(
   unscored.length === 0,
-  `every parsed requirement is scored (${job.requirements.length} parsed, ${breakdown.skillRows.length} rows)` +
+  `every hard requirement is scored (${hard.length} hard, ${breakdown.skillRows.length} rows)` +
     (unscored.length ? ` — unscored: ${unscored.map((r) => r.label).join(", ")}` : ""),
+);
+
+/* Technical requirements must never be classified as dispositions. */
+const misclassified = job.requirements.filter(
+  (r) =>
+    r.kind === "soft" &&
+    /\b(?:architecture|design|development|systems?|driven|pipeline|platform|database)\b/i.test(
+      r.label,
+    ),
+);
+note(
+  misclassified.length === 0,
+  "no technical requirement is classified as a personality trait" +
+    (misclassified.length ? ` — ${misclassified.map((r) => r.label).join(", ")}` : ""),
 );
 
 /* The experience verdict. */

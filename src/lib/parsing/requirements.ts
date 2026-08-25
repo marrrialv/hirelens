@@ -393,6 +393,36 @@ const CATEGORY_LABEL =
 /** Dispositions. Real requirements, but nothing in a CV can evidence them. */
 const SOFT_TRAIT =
   /\b(?:motivated|team\s*player|works?\s+well|collaborat|communicat|interpersonal|attention\s+to\s+detail|detail[\s-]orient|self[\s-]start|proactive|passionate|enthusiastic|adaptab|flexib|organis|organiz|time\s+management|work\s+ethic|judgm?ent|excellence|integrity|curious|curiosity|willingness|eager|drive|ambitio|resilien|autonom|independent|pressure|fast[\s-]paced|dynamic\s+environment|multitask|prioriti[sz]|personable|positive\s+attitude|can[\s-]do|confident|on\s+time|to\s+deadlines?|wide\s+range\s+of\s+assignments|multi[\s-]?task|organi[sz]e\s+workload|problem\s+solve|written|verbal|analytical|quantitative\s+skills|work\s+collaboratively|appetite\s+for|commitment\s+to)\w*/i;
+/**
+ * Technical head nouns that override the soft-trait test.
+ *
+ * ## Why this is needed
+ *
+ * `SOFT_TRAIT` matches prefixes with a trailing `\w*`, and one of those
+ * prefixes is `drive`. That makes **"event-driven architecture"** a personality
+ * trait — and soft traits are excluded from scoring altogether, so the
+ * requirement was parsed, counted in the listing's requirement list, and then
+ * vanished before it reached a single row. It appeared nowhere on the page and
+ * made every count disagree with every other.
+ *
+ * The same silent deletion applied to *test-driven development*,
+ * *domain-driven design* and *data-driven* anything — a whole family of
+ * ordinary technical requirements, in every industry that uses the word.
+ *
+ * The rule is asymmetric on purpose. Misreading a disposition as a hard
+ * requirement shows the candidate something arguable; misreading a hard
+ * requirement as a disposition **deletes it**. Visible and debatable beats
+ * invisible, so any phrase carrying a technical head noun is treated as hard.
+ */
+const TECHNICAL_HEAD =
+  /\b(?:architecture|design|development|engineering|programming|systems?|infrastructure|platform|pipeline|framework|protocol|database|api|service|deployment|testing|methodology|pattern|modell?ing|migration|integration|automation|security|network)\b/i;
+
+/** A disposition, and not a technical requirement wearing one of its words. */
+export function isSoftTrait(phrase: string): boolean {
+  if (TECHNICAL_HEAD.test(phrase)) return false;
+  return SOFT_TRAIT.test(phrase);
+}
+
 /*
  * The trailing `\w*` above is not cosmetic.
  *
@@ -809,7 +839,7 @@ export function extractRequirements(
           canonical: key,
           known: false,
           category: guessCategory(phrase),
-          kind: alternatives.every((item) => SOFT_TRAIT.test(item)) ? "soft" : "hard",
+          kind: alternatives.every(isSoftTrait) ? "soft" : "hard",
           importance,
           tokens: tokenGroups[0],
           tokenGroups,
