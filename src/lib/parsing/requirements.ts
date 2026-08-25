@@ -112,17 +112,58 @@ export function requirementTokens(phrase: string): string[] {
  * Lead-ins that announce a requirement without being one. "Strong understanding
  * of X" is a requirement for X, not for "strong understanding".
  */
+/**
+ * The qualifier words that carry no requirement of their own.
+ *
+ * Separated out because the fix below turns on the difference between a word
+ * that is decoration ("Strong") and a word that is the requirement ("barista").
+ */
+const QUALIFIER =
+  String.raw`(?:strong|solid|deep|proven|demonstrated|excellent|good|basic|working|hands[\s-]?on|extensive|relevant|prior|previous|practical|advanced|thorough|sound|significant|substantial|professional|commercial|recent|considerable|genuine|real|direct|production|first[\s-]?hand)`;
+
+/**
+ * "<qualifier>* <subject>? <head noun> <preposition>" — the frame around a
+ * requirement.
+ *
+ * ## The bug this capture group fixes
+ *
+ * The middle window used to be non-capturing and the whole match was deleted.
+ * That window absorbs up to two arbitrary words, so whichever noun happened to
+ * sit *before* the head noun was thrown away:
+ *
+ *   "Production experience with Kubernetes"      -> "Kubernetes"   (correct)
+ *   "Kubernetes experience in production"        -> "production"   (wrong)
+ *   "Previous barista experience in a speciality setting"
+ *                                                -> "a speciality setting"
+ *
+ * The requirement in the last two is the word that was deleted. The parser was
+ * quietly order-dependent: the same requirement, written the other way round,
+ * produced a different and wrong answer — and a barista was scored against
+ * "speciality setting" with no mention of coffee anywhere.
+ *
+ * Capturing the window lets the caller carry it as a requirement in its own
+ * right, the same way the trailing-years rider already carries its subject.
+ */
 const LEAD_IN = new RegExp(
-  String.raw`^(?:(?:strong|solid|deep|proven|demonstrated|excellent|good|basic|working|hands[\s-]?on|extensive|relevant|prior|practical|advanced|thorough|sound|significant|substantial)\s+)*` +
-    // A qualifier can sit a couple of words away from its head noun ("Deep
-    // *production* experience with"). Conjunctions are excluded so that
-    // "Strong analytical and quantitative skills" isn't swallowed down to
-    // nothing — the words either side of an "and" are the requirement.
-    String.raw`(?:(?!and\b|or\b)\w+\s+){0,2}` +
+  String.raw`^(?:${QUALIFIER}\s+)*` +
+    // Conjunctions are excluded so that "Strong analytical and quantitative
+    // skills" isn't swallowed down to nothing — the words either side of an
+    // "and" are the requirement.
+    String.raw`((?:(?!and\b|or\b)\w+[\s-]+){0,2}?)` +
     String.raw`(?:understanding|knowledge|proficiency|proficient|experience|experienced|familiarity|familiar|expertise|exposure|background|competency|competence|command|fluency|fluent|grasp|track\s+record|skills?|ability|able|capable|capability)` +
     String.raw`\s+(?:of|in|with|to|for)\s+`,
   "i",
 );
+
+/** Is a stripped fragment worth keeping as a requirement of its own? */
+function carriable(fragment: string): boolean {
+  const value = fragment.trim().replace(/^(?:a|an|the)\s+/i, "");
+  if (value.length < 3) return false;
+  if (new RegExp(`^${QUALIFIER}$`, "i").test(value)) return false;
+  if (EMPTY_FRAGMENT.test(value)) return false;
+  if (STOPWORDS.has(value.toLowerCase())) return false;
+  return true;
+}
 
 /**
  * A trailing "with 5+ years of litigation experience" rider on a prose clause.
@@ -133,7 +174,7 @@ const LEAD_IN = new RegExp(
  * The year count itself is scored separately as `minYears`.
  */
 const TRAILING_YEARS =
-  /[,;]?\s*(?:with|and)?\s*\d+\+?\s*(?:[-–—]\s*\d+\s*)?years?(?:'|’s)?\s+(?:of\s+)?([\w\s-]{0,40}?)\s*(?:experience|background)\b.*$/i;
+  /[,;]?\s*(?:with|and)?\s*\d+\+?\s*(?:[-–—]\s*\d+\s*)?years?(?:'|’s)?\s+(?:of\s+)?([\w\s-]{0,40}?)\s*(?:experience|background)\b(?:\s+(?:in|with|as|of)\s+([^.;]{2,60}))?.*$/i;
 
 /** A leading "<Company> seeks candidates who …" frame around the real content. */
 const LEADING_FRAME =
@@ -443,12 +484,30 @@ export function phraseGroupsFromLine(line: string): string[][] {
   const rider = working.match(TRAILING_YEARS);
   const carried: string[] = [];
   if (rider?.index !== undefined) {
-    const subject = rider[1]?.trim();
-    if (subject) carried.push(subject);
+    /*
+     * Both sides of "experience" are carried.
+     *
+     * The pattern ends `.*$`, so everything after the rider was deleted — and
+     * in "At least 2 years experience in an accounts payable role" the entire
+     * requirement lives *after* the word "experience". The subject before it
+     * was empty, the tail after it was discarded, and the bullet contributed
+     * nothing at all. An accounts payable role was scored against Excel and
+     * Sage alone.
+     */
+    for (const part of [rider[1], rider[2]]) {
+      const subject = part?.trim();
+      if (subject && carriable(subject)) carried.push(subject);
+    }
     working = working.slice(0, rider.index).trim();
   }
 
-  working = working.replace(LEAD_IN, "").trim();
+  // The lead-in frame carries its subject too — see the note on LEAD_IN.
+  const leadIn = working.match(LEAD_IN);
+  if (leadIn) {
+    const subject = leadIn[1]?.trim();
+    if (subject && carriable(subject)) carried.push(subject);
+    working = working.slice(leadIn[0].length).trim();
+  }
 
   /*
    * An enumeration keeps its head as a requirement in its own right: "risk

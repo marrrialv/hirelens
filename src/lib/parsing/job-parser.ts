@@ -17,14 +17,70 @@ import { INDUSTRY_HINTS } from "./industries";
  * can quote the listing rather than paraphrase it.
  */
 
-const REQUIRED_HEADINGS =
-  /^(requirements|qualifications|what (you|we)('|’)?ll need|minimum qualifications|basic qualifications|you (should )?have|must have|about you|who you are)\b/i;
+/**
+ * Section headings.
+ *
+ * ## Why these are written with an optional qualifier prefix
+ *
+ * The patterns were anchored hard at `^requirements`, so *"Essential
+ * requirements"* — one of the most common headings in UK listings — matched
+ * nothing. Its contents fell into the unclassified bucket and were dropped
+ * without a word: a teaching post lost Qualified Teacher Status, its single
+ * most important requirement. The listing stated it plainly; the parser simply
+ * never looked at the section.
+ *
+ * Every qualifier a real listing puts in front of these words is now optional,
+ * which is a rule rather than a list of the ones we happened to hit.
+ */
+const HEADING_QUALIFIER = String.raw`(?:essential|key|core|main|minimum|basic|general|primary|specific|technical|your|our|the|required|role)?\s*`;
+
+const REQUIRED_HEADINGS = new RegExp(
+  String.raw`^${HEADING_QUALIFIER}(requirements?|qualifications?|experience (?:required|needed)|skills?(?:\s*(?:and|&)\s*experience)?|what (?:you|we)('|’)?ll need|what (?:you|we) will need|you (?:should |must )?have|must[- ]haves?|about you|who you are|what we(?:'|’)?re looking for|we(?:'|’)?re looking for|the ideal candidate|ideal candidate|candidate profile|person specification|essential criteria|essential)\b`,
+  "i",
+);
 
 const PREFERRED_HEADINGS =
-  /^(nice[- ]to[- ]have|preferred|bonus|plus(es)?|preferred qualifications|great to have|additionally)\b/i;
+  /^(?:it would be |it'?s )?(nice[- ]to[- ]have|preferred|preferable|bonus|plus(es)?|preferred qualifications|great to have|good to have|additionally|desirable|desired|advantageous|beneficial|extra credit|added bonus|even better|also nice)\b/i;
 
 const RESPONSIBILITY_HEADINGS =
-  /^(responsibilities|what you('|’)?ll do|the role|role overview|day to day|in this role|your impact|what you will do)\b/i;
+  /^(?:key |main |core |your |primary )?(responsibilities|what you('|’)?ll do|what you will do|what you(?:'|’)?ll be doing|the role|about the role|role overview|role summary|day[- ]to[- ]day|in this role|your impact|the impact|what the (?:job|role) (?:involves|entails)|duties|the opportunity|the job|the team|purpose of the role|scope of the role|about this role)\b/i;
+
+/**
+ * Sections that are not about the candidate at all.
+ *
+ * ## The bug this fixes
+ *
+ * There was no bucket for these, and that is exactly why they became
+ * requirements. `bucketLines` only recognised three headings; anything else
+ * left `current` pointing at whatever section preceded it. So "What we offer"
+ * did not start a benefits section — it *continued the requirements section*,
+ * and every line under it was scored as something the candidate had failed to
+ * evidence. Real analyses told people they fell short of "What we offer",
+ * "Competitive compensation", "Tips shared equally" and "NHS pension".
+ *
+ * Naming them is only half the fix; the other half is that an **unrecognised**
+ * heading now also ends the section (see `bucketLines`), so the next unusual
+ * heading nobody anticipated cannot reopen the same hole.
+ */
+/**
+ * Is this line a section heading of any kind?
+ *
+ * The one place that answers the question, so the section splitter and the
+ * company detector can never disagree about it.
+ */
+export function isSectionHeading(line: string): boolean {
+  const heading = line.replace(/[:•\-–—]+$/, "").trim();
+  return (
+    PREFERRED_HEADINGS.test(heading) ||
+    EXCLUDED_HEADINGS.test(heading) ||
+    REQUIRED_HEADINGS.test(heading) ||
+    RESPONSIBILITY_HEADINGS.test(heading) ||
+    SECTION_HEADING.test(heading)
+  );
+}
+
+const EXCLUDED_HEADINGS =
+  /^(?:our |the |a )?(what we offer|what you(?:'|’)?ll get|what(?:'|’)?s in it for you|benefits?|perks?|compensation|salary|pay|package|remuneration|rewards?|why (?:join|work|us)|about (?:us|the company|our company|the team|the organisation|the organization)|who we are|our (?:mission|values|story|culture|commitment)|company (?:overview|profile|background)|equal opportunit\w*|diversity|inclusion|accessibility|how to apply|application process|apply now|to apply|next steps|interview process|hiring process|note to (?:agencies|recruiters)|agencies|recruiters|legal|disclaimer|privacy|contact)\b/i;
 
 const COMPENSATION_RE =
   /(\$\s?\d{2,3}[,\d]*\s*(?:-|–|to)\s*\$?\s?\d{2,3}[,\d]*|\b\d{2,3}k\s*(?:-|–|to)\s*\d{2,3}k\b)/i;
@@ -128,38 +184,115 @@ function stripBullet(line: string) {
   return line.replace(/^\s*([•▪◦*\-–—]|\d+[.)])\s+/, "").trim();
 }
 
-type Bucket = "none" | "required" | "preferred" | "responsibilities";
+type Bucket = "none" | "required" | "preferred" | "responsibilities" | "excluded";
 
-function bucketLines(lines: string[]) {
+export interface BucketResult {
+  buckets: Record<Bucket, string[]>;
+  /**
+   * Bullet lines that ended a requirement section by looking like a heading.
+   *
+   * Kept so nothing is discarded without the caller being able to see it — the
+   * parser must never silently drop a requirement, and "the heuristic ate it"
+   * is exactly the kind of silence that hid the missing QTS for months.
+   */
+  unclassifiedBullets: string[];
+}
+
+/**
+ * Split a listing into its sections.
+ *
+ * ## The rule that matters
+ *
+ * A heading-shaped line that matches none of the known headings **ends the
+ * current section** rather than being swallowed into it. Previously an
+ * unrecognised heading left `current` where it was, so everything after
+ * "What we offer" kept accumulating as requirements.
+ *
+ * That is bounded by one condition: the section must already have taken a
+ * bullet. Listings that write requirements as plain prose lines have no bullets
+ * to distinguish content from headings, and breaking out on every short line
+ * there would drop real requirements. Once a section has shown that its items
+ * are bullets, a non-bullet short line inside it is a heading — which is true
+ * of essentially every listing that uses bullets at all.
+ *
+ * Together: named non-requirement sections are excluded by name, and unnamed
+ * ones are excluded by shape. Neither depends on having seen that particular
+ * heading before.
+ */
+function bucketLines(lines: string[]): BucketResult {
   const buckets: Record<Bucket, string[]> = {
     none: [],
     required: [],
     preferred: [],
     responsibilities: [],
+    excluded: [],
   };
+  const unclassifiedBullets: string[] = [];
 
   let current: Bucket = "none";
+  let sawBulletInSection = false;
+
+  const enter = (bucket: Bucket) => {
+    current = bucket;
+    sawBulletInSection = false;
+  };
+
   for (const raw of lines) {
     const line = raw.trim();
     if (!line) continue;
-    const heading = line.replace(/[:•\-–—]+$/, "").trim();
-    const isHeading = heading.length <= 60 && !isBullet(line);
 
-    if (isHeading && PREFERRED_HEADINGS.test(heading)) {
-      current = "preferred";
-      continue;
+    const heading = line.replace(/[:•\-–—]+$/, "").trim();
+    const bullet = isBullet(line);
+    const headingShaped = heading.length <= 60 && !bullet;
+
+    if (headingShaped) {
+      // Order matters: "Preferred qualifications" must not be read as a
+      // requirements heading because it contains "qualifications".
+      if (PREFERRED_HEADINGS.test(heading)) {
+        enter("preferred");
+        continue;
+      }
+      if (EXCLUDED_HEADINGS.test(heading)) {
+        enter("excluded");
+        continue;
+      }
+      if (REQUIRED_HEADINGS.test(heading)) {
+        enter("required");
+        continue;
+      }
+      if (RESPONSIBILITY_HEADINGS.test(heading)) {
+        enter("responsibilities");
+        continue;
+      }
+
+      /*
+       * An unrecognised heading inside a bulleted section closes it.
+       *
+       * Without this, one unfamiliar heading — "Our commitment to you", "A note
+       * on hybrid working" — reopens the exact hole that made "What we offer" a
+       * scored requirement.
+       */
+      if (current !== "none" && current !== "excluded" && sawBulletInSection) {
+        enter("none");
+        continue;
+      }
     }
-    if (isHeading && REQUIRED_HEADINGS.test(heading)) {
-      current = "required";
-      continue;
-    }
-    if (isHeading && RESPONSIBILITY_HEADINGS.test(heading)) {
-      current = "responsibilities";
-      continue;
-    }
+
+    if (bullet) sawBulletInSection = true;
     buckets[current].push(line);
   }
-  return buckets;
+
+  /*
+   * Bullets that never reached a section are reported, not discarded silently.
+   * They are still used as the fallback when no requirements section was found
+   * at all; this list exists so a listing whose requirements went missing can
+   * say so.
+   */
+  for (const line of buckets.none) {
+    if (isBullet(line)) unclassifiedBullets.push(stripBullet(line));
+  }
+
+  return { buckets, unclassifiedBullets };
 }
 
 /**
@@ -205,7 +338,7 @@ function detectWorkMode(text: string): ParsedJob["workMode"] {
  * vocabulary it was tested against.
  */
 const TITLE_WORDS =
-  /\b(engineer|developer|designer|scientist|analyst|architect|researcher|manager|director|lead|head|chief|officer|president|counsel|attorney|lawyer|paralegal|accountant|controller|auditor|consultant|advisor|adviser|specialist|associate|assistant|coordinator|administrator|strategist|marketer|recruiter|nurse|physician|doctor|therapist|teacher|professor|editor|writer|producer|buyer|planner|technician|operator|representative|partner|intern|apprentice|clerk|agent|broker|underwriter|actuary|economist|statistician)\b/i;
+  /\b(engineer|developer|designer|scientist|analyst|architect|researcher|manager|director|lead|head|chief|officer|president|counsel|attorney|lawyer|solicitor|barrister|paralegal|accountant|controller|auditor|bookkeeper|consultant|advisor|adviser|specialist|associate|assistant|coordinator|administrator|strategist|marketer|recruiter|nurse|midwife|paramedic|physician|doctor|surgeon|dentist|pharmacist|therapist|counsellor|teacher|tutor|lecturer|professor|editor|writer|copywriter|journalist|producer|buyer|planner|technician|operator|operative|labourer|driver|chef|cook|barista|bartender|server|cashier|stylist|surveyor|electrician|plumber|carpenter|mechanic|welder|representative|partner|intern|apprentice|trainee|clerk|agent|broker|underwriter|actuary|economist|statistician|librarian|archivist|curator|translator|interpreter)\b/i;
 
 /**
  * The title, taken from the vocabulary if possible and from position if not.
@@ -308,90 +441,224 @@ const COMPANY_TOKENS = String.raw`[A-Z][\w&.'-]*(?:[ \t]+(?:[A-Z][\w&.'-]*|of|an
 const SECTION_HEADING =
   /^(about( (the|us|this|our))?\b|the (role|team|company|position|opportunity)\b|overview\b|summary\b|job (description|summary|details)\b|who we are\b|our (mission|team|story)\b|why (join|work)\b|what you|requirements?\b|qualifications?\b|responsibilities\b|benefits?\b|compensation\b|perks\b|nice to have\b|preferred\b|how to apply\b|apply\b|location\b|salary\b)/i;
 
+/** How much the extraction should be trusted, and therefore what we may say. */
+export type CompanyConfidence = "named" | "inferred" | "unknown";
+
+export interface CompanyResult {
+  company: string;
+  confidence: CompanyConfidence;
+}
+
+/**
+ * Separators that join a company to its location in a header line.
+ *
+ * ## The single biggest cause of "Unknown company"
+ *
+ * Listings overwhelmingly write their header as
+ * `Acme Robotics — Berlin, Germany (Hybrid)` or
+ * `Northgate Medical Group | Leeds, UK | Full-time`. The old parser tested
+ * the whole line with `looksLikeLocation`, which matched — because the line
+ * *does* contain a location — and threw the entire line away, employer and all.
+ *
+ * The line is a composite. Splitting it and judging each segment separately is
+ * the fix, and it is a structural one: the same split resolves company,
+ * location and work mode from any of these layouts without a rule per board.
+ */
+const HEADER_SEPARATOR = /\s+[|·•]\s+|\s+[—–]\s+|\s+-\s+/;
+
+/**
+ * Is this fragment plausibly an employer name?
+ *
+ * Rejects the things that sit in the same position and are not employers: the
+ * job title, a location, a section heading, a sentence, and the listing's own
+ * generic self-reference ("The Firm").
+ */
+function looksLikeCompany(fragment: string, title: string): boolean {
+  const raw = fragment.trim();
+  // Test the sentence-ending punctuation *before* stripping it — the previous
+  // form stripped the full stop and then checked for one, so every prose
+  // sentence passed a guard written to exclude prose sentences.
+  if (/[.:;!?]$/.test(raw)) return false;
+  const value = raw.replace(/[.,]$/, "").trim();
+  if (value.length < 2 || value.length > 60) return false;
+  if (!/^[A-Z0-9]/.test(value)) return false;
+  if (value.split(/\s+/).length > 6) return false;
+  // "Shift: 06:00 - 14:00" and "Salary: £30,000" sit in the header block and
+  // are labelled fields, not employers.
+  if (/^[A-Za-z ]{3,20}:\s/.test(raw)) return false;
+  // A name is not mostly digits.
+  if ((value.replace(/\D/g, "").length / value.length) > 0.3) return false;
+  /*
+   * Anything the section splitter would treat as a heading is a heading here
+   * too.
+   *
+   * `SECTION_HEADING` was a second, narrower list maintained by hand, so a
+   * heading the bucketer knew about — "What the job involves" — was invisible
+   * to the company detector and got returned as the employer. One vocabulary,
+   * consulted by both, means adding a heading in future cannot fix one and
+   * break the other.
+   */
+  if (isSectionHeading(value)) return false;
+  if (looksLikeLocation(value)) return false;
+  if (ROLE_WORDS.test(value) || TITLE_WORDS.test(value)) return false;
+  if (value.toLowerCase() === title.toLowerCase()) return false;
+  if (GENERIC_EMPLOYER.test(value)) return false;
+  // Employment-type words share the header line with the company.
+  if (/^(full|part)[- ]time$|^(permanent|contract|temporary|freelance|internship)$/i.test(value)) {
+    return false;
+  }
+  return true;
+}
+
+const clean = (value: string) => value.replace(/[.,;:]$/, "").trim();
+
+/**
+ * Find the employer.
+ *
+ * Strategies run strongest-first and each returns a confidence, because the
+ * product is not allowed to assert something it guessed. `named` means the
+ * listing said so in a form that leaves no doubt; `inferred` means we read it
+ * out of prose or a URL and could be wrong; `unknown` means we genuinely
+ * could not tell, which is a legitimate answer for an agency listing that
+ * withholds the client.
+ */
 function detectCompany(
   lines: string[],
   text: string,
   url: string | null,
   title: string,
-): string {
-  const labelled = text.match(/^(?:company|employer|organisation|organization)\s*[:\-–]\s*(.+)$/im);
-  if (labelled) return labelled[1].trim();
+): CompanyResult {
+  const head = lines.slice(0, 8).map((line) => line.trim()).filter(Boolean);
 
-  // "Staff Backend Engineer at Linear" names the employer unambiguously, so it
-  // beats any positional guess.
+  /* 1. An explicit field. Nothing beats the listing labelling it. */
+  const labelled = text.match(
+    /^(?:company|employer|organisation|organization|practice|firm|school|trust)\s*[:\-–]\s*(.+)$/im,
+  );
+  if (labelled?.[1] && !GENERIC_EMPLOYER.test(clean(labelled[1]))) {
+    return { company: clean(labelled[1]), confidence: "named" };
+  }
+
+  /* 2. "<Title> at <Company>" — unambiguous by construction. */
   const fromTitle = companyFromTitleLine(lines);
-  if (fromTitle) return fromTitle;
+  if (fromTitle) return { company: clean(fromTitle), confidence: "named" };
 
   /*
-   * Employers that introduce themselves in prose.
+   * 3. A short standalone line in the header block.
    *
-   * Some listings never put the name on its own line — it appears only as
-   * "Acme seeks to hire individuals who…" and "…by Acme in its sole
-   * discretion". The product reported "Company name was not stated in the text
-   * provided" about a listing that names its employer twice.
-   *
-   * Bound to a self-referential verb so this reads the employer, not the first
-   * capitalised word it finds.
+   * This runs **before** the composite split, and the order is the fix rather
+   * than an optimisation. Listings that put the employer on its own line very
+   * often put the location on the next one — "MERIDIAN CONSTRUCTION" above
+   * "Birmingham | Permanent". Splitting first meant the location line was
+   * examined first and "Birmingham" was returned as the employer, because a
+   * bare city name carries no signal that says otherwise. Taking the
+   * unambiguous line first removes the guess entirely.
    */
-  const introduced = [
+  const standalone = head.find(
+    (line) => !HEADER_SEPARATOR.test(line) && looksLikeCompany(line, title),
+  );
+  if (standalone) return { company: clean(standalone), confidence: "named" };
+
+  /*
+   * 4. A composite header line: "Acme Robotics — Berlin (Hybrid)".
+   *
+   * Each segment is judged on its own, so the location no longer disqualifies
+   * the company standing beside it.
+   *
+   * Two lines are skipped whole. A line whose *first* segment is the job title
+   * is a title with a subtitle — "Registered Nurse — Cardiology Ward" — and its
+   * remainder is more title, not an employer. A line with a `Label:` prefix is
+   * a field: "Shift: 06:00 - 14:00" split on its dash and offered
+   * "14:00, Monday to Friday" as the company.
+   */
+  for (const line of head) {
+    if (!HEADER_SEPARATOR.test(line)) continue;
+    if (/^[A-Za-z ]{3,20}:\s/.test(line)) continue;
+
+    const segments = line.split(HEADER_SEPARATOR).map((part) => part.trim());
+    const first = segments[0] ?? "";
+    if (
+      first.toLowerCase() === title.toLowerCase() ||
+      TITLE_WORDS.test(first) ||
+      ROLE_WORDS.test(first)
+    ) {
+      continue;
+    }
+
+    const segment = segments.find((part) => looksLikeCompany(part, title));
+    if (segment) return { company: clean(segment), confidence: "named" };
+  }
+
+  /*
+   * 4. Headings that introduce the employer by name: "About Kestrel Studio",
+   * "Join Ashcombe Legal", "Why work at Vantage".
+   *
+   * These previously matched SECTION_HEADING and were discarded whole, taking
+   * the name with them — the parser rejected the one line that answered the
+   * question it was asking.
+   */
+  const introduced = text.match(
+    new RegExp(
+      // The name may end the line ("About Kestrel Studio") or be followed by an
+      // appositive ("Join Ashcombe Legal, a commercial practice in Manchester").
+      // Requiring end-of-line missed every listing that wrote the second form.
+      String.raw`^(?:about|join|why (?:join|work (?:at|for))|welcome to|meet)\s+(${COMPANY_TOKENS})\s*(?:[,.]|$)`,
+      "im",
+    ),
+  );
+  if (introduced?.[1] && !GENERIC_EMPLOYER.test(clean(introduced[1]))) {
+    return { company: clean(introduced[1]), confidence: "named" };
+  }
+
+  /*
+   * 5. Employers that introduce themselves mid-sentence.
+   *
+   * The verb list used to be six items and missed the single most common
+   * sentence in any job advert: "<Company> is an equal opportunity employer."
+   * A listing naming itself twice was reported as not naming itself at all.
+   *
+   * Anchored on a self-referential verb so it reads the employer rather than
+   * the first capitalised word in the document.
+   */
+  const selfReference = [
     ...text.matchAll(
       new RegExp(
-        String.raw`\b(${COMPANY_TOKENS})\s+(?:seeks?|is (?:looking|seeking|hiring)|are (?:looking|seeking|hiring)|welcomes|offers|provides|is committed)\b`,
+        String.raw`\b(${COMPANY_TOKENS})\s+(?:is|are|was|has been)\s+(?:an?\s+|the\s+)?(?:equal opportunit\w*|committed\b|looking\b|seeking\b|hiring\b|recruiting\b|expanding\b|growing\b|[a-z]+\s+(?:agency|company|business|firm|practice|group|studio|consultancy|employer|provider|platform|startup|start-up))` +
+          String.raw`|\b(${COMPANY_TOKENS})\s+(?:seeks?|welcomes?|offers?|provides?|builds?|operates?|runs?|delivers?|specialises?|specializes?|works? with|helps?|serves?)\b`,
         "g",
       ),
     ),
   ]
-    .map((match) => match[1].trim().replace(/[.,]$/, ""))
-    // "The Firm is looking to recruit…" matches the same shape as "Acme seeks
-    // to hire…", and appears first. A listing that calls itself "The
-    // Firm" throughout still usually names itself once further down, so the
-    // generic self-references are skipped rather than accepted.
-    .find((name) => !GENERIC_EMPLOYER.test(name));
-  if (introduced) return introduced;
+    .map((match) => clean(match[1] ?? match[2] ?? ""))
+    .filter(Boolean)
+    .find((name) => !GENERIC_EMPLOYER.test(name) && !SECTION_HEADING.test(name) && !TITLE_WORDS.test(name));
+  if (selfReference) return { company: selfReference, confidence: "named" };
 
-  // Most listings lead with the title and put the company on its own short
-  // line. Try that before scanning prose, which is far more error-prone.
-  const standalone = lines
-    .slice(0, 6)
-    .map((line) => line.trim())
-    .find(
-      (line) =>
-        line.length > 1 &&
-        line.length <= 40 &&
-        /^[A-Z0-9]/.test(line) &&
-        !ROLE_WORDS.test(line) &&
-        !TITLE_WORDS.test(line) &&
-        !SECTION_HEADING.test(line) &&
-        // Never hand back the line already taken as the title. A listing with
-        // no employer named would otherwise show its own job title as the
-        // company, which reads as a parsing failure because it is one.
-        line.toLowerCase() !== title.toLowerCase() &&
-        !looksLikeLocation(line) &&
-        !/[.:;]$/.test(line) &&
-        // A company name is a handful of words, not a sentence.
-        line.split(/\s+/).length <= 5,
-    );
-  if (standalone && !GENERIC_EMPLOYER.test(standalone.replace(/[.,]$/, "").trim())) {
-    return standalone.replace(/[.,]$/, "").trim();
-  }
-
-  // Fall back to "at <Company>" — bounded to capitalised tokens only.
+  /* 7. "at <Company>" anywhere — weaker, so it is only inferred. */
   const atPattern = new RegExp(String.raw`\b(?:at|@)\s+(${COMPANY_TOKENS})`);
   for (const line of lines) {
     const match = line.trim().match(atPattern);
-    if (match) return match[1].trim().replace(/[.,]$/, "");
+    if (match && !GENERIC_EMPLOYER.test(clean(match[1])) && !SECTION_HEADING.test(clean(match[1]))) {
+      return { company: clean(match[1]), confidence: "inferred" };
+    }
   }
 
+  /* 8. The host the listing was fetched from. A guess, and labelled as one. */
   if (url) {
     try {
       const host = new URL(url).hostname.replace(/^(www|jobs|boards|careers|apply)\./, "");
       const root = host.split(".")[0];
-      if (root && root.length > 1) return root.charAt(0).toUpperCase() + root.slice(1);
+      if (root && root.length > 1) {
+        return {
+          company: root.charAt(0).toUpperCase() + root.slice(1),
+          confidence: "inferred",
+        };
+      }
     } catch {
       /* fall through */
     }
   }
-  return UNKNOWN_COMPANY;
+
+  return { company: UNKNOWN_COMPANY, confidence: "unknown" };
 }
 
 const WORK_MODE_WORD = /\b(remote|hybrid|on-?site|in[- ]office)\b/i;
@@ -488,18 +755,60 @@ export function parseJob(text: string, sourceUrl: string | null = null): ParsedJ
   // Listings wrap their bullets exactly like CVs do; join them before parsing
   // so requirements and responsibilities are whole sentences.
   const lines = joinWrappedLines(normalised).split("\n");
-  const buckets = bucketLines(lines);
+  const { buckets, unclassifiedBullets } = bucketLines(lines);
   const warnings: string[] = [];
 
   const headLines = lines.slice(0, 12).map((line) => line.trim()).filter(Boolean);
   const title = detectTitle(headLines.length ? headLines : lines, normalised);
-  const company = detectCompany(headLines, normalised, sourceUrl, title);
-  if (company === UNKNOWN_COMPANY) {
-    warnings.push("Company name was not stated in the text provided.");
+  /*
+   * The warning has to match what actually happened.
+   *
+   * It used to read "Company name was not stated in the text provided" on every
+   * failure — including listings that named their employer twice. That is not a
+   * hedge, it is a false statement about the document the user just pasted, and
+   * it sent people looking for a mistake in their own listing.
+   *
+   * Three outcomes, three sentences: we read it, we guessed it, or we could not
+   * tell. Only the last one says nothing was found, and it says we could not
+   * identify it rather than that it was absent.
+   */
+  const { company, confidence: companyConfidence } = detectCompany(
+    headLines,
+    normalised,
+    sourceUrl,
+    title,
+  );
+  if (companyConfidence === "unknown") {
+    warnings.push(
+      "We could not identify the employer from this text. Everything else was analysed normally.",
+    );
+  } else if (companyConfidence === "inferred") {
+    warnings.push(
+      `We read the employer as "${company}", but the listing does not state it outright — check the header if that looks wrong.`,
+    );
   }
 
   const years = detectYears(normalised);
   const requirements = buildRequirements(buckets.required, buckets.preferred, normalised);
+
+  /*
+   * Say so when bullets never reached a section.
+   *
+   * A requirements section under an unrecognised heading used to vanish without
+   * trace — a teaching post lost Qualified Teacher Status and reported nothing.
+   * The heading vocabulary is much wider now, but the guarantee cannot rest on
+   * having anticipated every heading: if bullet points were found outside every
+   * section we recognised, and they were not used as the fallback, the reader
+   * is told rather than left with a quietly shorter list.
+   */
+  if (
+    unclassifiedBullets.length > 0 &&
+    (buckets.required.length > 0 || buckets.preferred.length > 0)
+  ) {
+    warnings.push(
+      `${unclassifiedBullets.length} bulleted ${unclassifiedBullets.length === 1 ? "line was" : "lines were"} outside every section we recognised and ${unclassifiedBullets.length === 1 ? "was" : "were"} not scored.`,
+    );
+  }
 
   if (!buckets.required.length && !buckets.preferred.length) {
     warnings.push(
