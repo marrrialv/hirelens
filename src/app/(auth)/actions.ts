@@ -5,6 +5,7 @@ import { z } from "zod";
 import { checkPasswordStrength, hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession, destroySession, newId } from "@/lib/auth/session";
 import { findUserByEmail, insertUser } from "@/lib/db/store";
+import { callerAddress, consume, reset, retryMessage } from "@/lib/auth/rate-limit";
 import type { User } from "@/lib/types";
 
 export interface AuthState {
@@ -38,6 +39,16 @@ export async function signUp(
           ? "Enter a valid email address."
           : (issue.message ?? "Check the details you entered."),
       field: issue.path[0] as AuthState["field"],
+    };
+  }
+
+  // Account creation is metered per caller: it is the cheapest way to consume
+  // the API budget, since every new account carries a free analysis.
+  const signUpLimit = consume("signUp", `ip:${await callerAddress()}`);
+  if (!signUpLimit.ok) {
+    return {
+      error: `Too many accounts created from here. ${retryMessage(signUpLimit.retryAfter)}`,
+      field: "email",
     };
   }
 
@@ -90,14 +101,55 @@ export async function signIn(
     return { error: "Enter your email and password.", field: "email" };
   }
 
+  /*
+   * Metered before the password is checked.
+   *
+   * `verifyPassword` is constant time and does equal work for a missing user,
+   * which defeats timing attacks and user enumeration — and does nothing at all
+   * against volume. Until now a password could be attacked as fast as the
+   * network allowed.
+   *
+   * Two buckets, because they stop different things. The address bucket stops
+   * one account being ground down from many clients; the caller bucket stops
+   * one client working through many accounts. Both are consumed on every
+   * attempt, so an attacker cannot pick whichever is cheaper.
+   */
+  const address = await callerAddress();
+  const byAccount = consume("signIn", `email:${parsed.data.email}`);
+  const byCaller = consume("signIn", `ip:${address}`);
+  if (!byAccount.ok || !byCaller.ok) {
+    return {
+      error: `Too many sign-in attempts. ${retryMessage(Math.max(byAccount.retryAfter, byCaller.retryAfter))}`,
+      field: "password",
+    };
+  }
+
   const user = await findUserByEmail(parsed.data.email);
   // verifyPassword performs the same work for a missing user, so the response
   // time does not reveal whether the address is registered.
   const valid = await verifyPassword(parsed.data.password, user?.passwordHash ?? null);
 
   if (!user || !valid) {
+    /*
+     * One message for both failures, and it names neither.
+     *
+     * "That email and password don't match" is true whether the address is
+     * unknown or the password is wrong, and it does not tell an attacker which
+     * half to keep. The remaining-attempts count is deliberately not shown:
+     * it is useful to a script and merely alarming to a person.
+     */
     return { error: "That email and password don't match.", field: "password" };
   }
+
+  /*
+   * A success clears the account bucket.
+   *
+   * Otherwise someone who mistyped their password five times and then got it
+   * right would still be locked out on their next visit — punishing the person
+   * who proved they own the account. The caller bucket is left alone, so a
+   * client sweeping many accounts gains nothing by occasionally guessing one.
+   */
+  reset("signIn", `email:${parsed.data.email}`);
 
   await createSession(user.id);
   redirect(user.onboarded ? "/dashboard" : "/onboarding");

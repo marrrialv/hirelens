@@ -8,6 +8,7 @@ import {
   extractText,
 } from "@/lib/parsing/extract-text";
 import { parseCv } from "@/lib/parsing/cv-parser";
+import { consume, retryMessage } from "@/lib/auth/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -28,6 +29,13 @@ function badRequest(error: string, hint?: string, status = 400) {
 export async function POST(request: Request) {
   const user = await currentUser();
   if (!user) return badRequest("You need to be signed in.", undefined, 401);
+
+  // Parsing a document is cheap but not free, and the upload path accepts
+  // multi-megabyte files.
+  const rate = consume("cvUpload", user.id);
+  if (!rate.ok) {
+    return badRequest("Too many uploads in a short time.", retryMessage(rate.retryAfter), 429);
+  }
 
   let text: string;
   let fileName: string;

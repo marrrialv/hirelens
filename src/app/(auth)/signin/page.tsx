@@ -14,7 +14,6 @@ export default async function SignInPage() {
     <AuthForm
       mode="signin"
       action={signIn}
-      googleConfigured={Boolean(process.env.GOOGLE_CLIENT_ID)}
       {...(demoEnabled()
         ? { demoHint: { email: DEMO_EMAIL, password: DEMO_PASSWORD } }
         : {})}

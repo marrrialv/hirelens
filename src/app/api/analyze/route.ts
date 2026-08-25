@@ -9,6 +9,7 @@ import { runAnalysis } from "@/lib/analysis/run";
 import { ListingFetchError, fetchListing } from "@/lib/parsing/fetch-listing";
 import { FREE_ANALYSES_PER_MONTH } from "@/lib/pricing";
 import type { Application } from "@/lib/types";
+import { consume, retryMessage } from "@/lib/auth/rate-limit";
 
 export const runtime = "nodejs";
 // Company research and model calls can take a while; give the route room.
@@ -50,6 +51,22 @@ export async function POST(request: Request) {
       "We can't read anything from your saved CV.",
       "No roles or skills were found in it, so any score would be meaningless. Re-upload your CV from your profile — if it's a PDF, a text-based export works better than a scan.",
       409,
+    );
+  }
+
+  /*
+   * Metered per user, on top of the plan's monthly allowance.
+   *
+   * The free cap is a billing control: it says how much someone may have, not
+   * how fast. A Pro account was unlimited, and each call reaches a paid API and
+   * fetches an arbitrary external URL.
+   */
+  const rate = consume("analyze", user.id);
+  if (!rate.ok) {
+    return fail(
+      "You're analysing faster than we can keep up with.",
+      retryMessage(rate.retryAfter),
+      429,
     );
   }
 

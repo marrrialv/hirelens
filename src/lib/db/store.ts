@@ -67,8 +67,17 @@ import { jsonBackend, markJsonDocumentMigrated } from "./json-backend";
  *    used to recover that pairing by searching the recommendation's own prose
  *    and taking the longest match, which filed 34% of them under a requirement
  *    the advice had nothing to do with.
+ * 14: company extraction, requirement parsing and evidence matching were all
+ *    rebuilt, and every stored analysis holds the old answers. Specifically:
+ *    employers written as "Company — Location" parsed as "Unknown company";
+ *    "What we offer" and its contents were scored as failed requirements;
+ *    sections under headings like "Essential requirements" were dropped whole;
+ *    a CV with no EXPERIENCE heading parsed to zero roles and scored every
+ *    requirement as missing; qualifier words like "professional" were required
+ *    to appear in the CV, which downgraded genuine matches to "adjacent"; and
+ *    "Go or Rust" was scored as two obligations rather than one choice.
  */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 /* ----------------------------------------------------- Backend selection --- */
 

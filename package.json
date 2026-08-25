@@ -7,7 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:parse": "tsx tests/parse-report.ts",
+    "test:match": "tsx tests/match-report.ts",
+    "test:e2e": "tsx tests/e2e-report.ts",
+    "test:auth": "tsx --conditions=react-server tests/auth-report.ts",
+    "test": "npm run typecheck && npm run test:parse && npm run test:match && npm run test:e2e && npm run test:auth"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.116.0",
@@ -34,6 +39,7 @@
     "pg": "^8.23.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "server-only": "^0.0.1",
     "tailwind-merge": "^2.6.0",
     "zod": "^3.24.1"
   },

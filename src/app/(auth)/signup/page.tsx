@@ -13,7 +13,6 @@ export default async function SignUpPage() {
     <AuthForm
       mode="signup"
       action={signUp}
-      googleConfigured={Boolean(process.env.GOOGLE_CLIENT_ID)}
     />
   );
 }

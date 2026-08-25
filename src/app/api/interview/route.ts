@@ -4,6 +4,7 @@ import { findAnalysis, findSimulation, upsertSimulation } from "@/lib/db/store";
 import { evaluateAnswer } from "@/lib/interview/evaluate";
 import { coachAnswer } from "@/lib/ai/provider";
 import type { AnswerEvaluation, SimulationSession } from "@/lib/types";
+import { consume, retryMessage } from "@/lib/auth/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -22,6 +23,12 @@ export async function POST(request: Request) {
   if (!user) return fail("You need to be signed in.", 401);
   if (user.plan !== "pro") {
     return fail("The interview simulator is a Pro feature.", 402);
+  }
+
+  // Every answer scored reaches the model for its coaching line.
+  const rate = consume("interviewAnswer", user.id);
+  if (!rate.ok) {
+    return fail(`Too many answers in a short time. ${retryMessage(rate.retryAfter)}`, 429);
   }
 
   const body = (await request.json().catch(() => null)) as {
