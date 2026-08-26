@@ -57,6 +57,23 @@ export function ScoreBreakdown({ dimensions }: { dimensions: DimensionScore[] })
               >
                 <span className="min-w-0 flex-1 text-body text-ink sm:w-44 sm:flex-none sm:shrink-0">
                   {dimension.label}
+                  {/*
+                    An unassessed dimension is marked where its number is read.
+
+                    Its score is imputed to the average of the dimensions that
+                    *were* assessed, so it moves the total by exactly nothing —
+                    but the figure still looks like a measurement, and without
+                    this a reader has no way to tell which of the seven numbers
+                    were actually derived from their CV.
+                  */}
+                  {!dimension.assessed ? (
+                    <span
+                      className="ml-2 rounded-full bg-sunken px-1.5 py-0.5 text-meta text-ink-subtle"
+                      title="Not enough in the listing or your CV to assess this. It is scored neutrally and does not move your total."
+                    >
+                      not assessed
+                    </span>
+                  ) : null}
                 </span>
 
                 <span className="tabular order-1 w-12 shrink-0 text-caption text-ink-subtle sm:order-none">

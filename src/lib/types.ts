@@ -249,6 +249,25 @@ export interface DimensionScore {
   /** Plain-language explanation of how this number was reached. */
   rationale: string;
   detail: string[];
+  /**
+   * Whether this dimension was actually assessed, or scored neutrally because
+   * the inputs were not there.
+   *
+   * ## Why the distinction has to be visible
+   *
+   * A neutral score is not a measurement, and presenting it as one produced a
+   * genuinely perverse result: seniority scored **65** when a candidate's level
+   * could not be determined and **36** when it was determined to be junior. The
+   * same person scored eight points higher on the whole application by having a
+   * CV the parser could not read. Neutral is the right *number* — the product
+   * does not punish people for what it failed to parse — but it must not be
+   * displayed as though it were observed.
+   *
+   * `assessed: false` lets the interface say "not assessed" instead of printing
+   * a confident figure, which is the difference between an honest gap and a
+   * fabricated measurement.
+   */
+  assessed: boolean;
 }
 
 export type MatchStrength =

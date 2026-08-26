@@ -3,7 +3,7 @@
 import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { AnimatedNumber } from "@/components/motion/animated-number";
-import { cn, ordinal } from "@/lib/utils";
+import { cn, positionLabel } from "@/lib/utils";
 
 /**
  * The horizontal building blocks.
@@ -291,15 +291,27 @@ export function PositionTrack({
 
   return (
     <div>
+      {/*
+        A band, not an ordinal.
+
+        This read "82nd percentile" in the largest type on the panel. The
+        percentile is `100 / (1 + exp(-(score - 58) / 11))` — the score itself,
+        re-expressed, measuring no candidates at all. Presented as an ordinal it
+        is the most confident-looking figure in the product and the one with the
+        least behind it, and its precision is fabricated besides: 101 scores map
+        onto 63 percentiles, so the unit digit distinguishes nothing.
+
+        The band says what can honestly be said, and the word "modelled" is on
+        the same line rather than in a footnote below the fold.
+      */}
       <div className="flex items-baseline gap-2">
-        <p className="tabular display text-figure-sm leading-none text-ink-strong">
-          {percentile}
-          <span className="align-super text-caption text-ink-subtle">
-            {ordinal(percentile).replace(String(percentile), "")}
-          </span>
+        <p className="display text-figure-sm leading-none text-ink-strong">
+          {positionLabel(percentile)}
         </p>
-        <p className="text-caption text-ink-muted">percentile</p>
       </div>
+      <p className="mt-1 text-caption text-ink-muted">
+        of modelled profiles for this listing
+      </p>
 
       <div className="relative mt-5 h-1.5 rounded-full bg-sunken">
         <motion.div
@@ -319,20 +331,20 @@ export function PositionTrack({
 
       {thresholdPercentile !== null ? (
         <p className="mt-3 text-caption leading-relaxed text-ink-muted">
-          {clears ? (
-            <>
-              Above the modelled competitive range, which starts at the{" "}
-              <span className="tabular text-ink-strong">{ordinal(thresholdPercentile)}</span>.
-            </>
-          ) : (
-            <>
-              <span className="tabular text-ink-strong">
-                {thresholdPercentile - percentile}
-              </span>{" "}
-              points below the modelled competitive range, which starts at the{" "}
-              <span className="tabular text-ink-strong">{ordinal(thresholdPercentile)}</span>.
-            </>
-          )}
+          {clears
+            ? "Above the range this listing's own requirements imply is competitive."
+            : "Below the range this listing's own requirements imply is competitive."}{" "}
+          {/*
+            What the reader is actually looking at.
+
+            The distribution is synthesised from the listing's requirements —
+            there are no real applicants anywhere in this product, and a
+            position against a modelled set has to say so where it is read, not
+            in a disclosure two sections down.
+          */}
+          <span className="text-ink-subtle">
+            Modelled from the listing&rsquo;s requirements, not from real applicants.
+          </span>
         </p>
       ) : null}
     </div>

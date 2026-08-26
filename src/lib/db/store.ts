@@ -94,8 +94,18 @@ import { jsonBackend, markJsonDocumentMigrated } from "./json-backend";
  *    requirement can recover, so "Decide how to handle the data modelling gap
  *    — +8 points" can no longer sit a scroll away from a row reporting that
  *    data modelling is missing and 0 points are recoverable.
+ * 18: three scoring corrections, each of which changes stored numbers.
+ *    "Relevant experience" counted years without checking relevance, so a
+ *    marketing manager scored 94 against a backend developer's 87 on a backend
+ *    listing — and won the whole application. Responsibility overlap matched
+ *    verbs as bare substrings, so "Own service reliability" matched "owned and
+ *    earned channels" while "build" failed to match "Built", scoring the same
+ *    pair 30 to 0 in exactly the wrong direction. And dimensions that could not
+ *    be assessed carried a fixed neutral figure, so an undeterminable seniority
+ *    (65) beat a determinable junior one (36) — a CV scored better for being
+ *    unparseable.
  */
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 /* ----------------------------------------------------- Backend selection --- */
 
@@ -541,18 +551,50 @@ export async function searchStats(userId: string): Promise<SearchStats> {
     const highRate = rate(high);
     const lowRate = rate(low);
 
-    if (high.length >= 2 && low.length >= 2 && lowRate > 0 && highRate > lowRate) {
+    /*
+     * The ratio is stated qualitatively, and only with enough behind it.
+     *
+     * This read "converting to interviews 1.7× more often" — a causal claim
+     * about the score's predictive power, printed to one decimal place, from a
+     * sample that could be **two applications in each bucket**. One extra
+     * interview either way swung it by a factor of two, and a reader has no way
+     * to see that from the sentence.
+     *
+     * The gate is now five per bucket and the number is gone. Ten applications
+     * still cannot support a decimal, but they can support "more often than",
+     * which is the part that is actually useful — and the counts are shown so
+     * the reader can weigh it themselves.
+     */
+    if (high.length >= 5 && low.length >= 5 && lowRate > 0 && highRate > lowRate * 1.25) {
+      const highCount = high.filter((a) => INTERVIEW_STAGES.includes(a.stage)).length;
+      const lowCount = low.filter((a) => INTERVIEW_STAGES.includes(a.stage)).length;
       insights.push(
-        `Applications you scored above 80 are converting to interviews ${(highRate / lowRate).toFixed(1)}× more often than those below 70.`,
+        `Your higher-scoring applications have reached interview more often: ${highCount} of ${high.length} scored above 80, against ${lowCount} of ${low.length} scored below 70. That is your own history, not a general rule.`,
       );
     }
+
+    /*
+     * A fraction rather than a percentage, until a percentage means something.
+     *
+     * "17% of your applications reach an interview" from six applications is
+     * one interview, and the next application moves it to 29%. Presenting it to
+     * the unit implies a stable rate that six data points cannot establish, and
+     * the sentence went on to diagnose *where the bottleneck is* on that basis.
+     *
+     * Below twenty applications the count is shown as it is. Above, a rounded
+     * percentage is reasonable and still says whose history it is.
+     */
     if (interviews > 0 && applications.length > 0) {
-      const conversion = Math.round((interviews / applications.length) * 100);
-      insights.push(
-        conversion < 25
-          ? `${conversion}% of your applications reach an interview. The bottleneck is at the application stage, not the interview stage.`
-          : `${conversion}% of your applications reach an interview, which is a healthy rate — focus your effort on interview preparation.`,
-      );
+      if (applications.length >= 20) {
+        const conversion = Math.round((interviews / applications.length) * 100);
+        insights.push(
+          `${conversion}% of your applications have reached an interview (${interviews} of ${applications.length}).`,
+        );
+      } else {
+        insights.push(
+          `${interviews} of your ${applications.length} applications have reached an interview so far — too few to read a rate from, but the two figures are worth watching as the number grows.`,
+        );
+      }
     }
   }
 

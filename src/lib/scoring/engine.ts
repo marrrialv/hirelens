@@ -16,7 +16,7 @@ import type {
 } from "@/lib/types";
 import { SENIORITY_RANK } from "@/lib/types";
 import { getSkill } from "@/lib/parsing/taxonomy";
-import { requirementTokens } from "@/lib/parsing/requirements";
+import { requirementTokens, stemToken } from "@/lib/parsing/requirements";
 import { clamp, seededRandom } from "@/lib/utils";
 import {
   DIMENSIONS,
@@ -784,15 +784,62 @@ function scoreSkills(job: ParsedJob, cv: ParsedCv) {
   };
 }
 
-function scoreExperience(job: ParsedJob, cv: ParsedCv) {
-  const years = cv.totalYears;
+/**
+ * How much of a CV's history is relevant to *this* listing.
+ *
+ * ## The defect this fixes
+ *
+ * The experience dimension counted years and nothing else, under the label
+ * "Relevant experience", and it carries a quarter of the score. Measured on a
+ * backend listing: a marketing manager with 8.5 years scored **94**, while a
+ * backend developer with 6.8 years scored **87** — and the sentence beneath
+ * read "You have 8.5 years against a 6+ year requirement", which is a claim
+ * about relevant years that nothing had checked. The career changer beat the
+ * backend developer on the whole application.
+ *
+ * Relevance is derived from evidence already gathered rather than guessed: the
+ * share of the listing's own requirements the CV evidences at all. A CV
+ * evidencing none of what the listing asks for is not bringing those years to
+ * this role, whatever the total says.
+ *
+ * The floor is deliberately not zero. Years of professional work carry
+ * transferable value even across a change of field, and zeroing them would
+ * punish career changers for the one thing they do have. What it must not do is
+ * count them as *relevant* years.
+ */
+function relevanceFactor(rows: SkillMatchRow[]): number {
+  const required = rows.filter((row) => row.importance === "required");
+  const pool = required.length ? required : rows;
+  if (!pool.length) return 1;
+
+  const evidenced = pool.filter((row) => row.match !== "missing").length;
+  const share = evidenced / pool.length;
+  // 0.45 at no overlap, 1.0 at full overlap.
+  return 0.45 + 0.55 * share;
+}
+
+function scoreExperience(job: ParsedJob, cv: ParsedCv, rows: SkillMatchRow[]) {
+  const relevance = relevanceFactor(rows);
+  const rawYears = cv.totalYears;
+  /*
+   * Reported to one decimal, like the raw figure, so the two are comparable —
+   * and always stated alongside the total, never in place of it. A reader must
+   * be able to see both what they have and what this listing can use.
+   */
+  const years = Math.round(rawYears * relevance * 10) / 10;
+  const discounted = years < rawYears - 0.05;
   const min = job.minYears;
   const max = job.maxYears;
 
+  /** Appended wherever a years figure is quoted, when it has been discounted. */
+  const relevanceNote = discounted
+    ? ` Of your ${rawYears} total years, ${years} are weighted as relevant here: your CV evidences ${rows.filter((r) => r.importance === "required" && r.match !== "missing").length} of the ${rows.filter((r) => r.importance === "required").length} required requirements this listing states.`
+    : "";
+
   if (min === null) {
     return {
-      score: 68,
-      rationale: `The listing does not state a years-of-experience requirement, so this is scored neutrally against your ${years} years.`,
+      score: Math.round(68 * relevance + 68 * (1 - relevance) * 0.6),
+      rationale: `The listing does not state a years-of-experience requirement, so this is scored neutrally against your ${rawYears} years.${relevanceNote}`,
       detail: ["No explicit experience range in the listing."],
     };
   }
@@ -808,16 +855,21 @@ function scoreExperience(job: ParsedJob, cv: ParsedCv) {
     score = clamp(84 + Math.min(surplus, 3) * 4 - overshoot * 5, 40, 100);
     rationale =
       overshoot > 0
-        ? `You have ${years} years against a stated range of ${min}–${max}. Being above the range is rarely disqualifying, but expect questions about level and scope.`
-        : `You have ${years} years against ${article(min)} ${min}+ year requirement.`;
+        ? `You have ${rawYears} years against a stated range of ${min}–${max}. Being above the range is rarely disqualifying, but expect questions about level and scope.${relevanceNote}`
+        : `You have ${rawYears} years against ${article(min)} ${min}+ year requirement.${relevanceNote}`;
   } else {
     const shortfall = min - years;
     score = clamp(80 - shortfall * 18, 8, 78);
-    rationale = `You have ${years} years against ${article(min)} ${min}+ year requirement — a ${shortfall.toFixed(1)} year shortfall.`;
+    rationale = discounted
+      ? `You have ${rawYears} years in total, of which ${years} are weighted as relevant to this listing — against ${article(min)} ${min}+ year requirement.${relevanceNote}`
+      : `You have ${rawYears} years against ${article(min)} ${min}+ year requirement — a ${shortfall.toFixed(1)} year shortfall.`;
   }
 
   const detail = [
-    `${cv.roles.length} dated role${cv.roles.length === 1 ? "" : "s"} detected, totalling ${years} years.`,
+    `${cv.roles.length} dated role${cv.roles.length === 1 ? "" : "s"} detected, totalling ${rawYears} years.`,
+    ...(discounted
+      ? [`Weighted to ${years} years for this listing, on the requirements your CV evidences.`]
+      : []),
   ];
   if (cv.roles[0]) {
     detail.push(`Most recent: ${cv.roles[0].title} at ${cv.roles[0].company}.`);
@@ -852,14 +904,41 @@ function scoreResponsibility(job: ParsedJob, cv: ParsedCv) {
       );
     });
 
-    // Verb-level overlap catches responsibilities the taxonomy does not cover.
-    const verbs = lower.match(
-      /\b(build|design|own|lead|scale|migrate|operate|ship|partner|mentor|review|debug|automate|optimi[sz]e|architect|maintain|improve|reduce|cut|increase|define|deliver|instrument|monitor|support)\w*/g,
-    );
-    const verbOverlap =
-      verbs?.some((verb) =>
-        bullets.some((bullet) => bullet.toLowerCase().includes(verb.slice(0, 5))),
-      ) ?? false;
+    /*
+     * Verb-level overlap, matched on whole words rather than substrings.
+     *
+     * ## What this was doing
+     *
+     * `bullet.toLowerCase().includes(verb.slice(0, 5))` — a five-character
+     * substring test with no word boundary, in both directions:
+     *
+     *   false positive  "Own service reliability end to end" matched a
+     *                   marketing bullet reading "owned and earned channels",
+     *                   because "own" appears inside "owned and earned".
+     *   false negative  "build" never matched "Built features…", because
+     *                   `"built".includes("build")` is false.
+     *
+     * Measured on a backend listing, that pair of errors ran exactly backwards:
+     * a marketing manager scored 30 on responsibility overlap and a backend
+     * developer whose bullets describe migrating services scored 0.
+     *
+     * Whole-word matching on a shared stem fixes both, and the irregular forms
+     * are listed because no suffix rule turns "built" into "build".
+     */
+    const verbs =
+      lower.match(
+        /\b(build|design|own|lead|scale|migrate|operate|ship|partner|mentor|review|debug|automate|optimi[sz]e|architect|maintain|improve|reduce|cut|increase|define|deliver|instrument|monitor|support)\w*/g,
+      ) ?? [];
+    const verbOverlap = verbs.some((verb) => {
+      const root = stemToken(verb);
+      const forms = new Set([root, ...(IRREGULAR_VERBS[root] ?? [])]);
+      return bullets.some((bullet) =>
+        bullet
+          .toLowerCase()
+          .split(/[^a-z0-9]+/)
+          .some((word) => word.length > 2 && forms.has(stemToken(word))),
+      );
+    });
 
     /*
      * Subject overlap — the thing this whole function was missing.
@@ -899,6 +978,23 @@ function scoreResponsibility(job: ParsedJob, cv: ParsedCv) {
       ),
   };
 }
+
+/**
+ * Past forms no suffix rule recovers.
+ *
+ * Keyed by the stem of the present tense, valued with the stems of the forms a
+ * CV actually writes. Only the verbs in the responsibility pattern appear here:
+ * this is not a general English lexicon, and it should not become one.
+ */
+const IRREGULAR_VERBS: Record<string, string[]> = {
+  build: ["built"],
+  lead: ["led"],
+  cut: ["cut"],
+  ship: ["shipped", "shipp"],
+  run: ["ran"],
+  own: ["own"],
+  rebuild: ["rebuilt"],
+};
 
 /**
  * Words too common in engineering prose to carry meaning on their own.
@@ -1080,7 +1176,10 @@ function scoreEvidence(cv: ParsedCv) {
 
 export function scoreApplication(job: ParsedJob, cv: ParsedCv): ScoreBreakdown {
   const skills = scoreSkills(job, cv);
-  const experience = scoreExperience(job, cv);
+  // Experience is scored *after* skills because relevance is derived from the
+  // requirement rows: years only count as relevant years against a listing this
+  // CV demonstrably overlaps with.
+  const experience = scoreExperience(job, cv, skills.rows);
   const responsibility = scoreResponsibility(job, cv);
   const seniority = scoreSeniority(job, cv);
   const industry = scoreIndustry(job, cv);
@@ -1104,7 +1203,57 @@ export function scoreApplication(job: ParsedJob, cv: ParsedCv): ScoreBreakdown {
     score: Math.round(raw[config.key].score),
     rationale: raw[config.key].rationale,
     detail: raw[config.key].detail,
+    /*
+     * A dimension that says it scored something "neutrally" did not assess it.
+     *
+     * Reading the scorer's own words is deliberate: the alternative is a second
+     * flag every scorer has to remember to set, which drifts. The phrase is the
+     * one each scorer already uses when it has nothing to go on, and a scorer
+     * that stops using it is a scorer that has started measuring something.
+     */
+    assessed: !/scored neutrally|could not determine|carries its baseline/i.test(
+      raw[config.key].rationale,
+    ),
   }));
+
+  /*
+   * A dimension that was not assessed must not move the score.
+   *
+   * ## The defect
+   *
+   * Unassessed dimensions carried a fixed neutral figure — seniority scored 65
+   * when a level could not be determined and 36 when it was determined to be
+   * junior. The same candidate scored higher by having a CV the parser could
+   * not read, and on the measured pair a marketing manager beat a backend
+   * developer on a backend listing partly on that difference.
+   *
+   * ## Why not simply drop them
+   *
+   * Excluding an unassessed dimension and renormalising the rest is the obvious
+   * fix and it is exploitable in the other direction: a junior candidate would
+   * raise their score by obscuring their level, because the dimension they were
+   * losing on would vanish from the arithmetic.
+   *
+   * ## What this does instead
+   *
+   * An unassessed dimension is imputed to the weighted average of the ones that
+   * *were* assessed. Its contribution is then exactly neutral — including it
+   * changes the total by nothing at all — so it can neither reward nor punish,
+   * and there is no incentive in either direction. The weighted sum still
+   * reconstructs the headline exactly, which is what the appendix promises, and
+   * `assessed: false` lets the interface say so rather than printing an imputed
+   * number as if it had been measured.
+   */
+  const assessed = dimensions.filter((dimension) => dimension.assessed);
+  const assessedWeight = assessed.reduce((total, dimension) => total + dimension.weight, 0);
+  const assessedAverage =
+    assessedWeight > 0
+      ? assessed.reduce((total, d) => total + d.score * d.weight, 0) / assessedWeight
+      : 50;
+
+  for (const dimension of dimensions) {
+    if (!dimension.assessed) dimension.score = Math.round(assessedAverage);
+  }
 
   const score = Math.round(
     dimensions.reduce((total, dimension) => total + dimension.score * dimension.weight, 0),

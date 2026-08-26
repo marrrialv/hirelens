@@ -71,17 +71,28 @@ export function PipelineFunnel({ applications }: { applications: Application[] }
     <div ref={ref} className="space-y-3">
       {steps.map((step, index) => {
         const previous = index > 0 ? steps[index - 1].count : null;
+        /*
+         * A percentage only where one is meaningful.
+         *
+         * "50% of previous" from two applications is one application, and the
+         * next one moves it to 33% or 67%. At these sample sizes the percentage
+         * is noise wearing the costume of a rate, so below ten it shows the
+         * fraction instead — which is the same information without the implied
+         * stability.
+         */
         const conversion =
-          previous && previous > 0 ? Math.round((step.count / previous) * 100) : null;
+          previous && previous >= 10 ? `${Math.round((step.count / previous) * 100)}% of previous` : null;
+        const fraction =
+          previous && previous > 0 && previous < 10 ? `${step.count} of ${previous}` : null;
 
         return (
           <div key={step.stage}>
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-body text-ink">{step.label}</span>
               <span className="flex items-baseline gap-2">
-                {conversion !== null ? (
+                {conversion ?? fraction ? (
                   <span className="tabular text-caption text-ink-subtle">
-                    {conversion}% of previous
+                    {conversion ?? fraction}
                   </span>
                 ) : null}
                 <span className="tabular text-body font-semibold text-ink-strong">
