@@ -310,8 +310,40 @@ export interface SkillMatchRow {
   /** 0–10 now, and after the recommended action — only if it is truthful. */
   strengthNow: number;
   strengthPotential: number;
-  /** Modelled points on the overall score this row could still add. */
+  /**
+   * Modelled points on the overall score this row could still add **by
+   * rewriting what is already true**.
+   *
+   * Zero for a missing requirement, and that is correct: there is no honest
+   * wording change that creates experience you have not had.
+   */
   pointsAvailable: number;
+  /**
+   * Modelled points this row is **costing right now**, against a version of
+   * the same CV that evidenced it fully.
+   *
+   * ## Why both numbers exist
+   *
+   * `pointsAvailable` answers "what can I gain?" and is the right number for a
+   * plan. It is the wrong number for "how significant is this?" — and it was
+   * the only one the product had, so every genuinely missing requirement was
+   * reported as **worth 0 points**. On a corpus of 546 requirement rows, 431 of
+   * them told the reader a gap cost nothing.
+   *
+   * Separating the two lets the analysis say the honest thing about a
+   * requirement you do not meet: *this is costing you 9 points, and no rewrite
+   * recovers them.* One number without the other is either discouraging or
+   * misleading, depending on which one you keep.
+   */
+  pointsLost: number;
+  /**
+   * Rough minutes to act on this row, when there is something to do.
+   *
+   * Carried per row rather than only on a bound recommendation, because not
+   * every row produces one — and a reader deciding what to do tonight needs the
+   * cost of each option, not just of the three that happened to be ranked.
+   */
+  effortMinutes: number | null;
   contributions: ScoreContribution[];
   /** Concrete action, only present when the row is not already strong. */
   advice: string | null;

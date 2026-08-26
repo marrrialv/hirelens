@@ -82,8 +82,20 @@ import { jsonBackend, markJsonDocumentMigrated } from "./json-backend";
  *    excluded from scoring, so it was parsed, counted, and then vanished before
  *    it reached a row. The same applied to test-driven development,
  *    domain-driven design, and data-driven anything.
+ * 16: requirement rows carry what they cost, not only what is recoverable.
+ *    `pointsAvailable` is 0 for a requirement the candidate does not meet —
+ *    correctly, since no rewrite creates experience — and it was the only
+ *    figure a row carried. Across a 546-row corpus, 431 rows told the reader
+ *    their most obvious gaps were worth 0 points. Rows now also carry
+ *    `pointsLost` and a per-row `effortMinutes`, and stored analyses hold
+ *    neither.
+ * 17: the plan no longer claims points the rows say are unrecoverable. A
+ *    recommendation titled after one requirement now claims only what that
+ *    requirement can recover, so "Decide how to handle the data modelling gap
+ *    — +8 points" can no longer sit a scroll away from a row reporting that
+ *    data modelling is missing and 0 points are recoverable.
  */
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 17;
 
 /* ----------------------------------------------------- Backend selection --- */
 

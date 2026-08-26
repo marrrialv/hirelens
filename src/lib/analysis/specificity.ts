@@ -57,6 +57,78 @@ export interface SpecificityViolation {
   reason: string;
 }
 
+/**
+ * The positive test: does this row answer the eight questions?
+ *
+ * ## Why a blocklist was not enough
+ *
+ * `GENERIC_PATTERNS` above catches thirteen phrases somebody thought of. That
+ * is a test for the *absence* of known-bad wording, which is a far weaker
+ * property than the *presence* of the facts a finding needs to be actionable —
+ * and it passes anything vague that happens not to use one of the thirteen.
+ *
+ * Graded against a corpus of 546 requirement rows, the blocklist reported no
+ * violations while 431 of those rows told the reader a gap cost **0 points**
+ * and 29 offered advice that never named its own subject. Both are exactly the
+ * failure the guard exists to prevent; neither used a banned phrase.
+ *
+ * So the rule is now stated as what a finding must carry:
+ *
+ *   WHAT      the requirement, named
+ *   WHERE     the listing line that created it, quoted, with its locator
+ *   EVIDENCE  the CV line found, or an explicit statement that none was
+ *   WEIGHT    a non-zero cost or recoverable figure
+ *   ACTION    advice naming its own subject or quoting a line
+ *   EFFORT    how long it takes, where there is anything to do
+ *
+ * A row that is already strong is exempt from ACTION, WEIGHT and EFFORT: there
+ * is nothing to do, nothing to gain, and saying otherwise would be the
+ * invention this whole file exists to prevent.
+ */
+function missingFacts(row: SkillMatchRow): string[] {
+  const gaps: string[] = [];
+  const strong = row.match === "strong";
+
+  if (!row.skill.trim()) gaps.push("names no requirement");
+
+  if (!row.requirement?.quote?.trim() || !row.requirement?.locator?.trim()) {
+    gaps.push("does not quote the listing line that created it");
+  }
+
+  /*
+   * Says *something* about what was found in the CV.
+   *
+   * Deliberately not a phrase list. An earlier draft required one of "no
+   * evidence", "not found" or "nothing in your" — and a perfectly good row
+   * reading "Listed in your skills section only" failed it. This guard drops
+   * the rows it rejects, so a false positive deletes real analysis: the bar is
+   * that the row is not silent, not that it used an approved form of words.
+   */
+  const saysSomething =
+    row.candidateEvidence.length > 0 ||
+    row.relatedEvidence.length > 0 ||
+    row.evidence.trim().length > 8 ||
+    row.assessment.trim().length > 8;
+  if (!saysSomething) {
+    gaps.push("says nothing about what was or was not found in the CV");
+  }
+
+  if (!strong && row.pointsLost <= 0 && row.pointsAvailable <= 0) {
+    gaps.push("reports no cost and no recoverable points, so its significance is unstated");
+  }
+
+  if (!strong) {
+    const advice = row.advice ?? "";
+    const namesSubject = advice.toLowerCase().includes(row.skill.toLowerCase().slice(0, 12));
+    const quotes = /[“"][^”"]{10,}[”"]/.test(advice);
+    if (advice.length < 25 || (!namesSubject && !quotes)) {
+      gaps.push("gives advice that neither names the requirement nor quotes a line");
+    }
+  }
+
+  return gaps;
+}
+
 function inspect(text: string): string | null {
   for (const { re, label } of GENERIC_PATTERNS) {
     if (re.test(text) && !hasAnchor(text)) {
@@ -92,12 +164,10 @@ export function findViolations(input: {
   }
 
   for (const row of input.skillRows) {
-    if (!row.requirement.quote.trim()) {
-      violations.push({
-        kind: "requirement",
-        subject: row.skill,
-        reason: "has no quoted listing line to justify why it is being scored",
-      });
+    // The positive test first — it subsumes the old quote check and catches the
+    // vagueness a phrase blocklist cannot see.
+    for (const gap of missingFacts(row)) {
+      violations.push({ kind: "requirement", subject: row.skill, reason: gap });
     }
     const generic = row.advice ? inspect(row.advice) : null;
     if (generic) {

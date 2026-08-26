@@ -557,6 +557,39 @@ function contributionsFor(
  * deliberately conditional — it never assumes the candidate has the skill, and
  * says so in the negative case rather than implying they should claim it.
  */
+/**
+ * Roughly how long acting on this row takes.
+ *
+ * Deliberately coarse — these are minutes-of-effort bands, not estimates — but
+ * they are the difference between a list of things to do and a list a person
+ * can choose from tonight. The ordering is the honest one: relocating a line
+ * you already wrote is quicker than finding a second example, and a credential
+ * you do not hold is not a writing task at all.
+ *
+ * `null` means there is nothing to do: the requirement is already evidenced, or
+ * it is missing and no amount of editing changes that.
+ */
+function effortFor(strength: MatchStrength, label: string): number | null {
+  if (strength === "strong") return null;
+  if (isCredential(label)) return strength === "missing" ? null : 5;
+  switch (strength) {
+    case "needs-evidence":
+      // The line exists; it moves into a role and gains specifics.
+      return 15;
+    case "partial":
+      // A second example has to be recalled and written.
+      return 20;
+    case "weak":
+      // Naming transferable work and stating the gap in a cover note.
+      return 25;
+    case "missing":
+      // Nothing to write. The honest answer is that this is not a wording fix.
+      return null;
+    default:
+      return null;
+  }
+}
+
 function adviceFor(
   strength: MatchStrength,
   label: string,
@@ -582,9 +615,18 @@ function adviceFor(
    */
   if (isCredential(label)) {
     if (strength === "strong" || strength === "partial") return null;
+    /*
+     * The credential is named, not called "this".
+     *
+     * These sentences opened "The listing states this as a required
+     * credential…" — which reads fine directly under its own heading and is
+     * useless anywhere else, and the plan lists recommendations away from the
+     * rows they came from. A reader deciding what to do tonight should not have
+     * to scroll back to find out what "this" was.
+     */
     return importance === "required"
-      ? `The listing states this as a required credential and no evidence of it was found in your CV. If you hold it, put it in your education section with the institution and year — a screener looks for it explicitly and will not infer it. If you do not hold it, it cannot be written around: say so plainly rather than leaving it unaddressed, and lead with the requirements you do meet.`
-      : `This credential is listed as preferred rather than required. If you hold it, make sure it is visible in your education section; if you do not, it is not worth delaying this application over.`;
+      ? `“${label}” is stated as a required credential and no evidence of it was found in your CV. If you hold it, put it in your education section with the institution and year — a screener looks for it explicitly and will not infer it. If you do not hold it, it cannot be written around: say so plainly rather than leaving it unaddressed, and lead with the requirements you do meet.`
+      : `“${label}” is listed as preferred rather than required. If you hold it, make sure it is visible in your education section; if you do not, it is not worth delaying this application over.`;
   }
 
   switch (strength) {
@@ -675,6 +717,23 @@ function scoreSkills(job: ParsedJob, cv: ParsedCv) {
         ? Math.round(((creditPotential - creditNow) * weight * 100 * WEIGHTS.skills) / totalWeight)
         : 0;
 
+    /*
+     * What this row costs today, measured against evidencing it fully.
+     *
+     * `pointsAvailable` is the *recoverable* part and is legitimately 0 for a
+     * missing requirement — you cannot write your way into experience you have
+     * not had. But it was the only figure the row carried, so the analysis told
+     * every reader that the requirements they most obviously fail were worth
+     * nothing. The cost and the remedy are different questions and now have
+     * different numbers.
+     */
+    const pointsLost =
+      totalWeight > 0
+        ? Math.round(
+            ((MATCH_CREDIT.strong - creditNow) * weight * 100 * WEIGHTS.skills) / totalWeight,
+          )
+        : 0;
+
     return {
       skill: requirement.label,
       canonical: requirement.canonical,
@@ -689,6 +748,8 @@ function scoreSkills(job: ParsedJob, cv: ParsedCv) {
       strengthNow: STRENGTH_NOW[strength],
       strengthPotential: STRENGTH_POTENTIAL[strength],
       pointsAvailable: Math.max(0, pointsAvailable),
+      pointsLost: Math.max(0, pointsLost),
+      effortMinutes: effortFor(strength, requirement.label),
       contributions: contributionsFor(strength, requirement.importance, related),
       advice: adviceFor(strength, requirement.label, requirement.importance, cv, proof, related),
     };
@@ -1196,6 +1257,21 @@ interface ImprovementSeed {
   effortMinutes: number;
   /** Realistic score this dimension could reach after the change. */
   achievable: (current: number) => number;
+  /**
+   * The requirement rows this seed actually addresses.
+   *
+   * Used to cap what it may claim. Without it a recommendation could promise
+   * more than the rows it covers can recover — and did: *"Decide how to handle
+   * the data modelling gap"* claimed **+8 points** for a requirement whose own
+   * row reports **0 recoverable**, because no rewrite creates experience. The
+   * plan was contradicting the engine's central honesty rule on its most
+   * prominent surface.
+   *
+   * Empty means the seed is not about specific requirements — quantifying
+   * bullets, mirroring responsibilities, domain framing — and its dimension
+   * claim stands on its own.
+   */
+  covers?: SkillMatchRow[];
   applicable: boolean;
 }
 
@@ -1298,6 +1374,9 @@ export function buildImprovements(
       ],
       effortMinutes: 15,
       achievable: (current) => Math.min(94, current + 12 * Math.min(unproven.length, 3)),
+      // Titled after one requirement, so it may claim only that one's value.
+      // The other unproven rows each surface as their own finding.
+      covers: topUnproven ? [topUnproven] : [],
       applicable: unproven.length > 0,
     },
     {
@@ -1307,14 +1386,25 @@ export function buildImprovements(
       where: topPartial?.candidateEvidence[0]?.locator ?? "Experience section",
       current: topPartial?.candidateEvidence[0] ?? null,
       why: `${topPartial?.skill} is required here — the listing says “${truncate(topPartial?.requirement.quote ?? "", 90)}”. Your CV evidences it exactly once, in “${truncate(topPartial?.candidateEvidence[0]?.quote ?? "", 80)}”, which reads as exposure rather than depth.`,
-      action:
-        "Add a second example from a different role or project, ideally one where you made the design decision rather than executed someone else's. Two independent instances is what separates 'has used it' from 'knows it'.",
+      /*
+       * Names the skill and quotes the line it already has.
+       *
+       * This read "Add a second example from a different role or project…" —
+       * true of any requirement, on any CV, in any industry. It was the one
+       * recommendation in the set that a reader could not act on without first
+       * working out what it was about, and it is exactly the shape of advice
+       * this product exists to replace.
+       */
+      action: topPartial
+        ? `${topPartial.skill} appears once in your CV, in “${truncate(topPartial.candidateEvidence[0]?.quote ?? "", 80)}” (${topPartial.candidateEvidence[0]?.locator ?? "your CV"}). Add a second ${topPartial.skill} example from a different role or project — ideally one where you made the design decision rather than executed someone else's. Two independent instances is what separates "has used it" from "knows it".`
+        : "Add a second example of this skill from a different role or project, ideally one where you made the design decision rather than executed someone else's.",
       evidence: [
         ...(topPartial ? [topPartial.requirement] : []),
         ...(topPartial?.candidateEvidence.slice(0, 1) ?? []),
       ],
       effortMinutes: 20,
       achievable: (current) => Math.min(92, current + 8),
+      covers: topPartial ? [topPartial] : [],
       applicable: partial.length > 0 && Boolean(topPartial?.candidateEvidence[0]),
     },
     {
@@ -1365,6 +1455,8 @@ export function buildImprovements(
       evidence: topMissing ? [topMissing.requirement] : [],
       effortMinutes: 10,
       achievable: (current) => Math.min(90, current + 14 * Math.min(missingRequired.length, 2)),
+      // Same rule: the claim matches the requirement the title names.
+      covers: topMissing ? [topMissing] : [],
       applicable: missingRequired.length > 0,
     },
     {
@@ -1399,7 +1491,31 @@ export function buildImprovements(
     .map((seed) => {
       const dimension = byKey.get(seed.dimension)!;
       const target = clamp(seed.achievable(dimension.score), dimension.score, 100);
-      const gain = (target - dimension.score) * WEIGHTS[seed.dimension];
+      let gain = (target - dimension.score) * WEIGHTS[seed.dimension];
+
+      /*
+       * A recommendation may not promise more than its own rows can recover.
+       *
+       * `achievable` is a *dimension*-level estimate, and it was published as
+       * the value of one named requirement. That produced the plan's worst
+       * contradiction: "Decide how to handle the data modelling gap — +8
+       * points", sitting a scroll away from a row stating that data modelling
+       * is missing and **0 points are recoverable**, because no rewrite creates
+       * experience you have not had.
+       *
+       * Capping at the sum of the covered rows' `pointsAvailable` makes the two
+       * agree by construction. It has a second effect worth stating plainly: a
+       * seed covering only missing requirements now caps at zero and drops out
+       * of the scored plan entirely — which is right. "What to change first,
+       * ordered by value per minute" is no place for something with no value
+       * per minute. The advice itself survives on the requirement's own row,
+       * where it belongs, and the row still reports what it costs.
+       */
+      if (seed.covers?.length) {
+        const recoverable = seed.covers.reduce((sum, row) => sum + row.pointsAvailable, 0);
+        gain = Math.min(gain, recoverable);
+      }
+
       return { seed, gain };
     })
     .filter((entry) => entry.gain >= 0.5)

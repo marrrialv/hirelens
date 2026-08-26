@@ -55,6 +55,16 @@ export interface Finding {
   state: FindingState;
   /** Modelled points recoverable. Zero where the model has no remedy. */
   points: number;
+  /**
+   * Modelled points this finding is costing the score right now.
+   *
+   * Distinct from `points`, and the distinction is the honest part. A
+   * requirement you do not meet has `points: 0` — no rewrite creates experience
+   * — but it is not free, and reporting only the recoverable figure told
+   * readers their most obvious gaps were worth nothing. `cost` is what it takes
+   * off the score; `points` is what writing can win back.
+   */
+  cost: number;
   /** Minutes of work, when the model estimates it. */
   minutes: number | null;
   /** The listing's own words. */
@@ -281,7 +291,8 @@ export function buildFindings(analysis: AnalysisResult): Finding[] {
       required: row.importance === "required",
       state,
       points: Math.round(improvement?.delta ?? row.pointsAvailable ?? 0),
-      minutes: improvement?.effortMinutes ?? null,
+      cost: Math.round(row.pointsLost ?? 0),
+      minutes: improvement?.effortMinutes ?? row.effortMinutes ?? null,
       listing: row.requirement,
       cv: direct ?? adjacent,
       cvSummary: direct || adjacent ? null : row.evidence,

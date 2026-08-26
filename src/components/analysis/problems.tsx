@@ -139,7 +139,9 @@ export function Problems({
                         leading={<StateDot tone={TONE[finding.state]} />}
                         title={finding.title}
                         subtitle={STATE_LABEL[finding.state]}
-                        trailing={<PointsBadge points={finding.points} />}
+                        trailing={
+                          <PointsBadge points={finding.points} cost={finding.cost} />
+                        }
                       >
                         <Detail finding={finding} />
                       </InsetRow>
@@ -215,6 +217,25 @@ function ProblemRow({ finding, rank }: { finding: Finding; rank: number }) {
               </p>
               <p className="mt-1.5 text-caption text-ink-subtle">
                 points{finding.minutes ? ` · ${finding.minutes}m` : ""}
+              </p>
+            </>
+          ) : finding.cost > 0 ? (
+            /*
+             * What it costs, when nothing can be written to recover it.
+             *
+             * This slot read "No modelled remedy" — which is true and reads
+             * exactly backwards: the requirements a candidate most obviously
+             * fails appeared to be the ones that mattered least. The cost is
+             * the honest answer to "how significant is this?", and stating it
+             * alongside the fact that no rewrite recovers it is what lets
+             * someone decide whether to apply anyway.
+             */
+            <>
+              <p className="tabular display text-h2 leading-none text-ink-strong">
+                &minus;{finding.cost}
+              </p>
+              <p className="mt-1.5 max-w-[7.5rem] text-caption leading-snug text-ink-subtle">
+                points, and no rewrite recovers them
               </p>
             </>
           ) : (

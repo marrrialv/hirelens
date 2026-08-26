@@ -196,11 +196,35 @@ export function StateDot({ tone }: { tone: "negative" | "caution" | "positive" }
  * on the glyph — the difference between a list you can scan and one you have to
  * read.
  */
-export function PointsBadge({ points }: { points: number }) {
-  if (points <= 0) return null;
-  return (
-    <span className="tabular text-body text-ink-subtle">
-      +{points}
-    </span>
-  );
+/**
+ * What a finding is worth, and what it costs.
+ *
+ * ## Why two numbers
+ *
+ * `points` is what rewriting can win back. It is zero for a requirement the
+ * candidate does not meet, because no wording change creates experience — and
+ * that used to render as nothing at all, so the requirements a reader most
+ * obviously fails appeared to cost them nothing.
+ *
+ * `cost` is what the row is taking off the score today. Showing it lets the
+ * page say the true and useful thing about an unmeetable requirement: *this is
+ * costing you 9 points and no rewrite recovers them.* A reader can then decide
+ * whether to apply anyway, which is a decision the product should support
+ * rather than obscure.
+ */
+export function PointsBadge({ points, cost }: { points: number; cost?: number }) {
+  if (points > 0) {
+    return <span className="tabular text-body text-ink-subtle">+{points}</span>;
+  }
+  if (cost && cost > 0) {
+    return (
+      <span
+        className="tabular text-body text-ink-subtle"
+        title="Points this is costing your score. No rewrite recovers them — the experience itself is what is missing."
+      >
+        −{cost}
+      </span>
+    );
+  }
+  return null;
 }
