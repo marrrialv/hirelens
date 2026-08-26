@@ -18,10 +18,25 @@ const MODEL = "claude-opus-5";
 
 let clientPromise: Promise<Anthropic | null> | null = null;
 
+/**
+ * The per-request timeout, in milliseconds.
+ *
+ * `/api/analyze` declares `maxDuration = 60`, and the SDK's default timeout is
+ * ten minutes. A slow model call therefore could not fail gracefully: it held
+ * the request open until the platform killed the whole route at sixty seconds,
+ * and the user watched a minute of loading stages resolve into a generic server
+ * error.
+ *
+ * Twenty seconds sits well inside that budget, so a slow call degrades to the
+ * deterministic copy — which is the entire reason the fallback exists — instead
+ * of taking the analysis down with it. Two retries can still fit.
+ */
+const TIMEOUT_MS = 20_000;
+
 function getClient(): Promise<Anthropic | null> {
   if (!process.env.ANTHROPIC_API_KEY) return Promise.resolve(null);
   clientPromise ??= import("@anthropic-ai/sdk").then(
-    (mod) => new mod.default({ maxRetries: 2 }),
+    (mod) => new mod.default({ maxRetries: 2, timeout: TIMEOUT_MS }),
   );
   return clientPromise;
 }
@@ -57,7 +72,16 @@ async function generate<T>({
       model: MODEL,
       max_tokens: 16000,
       system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-      output_config: { format: { type: "json_schema", schema } },
+      /*
+       * Low effort, deliberately.
+       *
+       * These are three short phrasing tasks — a two-sentence verdict, a bullet
+       * rewrite, one coaching line — and the reasoning behind each has already
+       * been done by the scoring engine. Thinking is on by default on this
+       * model, so without saying otherwise every analysis paid for deliberation
+       * it did not need, in latency and in tokens, three times over.
+       */
+      output_config: { format: { type: "json_schema", schema }, effort: "low" },
       messages: [{ role: "user", content: prompt }],
     });
 

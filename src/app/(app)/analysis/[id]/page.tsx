@@ -13,6 +13,7 @@ import { ImpactPlan } from "@/components/analysis/impact-plan";
 import { ScoreComposition } from "@/components/analysis/score-composition";
 import { ScoreBreakdown } from "@/components/analysis/score-breakdown";
 import { Reveal } from "@/components/motion/reveal";
+import { countOf } from "@/lib/utils";
 import {
   buildFindings,
   byEffort,
@@ -88,6 +89,9 @@ export default async function AnalysisPage({
   const plan = byEffort(findings);
   const signals = deriveSignals(analysis, findings);
   const headline = headlineFor(ranked, summary);
+  const rewrittenLines = analysis.cvSuggestions.filter(
+    (suggestion) => suggestion.recommended !== suggestion.original,
+  ).length;
 
   return (
     <div className="mx-auto w-full max-w-[1320px]">
@@ -204,9 +208,8 @@ export default async function AnalysisPage({
               href={`/analysis/${analysis.id}/cv`}
               title="Rewrite your CV for this listing"
               detail={
-                analysis.cvSuggestions.filter((s) => s.recommended !== s.original)
-                  .length
-                  ? `${analysis.cvSuggestions.filter((s) => s.recommended !== s.original).length} lines rewritten, each quoting the one it replaces.`
+                rewrittenLines
+                  ? `${countOf(rewrittenLines, "line")} rewritten, each quoting the one it replaces.`
                   : "Review the wording against this listing."
               }
             />

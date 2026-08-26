@@ -321,8 +321,19 @@ export default async function DashboardPage() {
                   </ul>
                 ) : (
                   <p className="max-w-2xl py-4 text-body text-ink-muted">
-                    Not enough history yet — patterns need at least six scored
-                    applications. You have {stats.applications}.
+                    {/*
+                      The real threshold, and where the reader actually stands
+                      against it. This used to name one number and count a
+                      different one — "six scored applications. You have 3",
+                      where the 3 was every application, scored or not, and the
+                      gate is in fact two separate counts.
+                    */}
+                    Not enough history yet. Patterns need{" "}
+                    <span className="tabular text-ink">6</span> applications with{" "}
+                    <span className="tabular text-ink">4</span> of them scored — you
+                    have <span className="tabular text-ink">{stats.applications}</span>{" "}
+                    {stats.applications === 1 ? "application" : "applications"},{" "}
+                    <span className="tabular text-ink">{stats.scored}</span> scored.
                   </p>
                 )}
               </div>

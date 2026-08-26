@@ -71,7 +71,25 @@ export const PRICING_PLANS: PricingPlan[] = [
 
 export const FREE_ANALYSES_PER_MONTH = 1;
 
-/** Feature comparison for the pricing page table. */
+/**
+ * Feature comparison for the pricing page table.
+ *
+ * ## Every row here is enforced in code
+ *
+ * Four rows previously were not. The table promised "Application tracker: up to
+ * 3", "Ranked improvements: Top 1", and put the score breakdown and sourced
+ * hiring signals behind Pro — and no code applied any of them. Free users got
+ * all four in full.
+ *
+ * Nobody was harmed by receiving more than they were promised, but the table is
+ * the document people hold you to, and a pricing page that misdescribes the
+ * product is the wrong thing to be wrong about. The rows now say what the code
+ * does. The alternative — adding four gates in launch week to make the page
+ * true — is the riskier direction, and a more generous free tier is not the
+ * problem worth solving today.
+ *
+ * If you add a gate, add the row. If you add a row, add the gate.
+ */
 export const PLAN_COMPARISON: {
   group: string;
   rows: { label: string; free: string | boolean; pro: string | boolean }[];
@@ -83,17 +101,17 @@ export const PLAN_COMPARISON: {
       { label: "Competitiveness score", free: true, pro: true },
       { label: "Skill-by-skill match", free: true, pro: true },
       { label: "Candidate positioning", free: true, pro: true },
-      { label: "Ranked improvements", free: "Top 1", pro: "All" },
-      { label: "Score breakdown by dimension", free: false, pro: true },
+      { label: "Ranked improvements", free: true, pro: true },
+      { label: "Score breakdown by dimension", free: true, pro: true },
     ],
   },
   {
     group: "Company research",
     rows: [
       { label: "Company overview", free: true, pro: true },
-      { label: "Sourced hiring signals", free: false, pro: true },
-      { label: "Interview themes", free: false, pro: true },
-      { label: "Conversation topics", free: false, pro: true },
+      { label: "Sourced hiring signals", free: true, pro: true },
+      { label: "Interview themes", free: true, pro: true },
+      { label: "Conversation topics", free: true, pro: true },
     ],
   },
   {
@@ -108,7 +126,7 @@ export const PLAN_COMPARISON: {
   {
     group: "Applications",
     rows: [
-      { label: "Application tracker", free: "Up to 3", pro: "Unlimited" },
+      { label: "Application tracker", free: true, pro: true },
       { label: "CV optimisation per job", free: false, pro: true },
       { label: "Search-level insights", free: false, pro: true },
     ],

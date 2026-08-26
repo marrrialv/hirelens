@@ -16,6 +16,7 @@ import {
   RankedBars,
 } from "@/components/analysis/panels";
 import { buildFindings, deriveSignals } from "@/lib/analysis/findings";
+import { countOf } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "CV optimisation" };
 
@@ -199,7 +200,7 @@ export default async function CvOptimisationPage({
         <section className="panel p-6">
           <Figure
             label="What is waiting for you"
-            summary={`${changed.length} lines rewritten: ${ready} ready to use, ${needsInput} waiting on a figure only you have.`}
+            summary={`${countOf(changed.length, "line")} rewritten: ${ready} ready to use, ${needsInput} waiting on a figure only you have.`}
             caption={
               needsInput > 0 ? (
                 <>

@@ -142,3 +142,22 @@ export function ordinal(n: number): string {
       return `${abs}th`;
   }
 }
+
+/**
+ * "1 line", "3 lines" — the count and its noun, agreeing.
+ *
+ * A product that quotes someone's CV back to them and says "1 lines rewritten"
+ * has undermined itself at exactly the moment it is asking to be believed. The
+ * defect is trivial and the impression is not, which is why this lives in one
+ * place rather than being fixed at each call site.
+ *
+ * `plural` handles the irregulars by taking the plural form explicitly.
+ */
+export function plural(count: number, singular: string, pluralForm?: string): string {
+  return count === 1 ? singular : (pluralForm ?? `${singular}s`);
+}
+
+/** The count and its noun together: `countOf(1, "line")` → "1 line". */
+export function countOf(count: number, singular: string, pluralForm?: string): string {
+  return `${count} ${plural(count, singular, pluralForm)}`;
+}

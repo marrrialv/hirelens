@@ -1,57 +1,32 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { updateUser } from "@/lib/db/store";
 
-const profileSchema = z.object({
-  targetRole: z.string().trim().min(2, "Tell us the kind of role you're after."),
-  yearsExperience: z.string().trim().min(1),
-  location: z.string().trim().min(1, "Add a location or 'Remote'."),
-  industries: z.array(z.string()).max(6),
-  targetCompanies: z.array(z.string()).max(10),
-});
+/**
+ * Onboarding has one action, because it has one step.
+ *
+ * `saveProfile` used to live here, backing a five-field form nobody read. The
+ * same fields are still editable on the profile page through its own action, so
+ * nothing was lost by deleting this copy — and keeping a second, unreferenced
+ * implementation of the same write is how two versions of a validation rule end
+ * up disagreeing.
+ */
 
-export interface OnboardingState {
-  error: string | null;
-}
-
-function splitList(value: FormDataEntryValue | null): string[] {
-  if (typeof value !== "string") return [];
-  return value
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter(Boolean)
-    .slice(0, 10);
-}
-
-export async function saveProfile(
-  _previous: OnboardingState,
-  formData: FormData,
-): Promise<OnboardingState> {
-  const user = await requireUser();
-
-  const parsed = profileSchema.safeParse({
-    targetRole: formData.get("targetRole"),
-    yearsExperience: formData.get("yearsExperience"),
-    location: formData.get("location"),
-    industries: formData.getAll("industries").map(String),
-    targetCompanies: splitList(formData.get("targetCompanies")),
-  });
-
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Check the details above." };
-  }
-
-  await updateUser(user.id, { profile: parsed.data });
-  return { error: null };
-}
-
-/** Completes onboarding. The CV is required — the product needs it to work. */
+/**
+ * Completes onboarding. The CV is required — the product needs it to work.
+ *
+ * A missing CV used to redirect to `?step=cv&error=cv-required`, and the page
+ * read only `step`. The parameter was never rendered, so someone who reached
+ * this state watched the page reload and tell them nothing. There is now one
+ * step and the button is disabled until a CV is present, so this is the
+ * belt-and-braces case: it lands back on the same screen, which still shows the
+ * upload and its own instruction.
+ */
 export async function completeOnboarding(): Promise<void> {
   const user = await requireUser();
-  if (!user.cv) redirect("/onboarding?step=cv&error=cv-required");
+  if (!user.cv) redirect("/onboarding");
 
   await updateUser(user.id, { onboarded: true });
   redirect("/analyze?welcome=1");

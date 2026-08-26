@@ -98,6 +98,30 @@ function backend(): StorageBackend {
   }
 
   if (process.env.NODE_ENV === "production") {
+    /*
+     * One escape hatch, and it is named so it cannot be set by accident.
+     *
+     * `next start` always runs as production, so without this there is no way
+     * to smoke-test a production build locally before deploying it — the first
+     * signed-in page throws. That is a real gap: the build is the thing that
+     * ships, and "it worked in dev" is not a check.
+     *
+     * The guard it relaxes exists to prevent silent data loss, so this is not
+     * silent: it warns on every process that uses it, and the health endpoint
+     * reports the file backend, which is the signal an uptime check would catch
+     * immediately. Never set it on a real deployment.
+     */
+    if (process.env.HIRELENS_UNSAFE_FILE_STORE === "1") {
+      console.warn(
+        "\n[hirelens] HIRELENS_UNSAFE_FILE_STORE=1 — serving a production build " +
+          "from the local JSON file.\n" +
+          "           Data will be lost on redeploy and will diverge between instances.\n" +
+          "           This is for local smoke tests only.\n",
+      );
+      selected = jsonBackend;
+      return selected;
+    }
+
     throw new Error(
       "DATABASE_URL is not set. Production will not fall back to the JSON file " +
         "store: it lives on an ephemeral per-instance filesystem, so every deploy " +
@@ -370,6 +394,16 @@ export async function deleteAccount(userId: string): Promise<void> {
 
 export interface SearchStats {
   applications: number;
+  /**
+   * Applications that actually carry a score.
+   *
+   * Exposed because the dashboard's empty state has to state the real
+   * threshold. It said "patterns need at least six scored applications. You
+   * have 3" while counting *all* applications and gating on two separate
+   * numbers — so a user with six unscored applications was told they had
+   * enough, and one with five scored was told the wrong thing about why.
+   */
+  scored: number;
   interviews: number;
   offers: number;
   averageScore: number | null;
@@ -539,6 +573,7 @@ export async function searchStats(userId: string): Promise<SearchStats> {
 
   return {
     applications: applications.length,
+    scored: scored.length,
     interviews,
     offers,
     averageScore,

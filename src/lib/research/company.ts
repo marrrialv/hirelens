@@ -177,8 +177,20 @@ function findCompany(name: string): CompanyRecord | null {
  * we know nothing else about the company.
  */
 function fromListing(job: ParsedJob): CompanyIntel {
-  const required = job.requirements.filter((r) => r.importance === "required");
-  const preferred = job.requirements.filter((r) => r.importance === "preferred");
+  /*
+   * Counted the same way the analysis counts them.
+   *
+   * Dispositions ("works well under pressure") are parsed as requirements but
+   * never scored, because no reading of a CV establishes whether someone has
+   * one. The analysis page therefore counts scored rows, while this page
+   * counted every parsed requirement — so the two screens quoted different
+   * totals for the same listing, a few clicks apart, and neither said why.
+   *
+   * Excluding soft traits here makes both pages describe the same thing.
+   */
+  const scoreable = job.requirements.filter((r) => r.kind !== "soft");
+  const required = scoreable.filter((r) => r.importance === "required");
+  const preferred = scoreable.filter((r) => r.importance === "preferred");
 
   const values: CompanyClaim[] = [];
   if (required.length) {

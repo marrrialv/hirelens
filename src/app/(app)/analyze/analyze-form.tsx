@@ -31,16 +31,79 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
     null,
   );
 
+  /*
+   * The pasted listing survives a reload, a mistake, and a change of mind.
+   *
+   * A job description is a page of text someone copied out of another tab. It
+   * lived in React state only, so navigating away — or hitting an error and
+   * going back — lost it, and the person had to go and find the listing again.
+   * That is the most expensive thing this screen could do to someone, and it
+   * costs two effects to fix.
+   *
+   * `sessionStorage`, not `localStorage`: a draft belongs to this sitting, and
+   * a listing left behind on a shared machine is not something to persist.
+   */
+  const DRAFT_KEY = "hirelens:analyze-draft";
+
+  /*
+   * `restored` is load-bearing, not defensive.
+   *
+   * Both effects run in the same commit on mount, in declaration order. The
+   * restore sets state, but the save below still sees the *initial* empty
+   * values in that same pass — so it promptly wrote the empty form over the
+   * draft it had just read. The reload appeared to work and the draft was gone.
+   *
+   * The flag makes the save wait until the restore has actually been applied.
+   */
+  const restored = React.useRef(false);
+
+  React.useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(DRAFT_KEY);
+      if (saved) {
+        const draft = JSON.parse(saved) as { mode?: Mode; url?: string; text?: string };
+        if (draft.mode === "url" || draft.mode === "paste") setMode(draft.mode);
+        if (typeof draft.url === "string") setUrl(draft.url);
+        if (typeof draft.text === "string") setText(draft.text);
+      }
+    } catch {
+      /* A corrupt or unavailable store just means no draft. */
+    } finally {
+      restored.current = true;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (!restored.current) return;
+    try {
+      if (!url.trim() && !text.trim()) sessionStorage.removeItem(DRAFT_KEY);
+      else sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ mode, url, text }));
+    } catch {
+      /* Private mode, or storage disabled. The form still works. */
+    }
+  }, [mode, url, text]);
+
+  /** Lets the running request be abandoned without abandoning the page. */
+  const controller = React.useRef<AbortController | null>(null);
+
+  function cancel() {
+    controller.current?.abort();
+    controller.current = null;
+    setRunning(false);
+  }
+
   const ready = mode === "url" ? url.trim().length > 10 : text.trim().length >= 240;
 
   async function analyze() {
     setRunning(true);
     setError(null);
+    controller.current = new AbortController();
 
     try {
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "content-type": "application/json" },
+        signal: controller.current.signal,
         body: JSON.stringify(
           mode === "url" ? { jobUrl: url.trim() } : { jobText: text.trim() },
         ),
@@ -80,8 +143,17 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
         return;
       }
 
+      // The listing has become an analysis; the draft has served its purpose.
+      try {
+        sessionStorage.removeItem(DRAFT_KEY);
+      } catch {
+        /* Nothing to clean up if storage was unavailable. */
+      }
       router.push(`/analysis/${payload.analysisId}`);
-    } catch {
+    } catch (error) {
+      // An abort is the user's own decision, not a failure to report at them.
+      if (error instanceof DOMException && error.name === "AbortError") return;
+
       // Only a genuine transport failure reaches here now.
       setError({
         message: "We couldn't reach the server.",
@@ -91,7 +163,7 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
     }
   }
 
-  if (running) return <LoadingStages />;
+  if (running) return <LoadingStages onCancel={cancel} />;
 
   return (
     <div className="space-y-6">
@@ -242,7 +314,7 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
 
 /* ----------------------------------------------------------- Loading UI --- */
 
-function LoadingStages() {
+function LoadingStages({ onCancel }: { onCancel: () => void }) {
   const [active, setActive] = React.useState(0);
 
   React.useEffect(() => {
@@ -324,6 +396,24 @@ function LoadingStages() {
           );
         })}
       </ol>
+
+      {/*
+        A way out.
+
+        The stages take a few seconds, and until now there was no control on
+        this screen at all — the only escape from a run someone had started by
+        mistake was the browser's back button, which left the request going and
+        the listing lost. Cancelling aborts the request and returns the form
+        with everything still typed in it.
+      */}
+      <div className="mt-8 flex items-center gap-4">
+        <Button variant="ghost" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+        <p className="text-caption text-ink-subtle">
+          Your job description is kept if you do.
+        </p>
+      </div>
     </Card>
   );
 }

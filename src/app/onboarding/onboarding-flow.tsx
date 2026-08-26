@@ -1,275 +1,125 @@
 "use client";
 
 import * as React from "react";
-import { useActionState } from "react";
-import { useFormStatus } from "react-dom";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { ArrowRight, FileText, Sparkles, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, Field, Input, Select } from "@/components/ui/primitives";
+import { Card } from "@/components/ui/primitives";
 import { CvUpload, type ExistingCv } from "@/components/app/cv-upload";
-import type { OnboardingProfile } from "@/lib/types";
-import { saveProfile, completeOnboarding, type OnboardingState } from "./actions";
-import { cn } from "@/lib/utils";
+import { completeOnboarding } from "./actions";
 
-const INDUSTRIES = [
-  "Fintech / payments",
-  "Developer tools / platform",
-  "B2B SaaS",
-  "Marketplace / commerce",
-  "Healthcare",
-  "Logistics",
-  "Media & entertainment",
-  "Security",
-];
-
-const YEAR_OPTIONS = [
-  "Less than 1",
-  "1–2",
-  "3–5",
-  "6–9",
-  "10–14",
-  "15+",
-];
-
-export function OnboardingFlow({
-  name,
-  profile,
-  cv,
-  initialStep,
-}: {
-  name: string;
-  profile: OnboardingProfile | null;
-  cv: ExistingCv | null;
-  initialStep: "profile" | "cv";
-}) {
-  const [step, setStep] = React.useState<"profile" | "cv">(initialStep);
+/**
+ * Onboarding: one step, and it is the one that matters.
+ *
+ * ## What was removed, and why
+ *
+ * There were two steps. The first asked for target role, years of experience,
+ * location, preferred industries and target companies — five fields, two of them
+ * mandatory, standing between someone signing up and their first result.
+ *
+ * **Nothing read any of them.** `runAnalysis` takes a CV, a listing and a source
+ * URL; the profile is never passed to it. The scoring engine's industry
+ * comparison uses `cv.industries`, parsed from the CV itself, not the boxes
+ * ticked here. Two of the labels made promises the product does not keep —
+ * "Used to judge how transferable your background is" and "We'll prioritise
+ * research on these".
+ *
+ * So the step cost every new user a form and bought them nothing, while telling
+ * them two things that were not true. The fields still exist on the profile page
+ * for anyone who wants to fill them in, and for the day something reads them.
+ *
+ * ## Why the CV step earns its place
+ *
+ * It is not friction; it is the product. Without a CV there is nothing to
+ * compare a listing against, and the analysis route refuses to run. Saying that
+ * plainly — and showing what happens next — is the difference between a gate and
+ * a first step.
+ */
+export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | null }) {
   const [hasCv, setHasCv] = React.useState(Boolean(cv));
-
-  const [state, formAction] = useActionState<OnboardingState, FormData>(
-    async (previous, formData) => {
-      const result = await saveProfile(previous, formData);
-      if (!result.error) setStep("cv");
-      return result;
-    },
-    { error: null },
-  );
+  const firstName = name.split(/\s+/)[0] ?? name;
 
   return (
     <div className="mx-auto w-full max-w-xl">
-      <Steps current={step} />
+      <p className="eyebrow">One step to set up</p>
+      <h1 className="mt-2 display text-h1 text-ink-strong">
+        Welcome, {firstName}. Add your CV.
+      </h1>
+      <p className="mt-2 text-lead leading-relaxed text-ink-muted">
+        Every analysis compares your CV against one specific listing, so this is
+        the only thing we need before we can tell you anything useful.
+      </p>
 
-      {step === "profile" ? (
-        <div className="mt-8">
-          <h1 className="display text-h1 text-ink-strong">
-            Welcome, {name.split(/\s+/)[0]}
-          </h1>
-          <p className="mt-1.5 text-body leading-relaxed text-ink-muted">
-            A few details so the analysis knows what you&rsquo;re aiming at. You
-            can change all of this later.
-          </p>
+      <Card className="mt-8 p-6">
+        <CvUpload existing={cv} compact onUploaded={() => setHasCv(true)} />
+      </Card>
 
-          <form action={formAction} className="mt-7 space-y-5">
-            <Field
-              label="What type of role are you targeting?"
-              htmlFor="targetRole"
-              hint="Be specific — 'Senior Backend Engineer' beats 'Engineering'."
-            >
-              <Input
-                id="targetRole"
-                name="targetRole"
-                required
-                defaultValue={profile?.targetRole}
-                placeholder="Senior Backend Engineer"
-              />
-            </Field>
+      {/*
+        What happens next, before it happens.
 
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Years of experience" htmlFor="yearsExperience">
-                <Select
-                  id="yearsExperience"
-                  name="yearsExperience"
-                  defaultValue={profile?.yearsExperience ?? "3–5"}
-                >
-                  {YEAR_OPTIONS.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
+        The step used to end with a button and no indication of what pressing it
+        led to. Three lines is enough to answer "what am I signing up for" — and
+        it sets the expectation that the next screen asks for a job, which is
+        the one thing a new user cannot guess.
+      */}
+      <div className="mt-8">
+        <p className="eyebrow mb-3">What happens next</p>
+        <ol className="overflow-hidden rounded-xl bg-surface">
+          <NextStep
+            icon={<Target className="size-4" />}
+            title="Pick a job"
+            detail="Paste a listing, or give us a link to one."
+            first
+          />
+          <NextStep
+            icon={<Sparkles className="size-4" />}
+            title="Get your analysis"
+            detail="A score, every requirement checked against your CV, and what to change first."
+          />
+          <NextStep
+            icon={<FileText className="size-4" />}
+            title="Act on it"
+            detail="Rewrite the lines that matter, then track the application."
+          />
+        </ol>
+      </div>
 
-              <Field label="Location" htmlFor="location">
-                <Input
-                  id="location"
-                  name="location"
-                  required
-                  defaultValue={profile?.location}
-                  placeholder="New York, NY or Remote"
-                />
-              </Field>
-            </div>
-
-            <div className="space-y-1.5">
-              <p className="text-body font-semibold text-ink">
-                Preferred industries
-              </p>
-              <p className="text-body text-ink-muted">
-                Optional. Used to judge how transferable your background is.
-              </p>
-              <div className="flex flex-wrap gap-2 pt-1">
-                {INDUSTRIES.map((industry) => (
-                  <IndustryChip
-                    key={industry}
-                    industry={industry}
-                    defaultChecked={profile?.industries.includes(industry) ?? false}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <Field
-              label="Target companies"
-              htmlFor="targetCompanies"
-              hint="Optional, comma separated. We'll prioritise research on these."
-            >
-              <Input
-                id="targetCompanies"
-                name="targetCompanies"
-                defaultValue={profile?.targetCompanies.join(", ")}
-                placeholder="Stripe, Linear, Ramp"
-              />
-            </Field>
-
-            {state.error ? (
-              <p className="text-body text-negative">{state.error}</p>
-            ) : null}
-
-            <ContinueButton />
-          </form>
-        </div>
-      ) : (
-        <div className="mt-8">
-          <h1 className="display text-h1 text-ink-strong">
-            Add your CV
-          </h1>
-          <p className="mt-1.5 text-body leading-relaxed text-ink-muted">
-            This is what every analysis compares against. Nothing else in the
-            product works without it.
-          </p>
-
-          <Card className="mt-7 p-6">
-            <CvUpload
-              existing={cv}
-              compact
-              onUploaded={() => setHasCv(true)}
-            />
-          </Card>
-
-          <div className="mt-6 flex items-center justify-between gap-3">
-            <Button variant="ghost" onClick={() => setStep("profile")}>
-              <ArrowLeft />
-              Back
-            </Button>
-            <form action={completeOnboarding}>
-              <Button type="submit" size="lg" disabled={!hasCv}>
-                Analyze my first job
-                <ArrowRight />
-              </Button>
-            </form>
-          </div>
-
-          {!hasCv ? (
-            <p className="mt-3 text-right text-caption text-ink-subtle">
-              Add a CV to continue.
-            </p>
-          ) : null}
-        </div>
-      )}
+      <form action={completeOnboarding} className="mt-8">
+        <Button type="submit" size="lg" className="w-full" disabled={!hasCv}>
+          {hasCv ? "Analyze my first job" : "Add a CV to continue"}
+          {hasCv ? <ArrowRight /> : null}
+        </Button>
+      </form>
     </div>
   );
 }
 
-function ContinueButton() {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" size="lg" className="w-full" disabled={pending}>
-      {pending ? "Saving…" : "Continue"}
-      {pending ? null : <ArrowRight />}
-    </Button>
-  );
-}
-
-function IndustryChip({
-  industry,
-  defaultChecked,
+function NextStep({
+  icon,
+  title,
+  detail,
+  first = false,
 }: {
-  industry: string;
-  defaultChecked: boolean;
+  icon: React.ReactNode;
+  title: string;
+  detail: string;
+  first?: boolean;
 }) {
-  const [checked, setChecked] = React.useState(defaultChecked);
   return (
-    <label
-      className={cn(
-        "focus-within:ring-2 focus-within:ring-accent/60 cursor-pointer rounded-full border px-3 py-1.5 text-body transition-colors",
-        checked
-          ? "border-dark bg-dark text-ink-inverted"
-          : "border-line-strong bg-surface text-ink-muted hover:border-ink-subtle hover:text-ink",
-      )}
+    <li
+      className={[
+        "flex items-start gap-3.5 px-5 py-4",
+        first ? "" : "border-t border-line/60",
+      ].join(" ")}
     >
-      <input
-        type="checkbox"
-        name="industries"
-        value={industry}
-        checked={checked}
-        onChange={(event) => setChecked(event.target.checked)}
-        className="sr-only"
-      />
-      {industry}
-    </label>
-  );
-}
-
-function Steps({ current }: { current: "profile" | "cv" }) {
-  const steps = [
-    { key: "profile", label: "About your search" },
-    { key: "cv", label: "Your CV" },
-  ] as const;
-
-  return (
-    <ol className="flex items-center gap-3">
-      {steps.map((step, index) => {
-        const isCurrent = step.key === current;
-        const isDone = current === "cv" && step.key === "profile";
-        return (
-          <li key={step.key} className="flex items-center gap-3">
-            <span className="flex items-center gap-2">
-              <span
-                className={cn(
-                  "flex size-5 items-center justify-center rounded-full text-meta font-semibold",
-                  isDone
-                    ? "bg-positive text-ink-inverted"
-                    : isCurrent
-                      ? "bg-dark text-ink-inverted"
-                      : "bg-raised text-ink-subtle",
-                )}
-              >
-                {isDone ? <Check className="size-3" strokeWidth={3} /> : index + 1}
-              </span>
-              <span
-                className={cn(
-                  "text-body",
-                  isCurrent ? "font-semibold text-ink" : "text-ink-muted",
-                )}
-              >
-                {step.label}
-              </span>
-            </span>
-            {index < steps.length - 1 ? (
-              <span className="h-px w-8 bg-line" />
-            ) : null}
-          </li>
-        );
-      })}
-    </ol>
+      <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-sunken text-ink-muted">
+        {icon}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-body text-ink-strong">{title}</span>
+        <span className="mt-0.5 block text-caption leading-relaxed text-ink-muted">
+          {detail}
+        </span>
+      </span>
+    </li>
   );
 }

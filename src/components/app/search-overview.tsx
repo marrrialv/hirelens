@@ -90,10 +90,19 @@ export function SearchOverview({ stats }: { stats: SearchStats }) {
             <div className="flex h-full min-h-[128px] flex-col justify-center">
               <p className="microlabel">Application strength over time</p>
               <p className="mt-3 max-w-sm text-caption leading-relaxed text-ink-muted">
+                {/*
+                  `stats.scored`, not `stats.trend.length`.
+
+                  `searchStats` returns an empty trend below the threshold, so
+                  this read 0 whether the user had none, one or two — sitting
+                  directly beneath an average strength computed from those very
+                  applications. And the em dash was glued to the number,
+                  because JSX collapses the newline before it.
+                */}
                 A trend needs three scored applications. You have{" "}
                 <span className="tabular font-semibold text-ink-strong">
-                  {stats.trend.length}
-                </span>
+                  {stats.scored}
+                </span>{" "}
                 — two points would draw a line, but not a real one.
               </p>
             </div>
