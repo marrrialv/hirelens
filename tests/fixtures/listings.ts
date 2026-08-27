@@ -225,6 +225,61 @@ What we offer
 Competitive salary, hybrid working, clear route to partnership.`,
   },
   {
+    /*
+     * Title first, employer second, on one line, joined by a plain hyphen.
+     *
+     * The corpus had every other header order and missed this one, so the
+     * parser skipped the whole line as "a title with a subtitle" and reported
+     * Unknown company for a listing that names itself in its first six words.
+     */
+    key: "title-led-header",
+    industry: "Robotics",
+    seniority: "Senior",
+    expectedCompany: "Meridian Robotics",
+    mustInclude: ["Go", "Kubernetes", "PostgreSQL"],
+    mustExclude: ["fleet-control platform"],
+    text: `Senior Backend Engineer - Meridian Robotics
+Berlin, hybrid
+
+We build the fleet-control platform behind autonomous warehouse robots.
+
+What we're looking for
+- 6+ years building production backend services
+- Strong Go or Rust
+- Experience running Kubernetes in production
+- PostgreSQL and solid data modelling
+- Event streaming with Kafka or NATS
+
+Nice to have
+- gRPC
+- Terraform`,
+  },
+  {
+    /*
+     * The same shape, where the remainder is *not* an employer. Locks the
+     * negative: whatever makes the fixture above work must not make this one
+     * report "Cardiology Ward" as the hospital.
+     */
+    key: "title-led-subtitle",
+    industry: "Healthcare",
+    seniority: "Mid",
+    expectedCompany: null,
+    mustInclude: ["NMC registration"],
+    mustExclude: ["Cardiology Ward"],
+    text: `Registered Nurse — Cardiology Ward
+Band 6 | Full-time
+
+The post holder will care for patients on a 28-bed cardiology unit.
+
+Essential
+- Valid NMC registration
+- Minimum 2 years post-registration experience
+- Experience of cardiac monitoring and telemetry
+
+Desirable
+- ALS certification`,
+  },
+  {
     key: "genuinely-anonymous",
     industry: "Recruitment",
     seniority: "Mid",

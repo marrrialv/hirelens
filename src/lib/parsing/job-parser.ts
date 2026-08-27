@@ -467,6 +467,47 @@ export interface CompanyResult {
 const HEADER_SEPARATOR = /\s+[|·•]\s+|\s+[—–]\s+|\s+-\s+/;
 
 /**
+ * The head nouns of employer names: legal forms and organisation types.
+ *
+ * These are what makes "Meridian Robotics" read as a company and "Cardiology
+ * Ward" read as a department, in a header where both sit in the same position
+ * after the job title. Position cannot tell them apart, and neither can
+ * capitalisation — both are title-case proper nouns.
+ */
+const ORG_HEAD =
+  /\b(inc|llc|ltd|limited|plc|llp|gmbh|ag|bv|nv|ab|oy|sa|sas|srl|spa|pty|co|corp|corporation|company|holdings|group|partners|associates|ventures|capital|bank|labs|laboratories|technologies|technology|systems|solutions|software|digital|robotics|dynamics|networks|analytics|sciences|pharma|therapeutics|health|healthcare|medical|clinic|hospital|trust|foundation|institute|academy|school|college|university|studio|studios|agency|consulting|consultancy|advisory|industries|works|collective|media|interactive|games|energy|motors|foods|logistics|freight|retail|insurance|security|cloud)\b/i;
+
+/**
+ * Words that mark the remainder as *more job title* rather than an employer.
+ *
+ * A listing that writes "Registered Nurse — Cardiology Ward" is naming the
+ * posting, not the trust that runs it.
+ */
+const ROLE_QUALIFIER =
+  /\b(ward|department|dept|division|directorate|faculty|shift|nights?|weekends?|rota|team|band \d|grade \d|level \d)\b/i;
+
+/**
+ * Positive evidence that a fragment names an employer.
+ *
+ * Used only where position has already been spent — the fragment follows the
+ * job title, so "it is not a title word" is not enough to conclude it is a
+ * company. Either it is shaped like an organisation name, or the listing says
+ * it more than once, which a one-off title qualifier does not do.
+ *
+ * When neither holds the answer is *no*, and the caller falls through to the
+ * weaker strategies and ultimately to "Unknown company". Saying we could not
+ * tell is a legitimate answer; inventing an employer is not.
+ */
+function namesAnEmployer(fragment: string, text: string): boolean {
+  const value = clean(fragment);
+  if (ORG_HEAD.test(value)) return true;
+
+  const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const mentions = text.match(new RegExp(String.raw`\b${escaped}\b`, "gi"));
+  return (mentions?.length ?? 0) >= 2;
+}
+
+/**
  * Is this fragment plausibly an employer name?
  *
  * Rejects the things that sit in the same position and are not employers: the
@@ -500,6 +541,11 @@ function looksLikeCompany(fragment: string, title: string): boolean {
    */
   if (isSectionHeading(value)) return false;
   if (looksLikeLocation(value)) return false;
+  // A pay band, a shift or a ward sits in the header beside the employer and
+  // is shaped like one — "Band 6", "Nights", "Cardiology Ward". None of them
+  // is an employer in any position, so the veto belongs here rather than in
+  // one caller.
+  if (ROLE_QUALIFIER.test(value)) return false;
   if (ROLE_WORDS.test(value) || TITLE_WORDS.test(value)) return false;
   if (value.toLowerCase() === title.toLowerCase()) return false;
   if (GENERIC_EMPLOYER.test(value)) return false;
@@ -576,11 +622,25 @@ function detectCompany(
 
     const segments = line.split(HEADER_SEPARATOR).map((part) => part.trim());
     const first = segments[0] ?? "";
+
+    /*
+     * A title-led line is not automatically a title with a subtitle.
+     *
+     * "Senior Backend Engineer - Meridian Robotics" and "Registered Nurse —
+     * Cardiology Ward" are the same shape, and skipping the line whole — which
+     * is what this did — lost the employer in the first case to protect the
+     * second. Both orders are common, so the remainder has to be judged on
+     * evidence rather than on where it sits.
+     */
     if (
       first.toLowerCase() === title.toLowerCase() ||
       TITLE_WORDS.test(first) ||
       ROLE_WORDS.test(first)
     ) {
+      const named = segments
+        .slice(1)
+        .find((part) => looksLikeCompany(part, title) && namesAnEmployer(part, text));
+      if (named) return { company: clean(named), confidence: "named" };
       continue;
     }
 
