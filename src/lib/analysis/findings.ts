@@ -1,3 +1,4 @@
+import { countOf } from "@/lib/utils";
 import { isCredential } from "@/lib/scoring/weights";
 import type {
   AnalysisResult,
@@ -412,7 +413,8 @@ export function headlineFor(
    */
   const lead =
     top.points > 0
-      ? `The heaviest is ${top.title}, worth ${top.points} points if addressed.`
+      ? // "worth 1 points if addressed" is the first sentence a new user reads.
+        `The heaviest is ${top.title}, worth ${countOf(top.points, "point")} if addressed.`
       : `The heaviest is ${top.title}.`;
 
   return `${cause[0].toUpperCase()}${cause.slice(1)}. ${lead}`;

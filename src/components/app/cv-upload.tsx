@@ -199,20 +199,58 @@ export function CvUpload({
 
       {mode === "file" ? (
         <div
+          /*
+           * The whole area is the target, not just the button inside it.
+           *
+           * A dashed rectangle saying "Drop your CV here" reads as clickable,
+           * and it was not — only the small secondary button was, so a click
+           * anywhere else did nothing at all. `role`/`tabIndex`/`onKeyDown`
+           * come with making a div behave like a control: the keyboard has to
+           * reach it too.
+           */
+          role="button"
+          tabIndex={busy ? -1 : 0}
+          aria-label="Upload your CV. Drop a file here, or activate to browse."
+          onClick={() => {
+            if (!busy) inputRef.current?.click();
+          }}
+          onKeyDown={(event) => {
+            if (busy) return;
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              inputRef.current?.click();
+            }
+          }}
           onDragOver={(event) => {
             event.preventDefault();
             setDragging(true);
           }}
-          onDragLeave={() => setDragging(false)}
+          /*
+           * `relatedTarget` is what stops the highlight flickering.
+           *
+           * `dragleave` fires every time the cursor crosses into a child
+           * element — the icon, the text, the button — so the plain handler
+           * turned the drop state on and off repeatedly while the user was
+           * still over the zone. Ignoring leaves whose destination is inside
+           * the zone leaves only the real exit.
+           */
+          onDragLeave={(event) => {
+            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+            setDragging(false);
+          }}
           onDrop={(event) => {
             event.preventDefault();
             setDragging(false);
             handleFile(event.dataTransfer.files?.[0]);
           }}
           className={cn(
-            "rounded-lg border border-dashed px-6 text-center transition-colors",
+            "focus-ring rounded-lg border border-dashed px-6 text-center",
+            "transition-[background-color,border-color,transform] duration-[var(--dur-react)] ease-[var(--ease-out)]",
             compact ? "py-8" : "py-12",
-            dragging ? "border-accent bg-accent-soft" : "border-line-strong bg-surface",
+            busy ? "cursor-default" : "cursor-pointer",
+            dragging
+              ? "scale-[1.01] border-accent bg-accent-soft"
+              : "border-line-strong bg-surface hover:border-ink-subtle hover:bg-raised",
           )}
         >
           {busy ? (
@@ -229,11 +267,17 @@ export function CvUpload({
               <p className="mt-1 text-caption text-ink-muted">
                 PDF, DOCX, TXT or Markdown · up to 8 MB
               </p>
+              {/*
+                The parent handles the click now, so this must not fire a
+                second one — two `input.click()` calls open the picker twice on
+                some browsers.
+              */}
               <Button
                 variant="secondary"
                 size="sm"
                 className="mt-4"
-                onClick={() => inputRef.current?.click()}
+                onClick={(event) => event.stopPropagation()}
+                tabIndex={-1}
               >
                 Choose a file
               </Button>
