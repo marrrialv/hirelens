@@ -8,6 +8,7 @@ import {
 import { runAnalysis } from "@/lib/analysis/run";
 import type { AnalysisStreamMessage } from "@/lib/analysis/stages";
 import { ListingFetchError, fetchListing } from "@/lib/parsing/fetch-listing";
+import { parseJob } from "@/lib/parsing/job-parser";
 import { FREE_ANALYSES_PER_MONTH } from "@/lib/pricing";
 import type { Application } from "@/lib/types";
 import { consume, retryMessage } from "@/lib/auth/rate-limit";
@@ -116,6 +117,30 @@ export async function POST(request: Request) {
     return fail(
       "That job description is too short to analyse.",
       "Paste the full listing, including the requirements and responsibilities.",
+    );
+  }
+
+  /*
+   * Long enough is not the same as a job listing.
+   *
+   * The length check passed 400 characters of repeated letters, which parsed to
+   * zero requirements and was then *scored*: "Role at Unknown company,
+   * 53/100, Possible stretch". Every number on that page was derived from
+   * nothing, and the page gives no sign of it.
+   *
+   * The CV route has refused the equivalent input since it was written — "a CV
+   * with no detectable roles or skills would produce a meaningless score" — and
+   * the listing side needed the same guard. Parsing here costs one extra pass
+   * of a pure function, and buys a real status code instead of a failure
+   * discovered halfway down a stream.
+   */
+  if (parseJob(jobText, sourceUrl).requirements.length === 0) {
+    return fail(
+      "We couldn't find any requirements in that text.",
+      sourceUrl
+        ? "The page may not be a job listing, or it may render its content with JavaScript we can't execute. Copy the description and paste it instead."
+        : "Check you pasted the job listing, and include the section that lists what they're asking for — that's what the score is built from.",
+      422,
     );
   }
 

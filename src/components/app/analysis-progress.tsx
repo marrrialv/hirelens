@@ -33,7 +33,34 @@ export interface RunResult {
 export interface RunError {
   message: string;
   hint: string | null;
+  /**
+   * A way out, when the fix is somewhere other than "try again".
+   *
+   * An expired session needs a sign-in link; a connection lost mid-run needs
+   * the dashboard, because the analysis it interrupted has very probably
+   * already been saved.
+   */
+  action?: { label: string; href: string };
 }
+
+/**
+ * Did this failure happen after the pipeline had started?
+ *
+ * It matters more than it looks. Once `/api/analyze` has sent its headers the
+ * server is running the analysis, and it **finishes and saves it even if the
+ * client goes away** — verified by aborting mid-stream and finding the analysis
+ * and its application both written.
+ *
+ * So the two halves need opposite advice. Before the stream: nothing was saved,
+ * retrying is free. After it: the result probably exists, and "try again" would
+ * produce a duplicate — and on the free plan would spend a month's quota on an
+ * analysis the user already has.
+ */
+const LOST_MID_RUN: RunError = {
+  message: "We lost the connection before the result came back.",
+  hint: "The analysis was already running, and it usually finishes anyway. Check your dashboard before running it again — it may well be there.",
+  action: { label: "Check your dashboard", href: "/dashboard" },
+};
 
 type Body = { jobText: string } | { jobUrl: string };
 
@@ -91,17 +118,30 @@ export function useAnalysisRun(): AnalysisRun {
     timer.current = null;
   }, []);
 
+  /*
+   * Every way a run can end, in one place.
+   *
+   * The first version cleared the timer and `running` at each exit and forgot
+   * `showProgress` at all of them, so a failure after the checklist had appeared
+   * left the user watching a checklist that would never advance — the error was
+   * set, and the screen rendering it was never reached. Four exits, one of them
+   * wrong, is a bug waiting to be re-added; one function is not.
+   */
+  const stop = React.useCallback(() => {
+    clearTimer();
+    setRunning(false);
+    setShowProgress(false);
+  }, [clearTimer]);
+
   /* A run abandoned by unmounting must not leave its timer behind. */
   React.useEffect(() => clearTimer, [clearTimer]);
 
   const cancel = React.useCallback(() => {
     controller.current?.abort();
     controller.current = null;
-    clearTimer();
-    setRunning(false);
-    setShowProgress(false);
+    stop();
     setDone([]);
-  }, [clearTimer]);
+  }, [stop]);
 
   const reset = React.useCallback(() => {
     setError(null);
@@ -114,6 +154,7 @@ export function useAnalysisRun(): AnalysisRun {
     setDone([]);
     setShowProgress(false);
     controller.current = new AbortController();
+    let streamOpened = false;
     clearTimer();
     timer.current = setTimeout(() => setShowProgress(true), PROGRESS_AFTER_MS);
 
@@ -132,6 +173,15 @@ export function useAnalysisRun(): AnalysisRun {
        */
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
+        if (response.status === 401) {
+          setError({
+            message: "You have been signed out.",
+            hint: "Your CV and everything you have analysed are still here. Sign in again and this listing will still be in the box.",
+            action: { label: "Sign in again", href: "/signin?next=/analyze" },
+          });
+          stop();
+          return null;
+        }
         setError(
           payload?.error
             ? { message: payload.error, hint: payload.hint ?? null }
@@ -140,8 +190,7 @@ export function useAnalysisRun(): AnalysisRun {
                 hint: `The analysis failed before it started (error ${response.status}). Your CV and job description are unchanged — try again, and if it keeps happening the listing may be triggering a bug worth reporting.`,
               },
         );
-        clearTimer();
-        setRunning(false);
+        stop();
         return null;
       }
 
@@ -150,11 +199,11 @@ export function useAnalysisRun(): AnalysisRun {
           message: "Something went wrong on our side.",
           hint: "The analysis started but sent nothing back. Try again.",
         });
-        clearTimer();
-        setRunning(false);
+        stop();
         return null;
       }
 
+      streamOpened = true;
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
@@ -185,20 +234,15 @@ export function useAnalysisRun(): AnalysisRun {
             result = message;
           } else if (message.type === "error") {
             setError({ message: message.error, hint: message.hint });
-            clearTimer();
-            setRunning(false);
+            stop();
             return null;
           }
         }
       }
 
       if (!result) {
-        setError({
-          message: "Something went wrong on our side.",
-          hint: "The analysis stopped before it finished. Nothing was saved — try again.",
-        });
-        clearTimer();
-        setRunning(false);
+        setError(LOST_MID_RUN);
+        stop();
         return null;
       }
 
@@ -206,17 +250,20 @@ export function useAnalysisRun(): AnalysisRun {
     } catch (caught) {
       // An abort is the user's own doing, not a failure to report.
       if (caught instanceof DOMException && caught.name === "AbortError") return null;
-      setError({
-        message: "The analysis didn't reach us.",
-        hint: "Check your connection and try again. Nothing was saved.",
-      });
-      clearTimer();
-      setRunning(false);
+      setError(
+        streamOpened
+          ? LOST_MID_RUN
+          : {
+              message: "The analysis didn't reach us.",
+              hint: "Check your connection and try again — nothing was saved, and nothing you have entered is lost.",
+            },
+      );
+      stop();
       return null;
     } finally {
       controller.current = null;
     }
-  }, [clearTimer]);
+  }, [clearTimer, stop]);
 
   return { running, showProgress, done, error, start, cancel, reset };
 }

@@ -1,4 +1,4 @@
-import type { AnalysisResult, ParsedCv, ParsedJob, ScoreBand } from "@/lib/types";
+import type { AnalysisResult, CompanyIntel, ParsedCv, ParsedJob, ScoreBand } from "@/lib/types";
 import { BAND_LABEL } from "@/lib/types";
 import { parseJob } from "@/lib/parsing/job-parser";
 import {
@@ -135,7 +135,40 @@ export async function runAnalysis(input: RunAnalysisInput): Promise<AnalysisResu
       : `No significant gaps · scored ${breakdown.score}/100`,
   );
 
-  const company = await researchCompany(job);
+  /*
+   * Company research is the one stage the analysis can do without.
+   *
+   * Everything before it — the requirement map, the score, the gaps — is
+   * finished by this point, and everything after it is derived from the CV and
+   * the listing. Research adds context; it is not load-bearing. Letting a fault
+   * in it discard work that has already succeeded would be the worst trade in
+   * the pipeline, so it degrades to the listing-derived intel that the
+   * no-record path already returns for every company we have never heard of.
+   *
+   * This is the "analysis partially fails" case, and the answer is that the
+   * user gets the analysis, with the one section that could not be built
+   * falling back to what the listing itself supports.
+   */
+  let company: CompanyIntel;
+  try {
+    company = await researchCompany(job);
+  } catch (error) {
+    console.error("[analysis] company research failed", error);
+    company = {
+      company: job.company,
+      summary:
+        "We couldn't build the company section for this analysis. Everything else on this page is unaffected — it is derived from the listing and your CV.",
+      hasDeepResearch: false,
+      sources: [],
+      values: [],
+      hiringSignals: [],
+      commonBackgrounds: [],
+      interviewSignals: [],
+      conversationTopics: [],
+      watchOuts: [],
+    };
+  }
+
   report(
     "company",
     company.hasDeepResearch

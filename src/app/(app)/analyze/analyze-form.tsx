@@ -226,7 +226,17 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
             {error.hint ? (
               <p className="leading-relaxed">{error.hint}</p>
             ) : null}
-            {mode === "url" ? (
+            {/*
+              Some failures cannot be fixed by trying again — an expired session
+              needs a sign-in, and a connection lost mid-run needs the dashboard,
+              because the analysis it interrupted was probably saved anyway.
+            */}
+            {error.action ? (
+              <Button asChild variant="secondary" size="sm" className="mt-3">
+                <Link href={error.action.href}>{error.action.label}</Link>
+              </Button>
+            ) : null}
+            {mode === "url" && !error.action ? (
               <Button
                 variant="secondary"
                 size="sm"

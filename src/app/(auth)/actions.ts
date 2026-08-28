@@ -7,6 +7,7 @@ import { createSession, destroySession, newId } from "@/lib/auth/session";
 import { findUserByEmail, insertUser } from "@/lib/db/store";
 import { callerAddress, consume, reset, retryMessage } from "@/lib/auth/rate-limit";
 import type { User } from "@/lib/types";
+import { safeNext } from "@/lib/auth/next-path";
 
 export interface AuthState {
   error: string | null;
@@ -152,7 +153,9 @@ export async function signIn(
   reset("signIn", `email:${parsed.data.email}`);
 
   await createSession(user.id);
-  redirect(user.onboarded ? "/dashboard" : "/onboarding");
+
+  const next = safeNext(formData.get("next"));
+  redirect(next ?? (user.onboarded ? "/dashboard" : "/onboarding"));
 }
 
 export async function signOut(): Promise<void> {

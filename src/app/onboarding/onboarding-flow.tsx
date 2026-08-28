@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { AlertCircle, ArrowLeft, ArrowRight, Check, FileText, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -311,6 +312,11 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
                   title={error.message}
                 >
                   {error.hint ? <p className="leading-relaxed">{error.hint}</p> : null}
+                  {error.action ? (
+                    <Button asChild variant="secondary" size="sm" className="mt-3">
+                      <Link href={error.action.href}>{error.action.label}</Link>
+                    </Button>
+                  ) : null}
                 </Note>
               ) : null}
 

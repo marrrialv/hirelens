@@ -24,10 +24,13 @@ export function AuthForm({
   mode,
   action,
   demoHint,
+  next,
 }: {
   mode: "signin" | "signup";
   action: Action;
   demoHint?: { email: string; password: string };
+  /** Where to land after signing in. Validated server-side; see `safeNext`. */
+  next?: string;
 }) {
   const [state, formAction] = useActionState<AuthState, FormData>(action, {
     error: null,
@@ -58,6 +61,12 @@ export function AuthForm({
       */}
       <div className="mt-7 space-y-4">
         <form action={formAction} className="space-y-4">
+          {/*
+            Carries the page an expired session interrupted, so signing in
+            again returns there instead of dropping the user on the dashboard
+            wondering what happened to what they were reading.
+          */}
+          {next ? <input type="hidden" name="next" value={next} /> : null}
           {isSignUp ? (
             <Field label="Name" htmlFor="name" error={state.field === "name" ? state.error : null}>
               <Input
