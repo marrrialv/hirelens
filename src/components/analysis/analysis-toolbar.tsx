@@ -91,7 +91,20 @@ export function AnalysisToolbar({
             </p>
           </div>
 
-          <nav className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto lg:flex-initial">
+          {/*
+            Four tabs that fit, rather than four tabs that scroll.
+
+            `overflow-x-auto` with `shrink-0` pills measured 330px inside a
+            261px strip on a phone: "Company" was off the right edge, behind a
+            scroller with no affordance, on the screen where a reader is being
+            asked to move between four views of their result. Below `lg` the
+            row is now a four-column grid — every view visible, each pill an
+            equal share of the width, and the targets 44px tall instead of 32.
+
+            The desktop row is unchanged: `lg:flex` restores the auto-width
+            pills beside the job title.
+          */}
+          <nav className="grid w-full grid-cols-4 items-center gap-0.5 lg:flex lg:w-auto lg:flex-initial">
             {VIEWS.map((view) => {
               const href = view.segment ? `${base}/${view.segment}` : base;
               const active = pathname === href;
@@ -101,8 +114,8 @@ export function AnalysisToolbar({
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "focus-ring relative shrink-0 rounded-full px-3.5 py-1.5 text-caption",
-                    "transition-colors duration-[var(--dur-react)] ease-[var(--ease-out)]",
+                    "focus-ring relative flex min-h-11 items-center justify-center rounded-full px-3.5 text-caption lg:min-h-0 lg:py-1.5",
+                    "transition-colors duration-[var(--dur-react)] ease-[var(--ease-snap)]",
                     active ? "text-ink-strong" : "text-ink-muted hover:text-ink-strong",
                   )}
                 >

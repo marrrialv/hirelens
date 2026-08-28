@@ -185,8 +185,17 @@ export function CvUpload({
             key={option}
             type="button"
             onClick={() => setMode(option)}
+            /*
+              44px on a phone, the original height above it.
+
+              This segmented control is the first decision in the product —
+              file or paste — and it measured 37px tall, under the touch floor,
+              on the screen a new account lands on. `min-h-11` raises the row
+              without changing the desktop proportions, where `py-1.5` was
+              never the problem.
+            */
             className={cn(
-              "focus-ring flex-1 rounded-full px-3 py-1.5 text-body transition-colors",
+              "focus-ring min-h-11 flex-1 rounded-full px-3 text-body transition-colors sm:min-h-0 sm:py-1.5",
               mode === option
                 ? "bg-surface font-semibold text-ink shadow-card"
                 : "text-ink-muted hover:text-ink",
@@ -272,10 +281,16 @@ export function CvUpload({
                 second one — two `input.click()` calls open the picker twice on
                 some browsers.
               */}
+              {/*
+                The zone around this is already a 44px+ target, so this button
+                is a label more than a control — but it still looks pressable,
+                and something that looks pressable on a phone should be big
+                enough to press.
+              */}
               <Button
                 variant="secondary"
                 size="sm"
-                className="mt-4"
+                className="mt-4 min-h-11 sm:min-h-0"
                 onClick={(event) => event.stopPropagation()}
                 tabIndex={-1}
               >

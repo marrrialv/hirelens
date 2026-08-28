@@ -71,10 +71,25 @@ const buttonVariants = cva(
          * it is the minimum comfortable touch target in their own guidelines,
          * and it is why their large buttons feel substantial rather than big.
          */
-        sm: "h-8 px-4 text-caption",
-        md: "h-9 px-[17px] text-body",
+        /*
+         * ...and on a phone every size is at least 44.
+         *
+         * The note above is right that 44 is Apple's floor, and then the scale
+         * put the *default* button at 36 and the small one at 32. On a mouse
+         * that is fine and deliberately compact. On a phone it meant the
+         * majority of buttons in the product — "Back", "Change", the
+         * onboarding escape hatch — were under the floor their own comment
+         * cites.
+         *
+         * `min-h` rather than a different `h`: min-height clamps height, so the
+         * box grows to 44 on a phone and the declared height takes over again
+         * from `sm:` upward. One line per size, no media query, and the desktop
+         * scale is untouched.
+         */
+        sm: "h-8 min-h-11 px-4 text-caption sm:min-h-0",
+        md: "h-9 min-h-11 px-[17px] text-body sm:min-h-0",
         lg: "h-11 px-6 text-body",
-        icon: "size-9",
+        icon: "size-9 min-h-11 min-w-11 sm:min-h-0 sm:min-w-0",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },

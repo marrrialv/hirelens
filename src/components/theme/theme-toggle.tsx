@@ -91,7 +91,10 @@ export function ThemeToggleCompact({ className }: { className?: string }) {
       onClick={() => setPreference(resolved === "dark" ? "light" : "dark")}
       aria-label={`Switch to ${resolved === "dark" ? "light" : "dark"} theme`}
       className={cn(
-        "focus-ring relative grid size-8 place-items-center rounded-full text-ink-muted transition-colors hover:bg-raised hover:text-ink-strong",
+        // The circle stays 32px; the target around it is 44 on a phone, where
+        // a thumb has to find it. A cursor never had trouble, so desktop keeps
+        // the tighter box.
+        "focus-ring relative grid size-11 place-items-center rounded-full text-ink-muted transition-colors hover:bg-raised hover:text-ink-strong sm:size-8",
         className,
       )}
     >

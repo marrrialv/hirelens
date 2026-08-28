@@ -18,7 +18,7 @@ export function PageHeaderSkeleton() {
   return (
     <div className="mb-8">
       <Skeleton className="h-9 w-56" />
-      <Skeleton className="mt-3 h-4 w-72" />
+      <Skeleton className="mt-3 h-4 w-full max-w-72" />
     </div>
   );
 }
@@ -31,7 +31,7 @@ export function AnalysisHeaderSkeleton() {
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="min-w-0 flex-1">
             <Skeleton className="h-7 w-64" />
-            <Skeleton className="mt-3 h-4 w-80" />
+            <Skeleton className="mt-3 h-4 w-full max-w-80" />
           </div>
           <div className="flex items-end gap-4">
             <Skeleton className="h-12 w-20" />

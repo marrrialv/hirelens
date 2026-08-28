@@ -82,7 +82,57 @@ export default async function PricingPage() {
               description="No asterisks. If it's listed, it works as described."
             />
 
-            <div className="panel mt-8 overflow-hidden">
+            {/*
+              On a phone this is a list, not a table.
+
+              The table below needs 386px of column widths. The panel it sits in
+              is 327px wide at 375px and clips its overflow — so the Pro column,
+              the one a person on the pricing page is trying to read, was cut
+              off the right edge and could not be scrolled to. Not squeezed:
+              gone.
+
+              A three-column comparison does not survive being narrowed, because
+              the feature labels are sentences. So the phone gets the same
+              information transposed: one card per feature, the two plans side
+              by side underneath it. Every value is reachable and nothing is
+              abbreviated.
+            */}
+            <div className="mt-8 space-y-6 sm:hidden">
+              {PLAN_COMPARISON.map((group) => (
+                <section key={group.group}>
+                  <h3 className="px-1 text-caption font-semibold text-ink">
+                    {group.group}
+                  </h3>
+                  <ul className="panel mt-2 divide-y divide-line">
+                    {group.rows.map((row) => (
+                      <li key={`${group.group}-${row.label}`} className="px-4 py-3">
+                        <p className="text-body text-ink">{row.label}</p>
+                        <dl className="mt-2 grid grid-cols-2 gap-3">
+                          {(
+                            [
+                              ["Free", row.free],
+                              ["Pro", row.pro],
+                            ] as const
+                          ).map(([plan, value]) => (
+                            <div
+                              key={plan}
+                              className="flex items-center gap-2 rounded-lg bg-raised px-3 py-2"
+                            >
+                              <dt className="text-caption text-ink-muted">{plan}</dt>
+                              <dd className="ml-auto flex items-center">
+                                <PlanCell value={value} />
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+
+            <div className="panel mt-8 hidden overflow-hidden sm:block">
               <table className="w-full text-left text-body">
                 <thead>
                   <tr className="border-b border-line bg-raised">
@@ -114,10 +164,10 @@ export default async function PricingPage() {
                           className="border-b border-line last:border-0"
                         >
                           <td className="px-5 py-3 text-ink-muted">{row.label}</td>
-                          <td className="px-5 py-3 text-center">
+                          <td className="px-5 py-3 text-center [&_svg]:mx-auto">
                             <PlanCell value={row.free} />
                           </td>
-                          <td className="px-5 py-3 text-center">
+                          <td className="px-5 py-3 text-center [&_svg]:mx-auto">
                             <PlanCell value={row.pro} />
                           </td>
                         </tr>
@@ -169,7 +219,7 @@ function PlanCell({ value }: { value: string | boolean }) {
   if (value === true) {
     return (
       <Check
-        className="mx-auto size-4 text-positive"
+        className="size-4 text-positive"
         strokeWidth={2.5}
         aria-label="Included"
       />
@@ -178,7 +228,7 @@ function PlanCell({ value }: { value: string | boolean }) {
   if (value === false) {
     return (
       <Minus
-        className="mx-auto size-4 text-ink-subtle/50"
+        className="size-4 text-ink-subtle/50"
         aria-label="Not included"
       />
     );

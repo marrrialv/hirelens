@@ -8,7 +8,17 @@ import {
   motion,
   useReducedMotion,
 } from "motion/react";
-import { ChevronDown, LogOut, Settings, User as UserIcon } from "lucide-react";
+import {
+  ChevronDown,
+  Columns2,
+  LayoutGrid,
+  Layers,
+  LogOut,
+  MessageSquare,
+  Settings,
+  Target,
+  User as UserIcon,
+} from "lucide-react";
 import { Wordmark } from "@/components/marketing/chrome";
 import { Badge } from "@/components/ui/primitives";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
@@ -25,11 +35,11 @@ import { cn, initials } from "@/lib/utils";
  * is the point at which a nav stops being scannable.
  */
 const LINKS = [
-  { href: "/dashboard", label: "Overview" },
-  { href: "/applications", label: "Applications" },
-  { href: "/compare", label: "Compare" },
-  { href: "/analyze", label: "Analyze" },
-  { href: "/interview", label: "Interview" },
+  { href: "/dashboard", label: "Overview", icon: LayoutGrid },
+  { href: "/applications", label: "Applications", icon: Layers },
+  { href: "/compare", label: "Compare", icon: Columns2 },
+  { href: "/analyze", label: "Analyze", icon: Target },
+  { href: "/interview", label: "Interview", icon: MessageSquare },
 ];
 
 /**
@@ -109,7 +119,9 @@ export function TopNav({
    * The account dropdown is portalled, so it escapes the clip and is unaffected.
    */
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-3 z-40 sm:top-4">
+    <>
+      <MobileTabs pathname={pathname} />
+      <header className="pointer-events-none fixed inset-x-0 top-3 z-40 sm:top-4">
       <CommandPalette />
       <div className="container">
         <div
@@ -188,34 +200,87 @@ export function TopNav({
             </div>
           </div>
 
-          {/* Mobile nav — a hairline divider inside glass, not a drawn rule. */}
-          <nav className="flex overflow-x-auto border-t border-line/50 px-3 md:hidden">
-            {LINKS.map((link) => {
-              const active =
-                pathname === link.href || pathname.startsWith(`${link.href}/`);
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    // The same filled treatment as the desktop row. An
-                    // underline would land on the pill's rounded bottom edge
-                    // and get clipped at the corners.
-                    "my-1.5 shrink-0 rounded-lg px-2.5 py-1.5 text-body transition-colors",
-                    active
-                      ? "bg-ink/[0.06] text-ink-strong"
-                      : "text-ink-muted",
-                  )}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-          </nav>
         </div>
       </div>
     </header>
+    </>
+  );
+}
+
+/**
+ * The mobile navigation, which is not the desktop navigation.
+ *
+ * ## What this replaced
+ *
+ * A second row inside the header holding the same five text links, in
+ * `overflow-x-auto`. Measured at 375px: 519px of tabs in a 325px strip, so
+ * "Interview" — one of the product's five destinations — sat entirely
+ * off-screen behind a sideways scroll with no scrollbar and no visual hint
+ * that anything was there. The targets were 37px tall against Apple's 44pt
+ * floor, and they were at the top of the screen, which on a phone is the part
+ * of the display a thumb cannot reach.
+ *
+ * Squeezing a desktop tab row into a scroller is the failure mode this is
+ * meant to avoid: nothing was broken, and a fifth of the product was hidden.
+ *
+ * ## The replacement
+ *
+ * A fixed bottom bar. Five equal columns, so every destination is visible at
+ * once and none can be pushed off; icons above labels, because a 12px label
+ * alone is not a target; a 56px row plus the home-indicator inset, which
+ * clears 44pt with room. It sits at the bottom because that is where thumbs
+ * are, and it is the same convention every phone app the user already has
+ * follows.
+ *
+ * The header keeps the wordmark, search and account — identity and the two
+ * controls that are not destinations.
+ */
+function MobileTabs({ pathname }: { pathname: string }) {
+  return (
+    <nav
+      aria-label="Primary"
+      className={cn(
+        "fixed inset-x-0 bottom-0 z-40 md:hidden",
+        "border-t border-line/70 bg-surface/85 backdrop-blur-xl",
+        // The home indicator on a modern iPhone overlaps the bottom ~34px.
+        // Without this the labels sit underneath it.
+        "pb-[env(safe-area-inset-bottom)]",
+      )}
+    >
+      <ul className="grid grid-cols-5">
+        {LINKS.map((link) => {
+          const active =
+            pathname === link.href || pathname.startsWith(`${link.href}/`);
+          const Icon = link.icon;
+          return (
+            <li key={link.href}>
+              <Link
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "focus-ring flex h-14 flex-col items-center justify-center gap-1 rounded-lg",
+                  "text-meta transition-colors active:bg-ink/[0.04]",
+                  active ? "text-ink-strong" : "text-ink-subtle",
+                )}
+              >
+                <Icon
+                  className={cn("size-5", active && "text-accent")}
+                  strokeWidth={active ? 2.2 : 1.8}
+                />
+                {/*
+                  `leading-none` and a hard truncate: "Applications" is the
+                  longest label and at 75px per column it must not wrap to a
+                  second line, or that one tab grows taller than the other four.
+                */}
+                <span className="max-w-full truncate leading-none tracking-tight">
+                  {link.label}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }
 
@@ -229,8 +294,16 @@ function UserMenu({
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
+        {/*
+          The avatar stays 28px; the thing you press is 44.
+
+          Measured on a phone the trigger was 52×32, under the 44pt floor, and
+          it is the only way into settings, the plan and signing out. `min-h`
+          with the mark centred inside grows the target without growing the
+          mark — the bar is 52px tall, so a visibly larger avatar would crowd it.
+        */}
         <button
-          className="focus-ring flex items-center gap-1.5 rounded p-0.5 transition-opacity hover:opacity-80"
+          className="focus-ring -my-2 flex min-h-11 items-center gap-1.5 rounded px-1 transition-opacity hover:opacity-80"
           aria-label="Account menu"
         >
           <span className="flex size-7 items-center justify-center rounded-full bg-dark text-meta font-semibold text-ink-inverted">

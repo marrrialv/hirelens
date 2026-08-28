@@ -9,7 +9,10 @@ export function Wordmark({ className }: { className?: string }) {
     <Link
       href="/"
       className={cn(
-        "focus-ring inline-flex items-center gap-2 rounded text-lead font-semibold text-ink-strong",
+        // The mark and the word stay their size; the row they sit in is 44px
+        // on a phone, because this is the only way back to the home page from
+        // most screens.
+        "focus-ring inline-flex min-h-11 items-center gap-2 rounded text-lead font-semibold text-ink-strong sm:min-h-0",
         className,
       )}
     >
@@ -83,7 +86,11 @@ export function MarketingFooter() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-12 gap-y-6 sm:grid-cols-3">
+        {/*
+          A 48px gutter does not fit two columns at 375px, so the mobile
+          gutter is halved. Desktop keeps the wider one.
+        */}
+        <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 sm:gap-x-12">
           <FooterColumn
             title="Product"
             links={[
@@ -146,13 +153,23 @@ function FooterColumn({
 }) {
   return (
     <div>
-      <p className="eyebrow mb-3">{title}</p>
-      <ul className="space-y-2">
+      <p className="eyebrow mb-1">{title}</p>
+      {/*
+        The row is the target, not the word.
+
+        These were inline links 20px tall — the height of the text and nothing
+        else — in a column with 8px between them, which on a phone is a 20px
+        strip to hit with a thumb and 8px of dead space on either side of a
+        mis-tap. `flex min-h-11` makes each row 44px of hit area. No padding
+        and no negative margin: the columns sit in a two-up grid at 375px and
+        anything wider than the cell pushes the whole footer past the viewport.
+      */}
+      <ul>
         {links.map((link) => (
           <li key={link.href + link.label}>
             <Link
               href={link.href}
-              className="focus-ring rounded text-body text-ink-muted transition-colors hover:text-ink"
+              className="focus-ring flex min-h-11 items-center rounded text-body text-ink-muted transition-colors hover:text-ink"
             >
               {link.label}
             </Link>

@@ -18,12 +18,20 @@ export default async function AppLayout({
     <div className="flex min-h-screen flex-col">
       <TopNav user={toPublicUser(user)} signOutAction={signOut} />
       {/*
-        The bar floats free of the document, so it reserves no space and the
-        page has to leave room for it: a 16px top gap plus a 54px bubble on
-        desktop, plus the second row of tabs on mobile, plus a clear band
-        before content starts.
+        Both bars float free of the document, so neither reserves space and the
+        page has to leave room for both.
+
+        Top: a 16px gap plus the 52px bubble. Mobile used to need 132px for a
+        second row of tabs inside the header; that row is now a bottom bar, so
+        the top inset is the same on every size.
+
+        Bottom: the tab bar is 56px plus the home-indicator inset, and the last
+        card on a page must not sit under it. `pb-24` alone left content
+        readable but untappable behind the bar on a phone.
       */}
-      <main className="flex-1 pb-24 pt-[132px] md:pt-[104px]">{children}</main>
+      <main className="flex-1 pt-[92px] pb-[calc(6rem+3.5rem+env(safe-area-inset-bottom))] md:pt-[104px] md:pb-24">
+        {children}
+      </main>
     </div>
   );
 }

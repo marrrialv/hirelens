@@ -142,7 +142,9 @@ export function MarketingNav() {
                 aria-expanded={open}
                 aria-controls="nav-menu"
                 aria-label={open ? "Close menu" : "Open menu"}
-                className="focus-ring -mr-1 grid size-9 place-items-center rounded-xl text-ink-muted transition-colors duration-150 hover:bg-ink/[0.05] hover:text-ink-strong md:hidden"
+                /* 36px was under the 44pt floor, on the only control that
+                   opens navigation on a phone. */
+                className="focus-ring -mr-1 grid size-11 place-items-center rounded-xl text-ink-muted transition-colors duration-150 hover:bg-ink/[0.05] hover:text-ink-strong md:hidden"
               >
                 {open ? <X className="size-4" /> : <Menu className="size-4" />}
               </button>

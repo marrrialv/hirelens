@@ -349,7 +349,7 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
               <form action={completeOnboarding} className="mt-6 text-center">
                 <button
                   type="submit"
-                  className="focus-ring rounded text-caption text-ink-subtle underline-offset-4 transition-colors hover:text-ink-muted hover:underline"
+                  className="focus-ring inline-flex min-h-11 items-center rounded px-3 text-caption text-ink-subtle underline-offset-4 transition-colors hover:text-ink-muted hover:underline"
                 >
                   I don&rsquo;t have a listing to hand — take me to the app
                 </button>

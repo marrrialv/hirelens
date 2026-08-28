@@ -309,8 +309,17 @@ function ProblemRow({ finding, rank }: { finding: Finding; rank: number }) {
             type="button"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
+            /*
+              The evidence disclosure, sized for a thumb.
+
+              This was 20px tall — the height of its own text — and it is the
+              control that opens the reasoning behind a finding, which is the
+              most-used interaction on the page. `min-h-11` with a negative top
+              margin keeps the visual gap the desktop layout was tuned for
+              while giving the phone a 44px row.
+            */
             className={cn(
-              "focus-ring mt-3 inline-flex items-center gap-1.5 rounded text-caption text-accent",
+              "focus-ring -mb-2 mt-1 inline-flex min-h-11 items-center gap-1.5 rounded text-caption text-accent sm:-mb-0 sm:mt-3 sm:min-h-0",
               "transition-opacity duration-[var(--dur-react)] hover:opacity-70 active:opacity-50",
             )}
           >
