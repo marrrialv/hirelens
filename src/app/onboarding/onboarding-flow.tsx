@@ -7,7 +7,7 @@ import { AlertCircle, ArrowLeft, ArrowRight, Check, FileText, Link2 } from "luci
 import { Button } from "@/components/ui/button";
 import { Card, Caveat, Input, Note, Textarea } from "@/components/ui/primitives";
 import { CvUpload, type ExistingCv } from "@/components/app/cv-upload";
-import { ANALYSIS_STAGES } from "@/lib/analysis/stages";
+import { AnalysisProgress, useAnalysisRun } from "@/components/app/analysis-progress";
 import { completeOnboarding, markOnboarded } from "./actions";
 import { cn } from "@/lib/utils";
 
@@ -59,10 +59,8 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
   const [mode, setMode] = React.useState<"paste" | "url">("paste");
   const [text, setText] = React.useState("");
   const [url, setUrl] = React.useState("");
-  const [running, setRunning] = React.useState(false);
-  const [error, setError] = React.useState<{ message: string; hint: string | null } | null>(
-    null,
-  );
+  const run = useAnalysisRun();
+  const error = run.error;
 
   const firstName = name.split(/\s+/)[0] ?? name;
   const ready = mode === "url" ? url.trim().length > 10 : text.trim().length >= 240;
@@ -104,9 +102,6 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
   }, [mode, text, url]);
 
   async function analyse() {
-    setRunning(true);
-    setError(null);
-
     /*
      * Setup is recorded before the analysis, and without navigating.
      *
@@ -117,45 +112,36 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
      */
     await markOnboarded();
 
+    const result = await run.start(
+      mode === "url" ? { jobUrl: url.trim() } : { jobText: text.trim() },
+    );
+    if (!result) return;
+
     try {
-      const response = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(
-          mode === "url" ? { jobUrl: url.trim() } : { jobText: text.trim() },
-        ),
-      });
-      const payload = await response.json().catch(() => null);
-
-      if (!response.ok || !payload?.analysisId) {
-        setError(
-          payload?.error
-            ? { message: payload.error, hint: payload.hint ?? null }
-            : {
-                message: "The analysis didn't finish.",
-                hint: `Something failed on our side (error ${response.status}). Your CV is saved — try again, or head to the app and analyse from there.`,
-              },
-        );
-        setRunning(false);
-        return;
-      }
-
-      try {
-        sessionStorage.removeItem(DRAFT_KEY);
-      } catch {
-        /* Nothing to clear. */
-      }
-      router.push(`/analysis/${payload.analysisId}`);
+      sessionStorage.removeItem(DRAFT_KEY);
     } catch {
-      setError({
-        message: "We couldn't reach the server.",
-        hint: "Check your connection and try again — nothing you've entered is lost.",
-      });
-      setRunning(false);
+      /* Nothing to clear. */
     }
+    router.push(`/analysis/${result.analysisId}`);
   }
 
-  if (running) return <RunningStages />;
+  /*
+   * No cancel here, unlike the analyze form.
+   *
+   * This is the last step of setup and there is nothing to go back to that
+   * would be worth the confusion — the listing is already saved as a draft, and
+   * the escape hatch below the form is the deliberate way out.
+   */
+  if (run.showProgress) {
+    return (
+      <div className="mx-auto w-full max-w-xl">
+        <AnalysisProgress
+          done={run.done}
+          title="Reading the listing against your CV"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-xl">
@@ -333,7 +319,7 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
                   <ArrowLeft />
                   Back
                 </Button>
-                <Button size="lg" onClick={analyse} disabled={!ready}>
+                <Button size="lg" onClick={analyse} disabled={!ready} loading={run.running}>
                   Analyse my fit
                   <ArrowRight />
                 </Button>
@@ -478,80 +464,6 @@ function WhatYouGet() {
         The score measures how well your CV evidences what this listing asks for.
         It is not a prediction of whether you will be interviewed or hired.
       </p>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------- Running ---- */
-
-/**
- * The wait, named.
- *
- * The stages are the real ones in the real order, advanced on a timer because
- * the request is a single round trip. What the timer will not do is imply the
- * pipeline stalled: the index runs one past the last stage, so every step
- * resolves into a tick rather than leaving a pulsing dot forever.
- */
-function RunningStages() {
-  const [active, setActive] = React.useState(0);
-
-  React.useEffect(() => {
-    const delays = [420, 700, 900, 1500, 1100, 1400];
-    let index = 0;
-    let timer: ReturnType<typeof setTimeout>;
-    const advance = () => {
-      index += 1;
-      setActive(index);
-      if (index >= ANALYSIS_STAGES.length) return;
-      timer = setTimeout(advance, delays[index] ?? 1000);
-    };
-    timer = setTimeout(advance, delays[0]);
-    return () => clearTimeout(timer);
-  }, []);
-
-  return (
-    <div className="mx-auto w-full max-w-xl">
-      <Card className="px-6 py-10">
-        <p className="display text-h3 text-ink-strong">Reading the listing against your CV</p>
-        <p className="mt-1 text-body text-ink-muted">This usually takes a few seconds.</p>
-
-        <ol className="mt-7 space-y-4">
-          {ANALYSIS_STAGES.map((stage, index) => {
-            const done = index < active;
-            const current = index === active;
-            return (
-              <li key={stage.key} className="flex items-center gap-3">
-                <span
-                  className={cn(
-                    "flex size-5 shrink-0 items-center justify-center rounded-full transition-colors duration-300",
-                    done
-                      ? "bg-positive text-ink-inverted"
-                      : current
-                        ? "bg-accent-soft"
-                        : "bg-raised",
-                  )}
-                >
-                  {done ? (
-                    <Check className="size-3" strokeWidth={3} />
-                  ) : current ? (
-                    <span className="size-1.5 animate-pulse rounded-full bg-accent" />
-                  ) : (
-                    <span className="size-1.5 rounded-full bg-line-strong" />
-                  )}
-                </span>
-                <span
-                  className={cn(
-                    "text-body transition-colors duration-300",
-                    done || current ? "text-ink" : "text-ink-subtle",
-                  )}
-                >
-                  {stage.label}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      </Card>
     </div>
   );
 }

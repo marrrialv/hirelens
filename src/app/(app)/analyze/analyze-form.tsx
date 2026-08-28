@@ -3,20 +3,22 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, Check, FileText, Link2 } from "lucide-react";
+import { AlertCircle, ArrowRight, FileText, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Caveat, Note, Textarea, Input } from "@/components/ui/primitives";
-import { ANALYSIS_STAGES } from "@/lib/analysis/stages";
+import {
+  AnalysisProgress,
+  useAnalysisRun,
+} from "@/components/app/analysis-progress";
 import type { ExistingCv } from "@/components/app/cv-upload";
 import { cn } from "@/lib/utils";
 
 /**
  * The analyse flow.
  *
- * The loading state names the actual stages of the pipeline rather than showing
- * an indeterminate spinner. Stages advance on a timer because the request is a
- * single round trip — but they are the real stage names in the real order, so
- * the candidate learns what the product does while they wait.
+ * The loading state is the pipeline's own progress, streamed from the server as
+ * each step finishes. It used to be the real stage names on fake timing, which
+ * meant the checklist and the work agreed only by coincidence.
  */
 
 type Mode = "url" | "paste";
@@ -26,10 +28,8 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
   const [mode, setMode] = React.useState<Mode>("paste");
   const [url, setUrl] = React.useState("");
   const [text, setText] = React.useState("");
-  const [running, setRunning] = React.useState(false);
-  const [error, setError] = React.useState<{ message: string; hint: string | null } | null>(
-    null,
-  );
+  const run = useAnalysisRun();
+  const error = run.error;
 
   /*
    * The pasted listing survives a reload, a mistake, and a change of mind.
@@ -83,87 +83,35 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
     }
   }, [mode, url, text]);
 
-  /** Lets the running request be abandoned without abandoning the page. */
-  const controller = React.useRef<AbortController | null>(null);
-
-  function cancel() {
-    controller.current?.abort();
-    controller.current = null;
-    setRunning(false);
-  }
-
   const ready = mode === "url" ? url.trim().length > 10 : text.trim().length >= 240;
 
   async function analyze() {
-    setRunning(true);
-    setError(null);
-    controller.current = new AbortController();
+    const result = await run.start(
+      mode === "url" ? { jobUrl: url.trim() } : { jobText: text.trim() },
+    );
+    if (!result) return;
 
+    // The listing has become an analysis; the draft has served its purpose.
     try {
-      const response = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        signal: controller.current.signal,
-        body: JSON.stringify(
-          mode === "url" ? { jobUrl: url.trim() } : { jobText: text.trim() },
-        ),
-      });
-
-      /*
-       * Read the body defensively, and separate "server failed" from "network
-       * failed".
-       *
-       * A 500 from a crashed route has an empty body, so `response.json()`
-       * threw and landed in the catch below — which blamed the user's
-       * connection. Someone with perfect internet was told to check their
-       * internet, while the actual fault was server-side and invisible. The
-       * status code is right there; use it.
-       */
-      const payload = await response.json().catch(() => null);
-
-      if (!response.ok) {
-        setError(
-          payload?.error
-            ? { message: payload.error, hint: payload.hint ?? null }
-            : {
-                message: "Something went wrong on our side.",
-                hint: `The analysis failed before it finished (error ${response.status}). Your CV and job description are unchanged — try again, and if it keeps happening the listing may be triggering a bug worth reporting.`,
-              },
-        );
-        setRunning(false);
-        return;
-      }
-
-      if (!payload?.analysisId) {
-        setError({
-          message: "Something went wrong on our side.",
-          hint: "The analysis finished but came back incomplete. Try again.",
-        });
-        setRunning(false);
-        return;
-      }
-
-      // The listing has become an analysis; the draft has served its purpose.
-      try {
-        sessionStorage.removeItem(DRAFT_KEY);
-      } catch {
-        /* Nothing to clean up if storage was unavailable. */
-      }
-      router.push(`/analysis/${payload.analysisId}`);
-    } catch (error) {
-      // An abort is the user's own decision, not a failure to report at them.
-      if (error instanceof DOMException && error.name === "AbortError") return;
-
-      // Only a genuine transport failure reaches here now.
-      setError({
-        message: "We couldn't reach the server.",
-        hint: "Check your connection and try again — nothing you've entered is lost.",
-      });
-      setRunning(false);
+      sessionStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* Nothing to clean up if storage was unavailable. */
     }
+    router.push(`/analysis/${result.analysisId}`);
   }
 
-  if (running) return <LoadingStages onCancel={cancel} />;
+  /*
+   * The checklist replaces the form only once the wait is real — below that the
+   * button's own busy state is the whole story, and swapping the screen out for
+   * 200ms would be a flash rather than an explanation.
+   *
+   * Cancelling aborts the request and returns the form with everything still
+   * typed in it: the listing is a page of text someone copied from another tab,
+   * and a mistaken click must not cost them that.
+   */
+  if (run.showProgress) {
+    return <AnalysisProgress done={run.done} onCancel={run.cancel} />;
+  }
 
   return (
     <div className="space-y-6">
@@ -285,7 +233,7 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
                 className="mt-3"
                 onClick={() => {
                   setMode("paste");
-                  setError(null);
+                  run.reset();
                 }}
               >
                 Paste the description instead
@@ -296,7 +244,16 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
       ) : null}
 
       <div className="flex items-center gap-3">
-        <Button size="lg" onClick={analyze} disabled={!ready}>
+        {/*
+          Acknowledges the click in the same frame, before the checklist has
+          decided whether this run is slow enough to explain.
+        */}
+        <Button
+          size="lg"
+          onClick={analyze}
+          disabled={!ready}
+          loading={run.running}
+        >
           Analyze my fit
           <ArrowRight />
         </Button>
@@ -309,111 +266,5 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
         ) : null}
       </div>
     </div>
-  );
-}
-
-/* ----------------------------------------------------------- Loading UI --- */
-
-function LoadingStages({ onCancel }: { onCancel: () => void }) {
-  const [active, setActive] = React.useState(0);
-
-  React.useEffect(() => {
-    // Stages advance on a gentle curve — quick at the start where parsing is
-    // genuinely fast, slower on research where the real work happens.
-    const delays = [420, 700, 900, 1500, 1100, 1400];
-    let index = 0;
-    let timer: ReturnType<typeof setTimeout>;
-
-    /*
-     * Advances one past the last stage, deliberately.
-     *
-     * This used to `return` at `index >= length`, which left the final stage
-     * marked current forever: the pulsing dot never resolved into a tick, so a
-     * request that outran the timer sat on an unfinished checklist. Letting the
-     * index reach `length` marks every stage done and leaves the list complete
-     * while the response lands.
-     *
-     * It is still a timer, not real progress — the request is a single round
-     * trip. What it will not do is imply the pipeline stalled on its last step.
-     */
-    const advance = () => {
-      index += 1;
-      setActive(index);
-      if (index >= ANALYSIS_STAGES.length) return;
-      timer = setTimeout(advance, delays[index] ?? 1000);
-    };
-
-    timer = setTimeout(advance, delays[0]);
-    return () => clearTimeout(timer);
-  }, []);
-
-  return (
-    <Card className="px-6 py-10">
-      <p className="display text-h3 text-ink-strong">
-        Analysing your fit
-      </p>
-      <p className="mt-1 text-body text-ink-muted">
-        This usually takes a few seconds.
-      </p>
-
-      <ol className="mt-7 space-y-4">
-        {ANALYSIS_STAGES.map((stage, index) => {
-          const done = index < active;
-          const current = index === active;
-
-          return (
-            <li key={stage.key} className="flex items-center gap-3">
-              <span
-                className={cn(
-                  "flex size-5 shrink-0 items-center justify-center rounded-full transition-colors duration-300",
-                  done
-                    ? "bg-positive text-ink-inverted"
-                    : current
-                      ? "bg-accent-soft"
-                      : "bg-raised",
-                )}
-              >
-                {done ? (
-                  <Check className="size-3" strokeWidth={3} />
-                ) : current ? (
-                  <span className="size-1.5 animate-pulse rounded-full bg-accent" />
-                ) : (
-                  <span className="size-1.5 rounded-full bg-line-strong" />
-                )}
-              </span>
-              <span
-                className={cn(
-                  "text-body transition-colors duration-300",
-                  done || current ? "text-ink" : "text-ink-subtle",
-                )}
-              >
-                {stage.label}
-              </span>
-              {current ? (
-                <span className="text-body text-ink-subtle">…</span>
-              ) : null}
-            </li>
-          );
-        })}
-      </ol>
-
-      {/*
-        A way out.
-
-        The stages take a few seconds, and until now there was no control on
-        this screen at all — the only escape from a run someone had started by
-        mistake was the browser's back button, which left the request going and
-        the listing lost. Cancelling aborts the request and returns the form
-        with everything still typed in it.
-      */}
-      <div className="mt-8 flex items-center gap-4">
-        <Button variant="ghost" size="sm" onClick={onCancel}>
-          Cancel
-        </Button>
-        <p className="text-caption text-ink-subtle">
-          Your job description is kept if you do.
-        </p>
-      </div>
-    </Card>
   );
 }

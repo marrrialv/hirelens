@@ -251,8 +251,18 @@ export function CommandPalette() {
 
             <div ref={listRef} className="max-h-[min(24rem,55vh)] overflow-y-auto p-1.5">
               {rows.length === 0 ? (
+                /*
+                  "Nothing matches" is a result, not a waiting state.
+
+                  It used to show the moment the list was empty, which included
+                  the window while the search request was still in flight — so
+                  a slow response reported a conclusion the server had not
+                  reached yet, then replaced it with the hits it had found.
+                */
                 <p className="px-3 py-8 text-center text-body text-ink-muted">
-                  Nothing matches &ldquo;{query}&rdquo;.
+                  {loading
+                    ? "Searching your applications…"
+                    : `Nothing matches “${query}”.`}
                 </p>
               ) : (
                 rows.map((row, index) => {

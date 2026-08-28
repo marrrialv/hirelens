@@ -6,6 +6,7 @@ import {
   insertApplication,
 } from "@/lib/db/store";
 import { runAnalysis } from "@/lib/analysis/run";
+import type { AnalysisStreamMessage } from "@/lib/analysis/stages";
 import { ListingFetchError, fetchListing } from "@/lib/parsing/fetch-listing";
 import { FREE_ANALYSES_PER_MONTH } from "@/lib/pricing";
 import type { Application } from "@/lib/types";
@@ -118,42 +119,89 @@ export async function POST(request: Request) {
     );
   }
 
-  const analysis = await runAnalysis({
-    id: newId("anl"),
-    userId: user.id,
-    cv: user.cv.parsed,
-    jobText,
-    sourceUrl,
+  /*
+   * From here the response streams, one JSON object per line.
+   *
+   * Everything above this point is validation, and it still answers with a
+   * status code — a 402 has to stay a 402. Once the pipeline starts, headers
+   * are already sent, so failures after this line travel as an `error` message
+   * inside the stream instead. The client renders them the same way, with the
+   * checklist frozen at the step that failed, which tells the candidate more
+   * than a bare 500 ever did.
+   */
+  const cv = user.cv.parsed;
+  const userId = user.id;
+  const encoder = new TextEncoder();
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (message: AnalysisStreamMessage) => {
+        controller.enqueue(encoder.encode(`${JSON.stringify(message)}\n`));
+      };
+
+      try {
+        const analysis = await runAnalysis({
+          id: newId("anl"),
+          userId,
+          cv,
+          jobText,
+          sourceUrl,
+          onStage: (event) => send({ type: "stage", ...event }),
+        });
+
+        await insertAnalysis(analysis);
+
+        // Every analysis becomes a tracked application at "saved" — the tracker
+        // is the spine of the product, not an opt-in extra.
+        const now = new Date().toISOString();
+        const application: Application = {
+          id: newId("app"),
+          userId,
+          analysisId: analysis.id,
+          company: analysis.job.company,
+          role: analysis.job.title,
+          location: analysis.job.location,
+          score: analysis.score,
+          stage: "saved",
+          appliedAt: null,
+          updatedAt: now,
+          nextAction: analysis.improvements[0]?.title ?? null,
+          notes: "",
+          timeline: [
+            { at: now, label: "Analysed", detail: `Scored ${analysis.score}/100` },
+          ],
+          sourceUrl,
+        };
+        await insertApplication(application);
+
+        send({
+          type: "done",
+          analysisId: analysis.id,
+          applicationId: application.id,
+          score: analysis.score,
+          company: analysis.job.company,
+          role: analysis.job.title,
+        });
+      } catch (error) {
+        console.error("[analyze] pipeline failed", error);
+        send({
+          type: "error",
+          error: "The analysis failed partway through.",
+          hint: "Nothing was saved and your CV is unchanged. Try again — if it keeps failing on this listing, it is worth reporting.",
+        });
+      } finally {
+        controller.close();
+      }
+    },
   });
 
-  await insertAnalysis(analysis);
-
-  // Every analysis becomes a tracked application at "saved" — the tracker is
-  // the spine of the product, not an opt-in extra.
-  const now = new Date().toISOString();
-  const application: Application = {
-    id: newId("app"),
-    userId: user.id,
-    analysisId: analysis.id,
-    company: analysis.job.company,
-    role: analysis.job.title,
-    location: analysis.job.location,
-    score: analysis.score,
-    stage: "saved",
-    appliedAt: null,
-    updatedAt: now,
-    nextAction: analysis.improvements[0]?.title ?? null,
-    notes: "",
-    timeline: [{ at: now, label: "Analysed", detail: `Scored ${analysis.score}/100` }],
-    sourceUrl,
-  };
-  await insertApplication(application);
-
-  return NextResponse.json({
-    analysisId: analysis.id,
-    applicationId: application.id,
-    score: analysis.score,
-    company: analysis.job.company,
-    role: analysis.job.title,
+  return new Response(stream, {
+    headers: {
+      "content-type": "application/x-ndjson; charset=utf-8",
+      "cache-control": "no-store, no-transform",
+      // Proxies that buffer would defeat the point: the stages are only
+      // meaningful if they arrive as they happen.
+      "x-accel-buffering": "no",
+    },
   });
 }

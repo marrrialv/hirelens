@@ -12,11 +12,12 @@
     "test:match": "tsx tests/match-report.ts",
     "test:e2e": "tsx tests/e2e-report.ts",
     "test:auth": "tsx --conditions=react-server tests/auth-report.ts",
-    "test": "npm run typecheck && npm run test:parse && npm run test:match && npm run test:e2e && npm run test:auth && npm run test:insight && npm run test:scoring && npm run test:guard && npm run test:numbers",
+    "test": "npm run typecheck && npm run test:parse && npm run test:match && npm run test:e2e && npm run test:auth && npm run test:insight && npm run test:scoring && npm run test:guard && npm run test:numbers && npm run test:stages",
     "test:insight": "tsx tests/insight-report.ts",
     "test:scoring": "tsx tests/scoring-report.ts",
     "test:guard": "tsx --conditions=react-server tests/guard-probe.ts",
-    "test:numbers": "tsx tests/numbers-report.ts"
+    "test:numbers": "tsx tests/numbers-report.ts",
+    "test:stages": "tsx --conditions=react-server tests/stages-report.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.116.0",

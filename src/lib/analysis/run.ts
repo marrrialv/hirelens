@@ -12,6 +12,8 @@ import { generateQuestions, questionsToAsk } from "@/lib/interview/questions";
 import { buildRewrites, rewriteIntroducesFacts } from "./rewrite";
 import { enforceSpecificity } from "./specificity";
 import { rewriteBullets, writeVerdict } from "@/lib/ai/provider";
+import type { StageEvent } from "./stages";
+import { countOf } from "@/lib/utils";
 
 /**
  * The analysis pipeline.
@@ -39,6 +41,16 @@ export interface RunAnalysisInput {
   sourceUrl: string | null;
   /** Set false for the demo seed so builds stay hermetic and fast. */
   useModel?: boolean;
+  /**
+   * Called as each stage *finishes*, with what it found.
+   *
+   * The loading UI is downstream of this and nothing else — there is no timer
+   * anywhere in the client. That means a step which is slow shows as slow, and
+   * a step which is skipped is never reported as done.
+   *
+   * Optional: the demo seed and the tests run the pipeline without a listener.
+   */
+  onStage?: (event: StageEvent) => void;
 }
 
 /**
@@ -90,13 +102,46 @@ function capitalise(value: string): string {
 }
 
 export async function runAnalysis(input: RunAnalysisInput): Promise<AnalysisResult> {
-  const { id, userId, cv, jobText, sourceUrl, useModel = true } = input;
+  const { id, userId, cv, jobText, sourceUrl, useModel = true, onStage } = input;
+
+  /*
+   * Reported after the work, never before.
+   *
+   * Each note is read off the result that was just produced, so the checklist
+   * the candidate is watching reports real findings — "9 requirements",
+   * "4 evidenced" — as they land. Nothing here is written in advance.
+   */
+  const report = (key: StageEvent["key"], note?: string) => onStage?.({ key, note });
 
   const job = parseJob(jobText, sourceUrl);
+  report(
+    "job",
+    `${job.title} · ${countOf(job.requirements.length, "requirement")}`,
+  );
+
   const breakdown = scoreApplication(job, cv);
+  const evidenced = breakdown.skillRows.filter((row) => row.match !== "missing").length;
+  report(
+    "match",
+    `${evidenced} of ${countOf(breakdown.skillRows.length, "requirement")} evidenced in your CV`,
+  );
+
   const improvements = buildImprovements(job, cv, breakdown);
   const positioning = buildPositioning(job, breakdown, id);
+  report(
+    "gaps",
+    breakdown.gaps.length
+      ? `${countOf(breakdown.gaps.length, "gap")} found · scored ${breakdown.score}/100`
+      : `No significant gaps · scored ${breakdown.score}/100`,
+  );
+
   const company = await researchCompany(job);
+  report(
+    "company",
+    company.hasDeepResearch
+      ? `Profile found for ${company.company}`
+      : `No profile on file — working from the listing`,
+  );
 
   const questions = generateQuestions(job, cv, company, breakdown.skillRows);
   const band = bandFor(breakdown.score);
@@ -109,6 +154,10 @@ export async function runAnalysis(input: RunAnalysisInput): Promise<AnalysisResu
     skillRows: breakdown.skillRows,
     questions,
   });
+  report(
+    "questions",
+    `${countOf(vetted.questions.length, "question")} drawn from this listing`,
+  );
 
   /* --- Recommendations: model-written where available, guarded always --- */
 
@@ -166,6 +215,19 @@ export async function runAnalysis(input: RunAnalysisInput): Promise<AnalysisResu
         topImprovement: vetted.improvements[0]?.title ?? null,
       })) ?? fallbackSummary)
     : fallbackSummary;
+
+  /*
+   * Last, and after the model calls rather than before them.
+   *
+   * `writeVerdict` and `rewriteBullets` are the slowest part of the run when a
+   * provider is configured. Reporting this stage earlier would leave the
+   * candidate watching a completed checklist during the longest wait in the
+   * pipeline, which is the exact failure the timed version had.
+   */
+  report(
+    "recommendations",
+    `${countOf(vetted.improvements.length, "change")}, ranked by impact`,
+  );
 
   return {
     id,
