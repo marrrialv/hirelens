@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { currentUser, newId } from "@/lib/auth/session";
 import { findAnalysis, findSimulation, upsertSimulation } from "@/lib/db/store";
 import { evaluateAnswer } from "@/lib/interview/evaluate";
+import { buildDebrief, type SessionDebrief } from "@/lib/interview/debrief";
 import { coachAnswer } from "@/lib/ai/provider";
 import type { AnswerEvaluation, SimulationSession } from "@/lib/types";
 import { consume, retryMessage } from "@/lib/auth/rate-limit";
@@ -12,6 +13,14 @@ export interface EvaluateResponse {
   sessionId: string;
   evaluation: AnswerEvaluation;
   attempt: number;
+  /**
+   * Present only on the turn that completes the session.
+   *
+   * Built server-side from the stored turns rather than from whatever the
+   * client happens to have accumulated, so a debrief is the same whether the
+   * candidate answered in one sitting or came back to finish.
+   */
+  debrief?: SessionDebrief | null;
 }
 
 function fail(error: string, status = 400) {
@@ -36,6 +45,7 @@ export async function POST(request: Request) {
     sessionId?: unknown;
     questionId?: unknown;
     answer?: unknown;
+    followUp?: unknown;
   } | null;
 
   if (
@@ -54,12 +64,32 @@ export async function POST(request: Request) {
   );
   if (!question) return fail("Question not found.", 404);
 
+  /*
+   * A follow-up is scored as the question it actually is.
+   *
+   * The candidate is answering "What would you do differently if you rebuilt it
+   * today?", not the original question, so relevance has to be measured against
+   * the follow-up's wording or a perfectly good answer reads as off-topic. The
+   * rest of the context — category, the CV evidence this thread was built from —
+   * carries over, because it is the same thread.
+   *
+   * The text must be one the server authored. Taking it from the request body
+   * unchecked would let a client score itself against a question of its own
+   * invention, and that text is stored on the session and shown back later.
+   */
+  const followUp =
+    typeof body.followUp === "string" && question.followUps.includes(body.followUp)
+      ? body.followUp
+      : null;
+
+  const asked = followUp ? { ...question, question: followUp } : question;
+
   // The rubric is deterministic; the model only phrases the coaching line, so
   // a missing key or a failed call degrades the copy, never the scores.
-  const evaluation = evaluateAnswer(question, body.answer);
+  const evaluation = evaluateAnswer(asked, body.answer);
   const modelNote =
     evaluation.overall > 0
-      ? await coachAnswer(question.question, body.answer, evaluation.scores)
+      ? await coachAnswer(asked.question, body.answer, evaluation.scores)
       : null;
 
   const scored: AnswerEvaluation = { ...evaluation, modelNote };
@@ -81,17 +111,21 @@ export async function POST(request: Request) {
     completedAt: null,
   };
 
+  // Follow-ups are excluded: answering the probe is not a second attempt at
+  // the original question, and counting it as one would tell the candidate
+  // they had retried something they answered once.
   const priorAttempts = session.turns.filter(
-    (turn) => turn.questionId === question.id,
+    (turn) => turn.questionId === question.id && !turn.isFollowUp,
   ).length;
 
   session.turns.push({
     questionId: question.id,
-    question: question.question,
+    question: asked.question,
     answer: body.answer,
     evaluation: scored,
     attempt: priorAttempts + 1,
     at: new Date().toISOString(),
+    ...(followUp ? { isFollowUp: true } : {}),
   });
 
   // A session is complete once every question has at least one answer.
@@ -106,6 +140,7 @@ export async function POST(request: Request) {
     sessionId: session.id,
     evaluation: scored,
     attempt: priorAttempts + 1,
+    ...(session.completedAt ? { debrief: buildDebrief(session) } : {}),
   };
   return NextResponse.json(response);
 }

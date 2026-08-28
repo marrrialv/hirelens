@@ -16,6 +16,8 @@ import type { AnswerEvaluation, InterviewQuestion } from "@/lib/types";
 import type { EvaluateResponse } from "@/app/api/interview/route";
 import { Meter } from "@/components/ui/meter";
 import { cn } from "@/lib/utils";
+import { pickFollowUp } from "@/lib/interview/evaluate";
+import type { SessionDebrief } from "@/lib/interview/debrief";
 import { useSpeechInput } from "./use-speech-input";
 import { useAudioLevel } from "./use-audio-level";
 import { Orb, OrbStatus, type OrbState } from "./orb";
@@ -56,6 +58,8 @@ export function InterviewSimulator({
   const [error, setError] = React.useState<string | null>(null);
   const [history, setHistory] = React.useState<Record<string, number>>({});
   const [typing, setTyping] = React.useState(false);
+  /* The probe being asked right now, or null when on the main question. */
+  const [probe, setProbe] = React.useState<string | null>(null);
   const audio = useAudioLevel();
 
   const question = questions[index];
@@ -75,6 +79,7 @@ export function InterviewSimulator({
           sessionId,
           questionId: question.id,
           answer,
+          ...(probe ? { followUp: probe } : {}),
         }),
       });
       const payload = await response.json();
@@ -112,9 +117,32 @@ export function InterviewSimulator({
   function next() {
     setResult(null);
     setAnswer("");
+    setProbe(null);
     setIndex((current) => Math.min(current + 1, questions.length - 1));
   }
 
+  /**
+   * Take the follow-up, on the same thread.
+   *
+   * The answer box is cleared but the question index is not: a probe belongs to
+   * the question that prompted it, and the session records it against that
+   * question rather than as a new one to get through.
+   */
+  function takeProbe(text: string) {
+    setProbe(text);
+    setResult(null);
+    setAnswer("");
+  }
+
+  /*
+   * The probe an interviewer would push on next, or null if the answer earned
+   * a move-on. Not offered on an answer that was already a probe — one
+   * follow-up is a conversation, two is an interrogation.
+   */
+  const nextProbe =
+    result && !probe ? pickFollowUp(question, result.evaluation) : null;
+
+  const debrief = result?.debrief ?? null;
   const finished = index === questions.length - 1 && result;
   const answeredCount = Object.keys(history).length;
 
@@ -245,8 +273,20 @@ export function InterviewSimulator({
                 className="display mt-5 text-balance text-h3 leading-snug text-ink-strong"
                 style={{ animation: "question-in 520ms var(--ease-out) both" }}
               >
-                {question.question}
+                {/*
+                  During a probe the room shows the probe, not the question that
+                  led to it. Showing the original while the interviewer has
+                  moved on would be the one thing this screen cannot afford: the
+                  candidate answering something nobody asked.
+                */}
+                {probe ?? question.question}
               </h2>
+
+              {probe ? (
+                <p className="mt-3 text-caption leading-relaxed text-ink-muted">
+                  Following up on: {question.question}
+                </p>
+              ) : null}
 
               {/*
                 Progress sits under the question rather than above the sphere:
@@ -307,6 +347,9 @@ export function InterviewSimulator({
           onRetry={retry}
           onNext={next}
           isLast={index === questions.length - 1}
+          followUp={nextProbe}
+          onFollowUp={takeProbe}
+          wasFollowUp={Boolean(probe)}
         />
       ) : (
         <Card className={cn("p-6", !typing && !answer && "hidden")}>
@@ -364,27 +407,187 @@ export function InterviewSimulator({
       )}
 
       {finished ? (
-        <Card className="p-6">
-          <p className="display text-h3 text-ink-strong">
-            You&rsquo;ve worked through all {questions.length} questions.
-          </p>
-          <p className="mt-1.5 text-body leading-relaxed text-ink-muted">
-            You answered {answeredCount} of {questions.length}. Retrying the ones
-            that scored lowest is where the improvement actually comes from.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Button asChild variant="secondary">
-              <Link href={`/analysis/${analysisId}/interview`}>
-                Back to interview prep
-              </Link>
-            </Button>
-            <Button variant="ghost" onClick={() => setIndex(0)}>
-              <RotateCcw />
-              Start again
-            </Button>
-          </div>
-        </Card>
+        <SessionDebriefPanel
+          debrief={debrief}
+          answered={answeredCount}
+          total={questions.length}
+          analysisId={analysisId}
+          onRestart={() => {
+            setIndex(0);
+            setResult(null);
+            setAnswer("");
+            setProbe(null);
+          }}
+        />
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The end of the session, which used to be a sentence and a link.
+ *
+ * "You've worked through all 8 questions" was everything the product said after
+ * grading eight answers in detail — every rubric, every gap, every drill was
+ * computed, shown once, and then discarded. The one question a candidate has at
+ * the end ("so what do I work on?") was the one thing never answered.
+ *
+ * Nothing here is new judgement. The verdict names the pattern in numbers the
+ * candidate has already been shown one at a time, and the plan is their own
+ * drills, deduplicated and ordered by which answers were weakest.
+ */
+function SessionDebriefPanel({
+  debrief,
+  answered,
+  total,
+  analysisId,
+  onRestart,
+}: {
+  debrief: SessionDebrief | null | undefined;
+  answered: number;
+  total: number;
+  analysisId: string;
+  onRestart: () => void;
+}) {
+  if (!debrief) {
+    return (
+      <Card className="p-6">
+        <p className="display text-h3 text-ink-strong">
+          You&rsquo;ve worked through all {total} questions.
+        </p>
+        <p className="mt-1.5 text-body leading-relaxed text-ink-muted">
+          You answered {answered} of {total}.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Button asChild variant="secondary">
+            <Link href={`/analysis/${analysisId}/interview`}>Back to interview prep</Link>
+          </Button>
+          <Button variant="ghost" onClick={onRestart}>
+            <RotateCcw />
+            Start again
+          </Button>
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="animate-fade-up panel divide-y divide-line/60 overflow-hidden">
+      <div className="p-6">
+        <p className="microlabel">Session debrief</p>
+        <div className="mt-2 flex items-baseline gap-1.5">
+          <span className="tabular display text-figure-sm leading-none text-ink-strong">
+            {debrief.average}
+          </span>
+          <span className="tabular text-lead text-ink-subtle">/100 average</span>
+        </div>
+        <p className="mt-3 max-w-2xl text-lead leading-relaxed text-ink">
+          {debrief.verdict}
+        </p>
+
+        {debrief.improvement ? (
+          <p className="mt-3 text-body leading-relaxed text-positive">
+            Retrying worked: {debrief.improvement.from} → {debrief.improvement.to}
+            {" "}on &ldquo;{debrief.improvement.question.slice(0, 60)}
+            {debrief.improvement.question.length > 60 ? "…" : ""}&rdquo;.
+          </p>
+        ) : null}
+      </div>
+
+      <div className="p-6">
+        <p className="microlabel mb-3">Across every answer</p>
+        <div className="space-y-2">
+          {debrief.dimensions.map((dimension) => (
+            <div key={dimension.key} className="flex items-center gap-3">
+              <span className="w-40 shrink-0 text-caption text-ink-muted">
+                {dimension.label}
+              </span>
+              <Meter
+                className="flex-1"
+                size="sm"
+                label={`${dimension.label} average`}
+                valueText={`${dimension.score} out of 100`}
+                segments={[
+                  {
+                    value: dimension.score,
+                    className:
+                      dimension.score >= 70
+                        ? "bg-positive"
+                        : dimension.score >= 55
+                          ? "bg-caution"
+                          : "bg-negative",
+                  },
+                ]}
+              />
+              <span className="tabular w-7 shrink-0 text-right text-caption font-semibold text-ink">
+                {dimension.score}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {debrief.weakest || debrief.best ? (
+        <div className="grid gap-5 p-6 sm:grid-cols-2">
+          {debrief.weakest ? (
+            <div>
+              <p className="microlabel mb-1.5">Weakest answer · {debrief.weakest.score}</p>
+              <p className="text-body leading-relaxed text-ink">
+                &ldquo;{debrief.weakest.question}&rdquo;
+              </p>
+            </div>
+          ) : null}
+          {debrief.best ? (
+            <div>
+              <p className="microlabel mb-1.5">Strongest answer · {debrief.best.score}</p>
+              <p className="text-body leading-relaxed text-ink-muted">
+                &ldquo;{debrief.best.question}&rdquo;
+              </p>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {debrief.plan.length ? (
+        <div className="p-6">
+          <p className="microlabel mb-1">Before the real interview</p>
+          <p className="mb-3 text-caption leading-relaxed text-ink-subtle">
+            Drawn from your weakest answers, in order.{" "}
+            {debrief.plan.reduce((total, drill) => total + drill.minutes, 0)} minutes
+            in total.
+          </p>
+          <ol className="space-y-3">
+            {debrief.plan.map((drill, position) => (
+              <li key={drill.title} className="flex gap-3">
+                <span className="tabular mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-raised text-meta font-semibold text-ink-muted">
+                  {position + 1}
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-body font-semibold text-ink">{drill.title}</p>
+                    <span className="tabular shrink-0 text-caption text-ink-subtle">
+                      {drill.minutes} min
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-body leading-relaxed text-ink-muted">
+                    {drill.instruction}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap gap-3 p-6">
+        <Button asChild variant="secondary">
+          <Link href={`/analysis/${analysisId}/interview`}>Back to interview prep</Link>
+        </Button>
+        <Button variant="ghost" onClick={onRestart}>
+          <RotateCcw />
+          Run it again
+        </Button>
+      </div>
     </div>
   );
 }
@@ -396,6 +599,9 @@ function ResultPanel({
   onRetry,
   onNext,
   isLast,
+  followUp,
+  onFollowUp,
+  wasFollowUp,
 }: {
   evaluation: AnswerEvaluation;
   attempt: number;
@@ -403,6 +609,11 @@ function ResultPanel({
   onRetry: () => void;
   onNext: () => void;
   isLast: boolean;
+  /** The probe to press on next, or null if the answer earned a move-on. */
+  followUp: string | null;
+  onFollowUp: (text: string) => void;
+  /** This result is itself the answer to a probe. */
+  wasFollowUp: boolean;
 }) {
   /*
    * One debrief, not three cards.
@@ -508,6 +719,81 @@ function ResultPanel({
             </p>
           ) : null}
         </div>
+
+        {/*
+          The material they had and did not use.
+
+          Distinct from "what was missing", which is about the answer's craft.
+          This is about their own CV: the question was generated from a specific
+          line of it, and not reaching for that line is the most fixable miss
+          there is — the fact is already true of them.
+        */}
+        {evaluation.missedOpportunities?.length ? (
+          <div className="p-6">
+            <p className="microlabel mb-2.5">What you had and didn&rsquo;t use</p>
+            <ul className="space-y-2.5">
+              {evaluation.missedOpportunities.map((missed) => (
+                <li key={missed} className="text-body leading-relaxed text-ink">
+                  {missed}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {/*
+          The rewrite, which is theirs.
+
+          Lines marked `yours` are sentences they actually said, moved into
+          order. Lines marked `missing` are blanks only they can fill. Rendering
+          the two differently is the whole point: a candidate must be able to
+          see at a glance that we have not written their answer for them.
+        */}
+        {evaluation.improvedAnswer?.length ? (
+          <div className="p-6">
+            <p className="microlabel mb-1">The same answer, in order</p>
+            <p className="mb-3 text-caption leading-relaxed text-ink-subtle">
+              Your own sentences, rearranged. The bracketed lines are the parts
+              only you can supply — we will not invent them.
+            </p>
+            <ol className="space-y-2">
+              {evaluation.improvedAnswer.map((line, index) => (
+                <li
+                  key={`${index}-${line.text.slice(0, 24)}`}
+                  className={cn(
+                    "rounded-lg px-3 py-2 text-body leading-relaxed",
+                    line.source === "yours"
+                      ? "bg-raised text-ink"
+                      : "border border-dashed border-line-strong text-ink-muted",
+                  )}
+                >
+                  {line.text}
+                </li>
+              ))}
+            </ol>
+          </div>
+        ) : null}
+
+        {evaluation.drills?.length ? (
+          <div className="p-6">
+            <p className="microlabel mb-2.5">Practise this before the real thing</p>
+            <ul className="space-y-3">
+              {evaluation.drills.map((drill) => (
+                <li key={drill.title}>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-body font-semibold text-ink">{drill.title}</p>
+                    <span className="tabular shrink-0 text-caption text-ink-subtle">
+                      {drill.minutes} min
+                    </span>
+                  </div>
+                  <p className="mt-1 text-body leading-relaxed text-ink-muted">
+                    {drill.instruction}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </div>
 
       <details className="group mt-5">
@@ -521,13 +807,43 @@ function ResultPanel({
         </p>
       </details>
 
+      {/*
+        The follow-up, which is the part that makes it an interview.
+
+        A real interviewer does not thank you and read out the next item on a
+        list — they push on the soft spot they just heard. This offers the probe
+        that presses on the weakest dimension of *this* answer, and offers
+        nothing when the answer was strong enough that an interviewer would have
+        moved on. That asymmetry is the signal: being asked a follow-up means
+        something, because not being asked one also means something.
+      */}
+      {followUp ? (
+        <div className="mt-5 rounded-xl border border-line bg-raised p-5">
+          <p className="microlabel mb-1.5">They would push here</p>
+          <p className="text-lead leading-relaxed text-ink-strong">
+            &ldquo;{followUp}&rdquo;
+          </p>
+          <Button className="mt-4" onClick={() => onFollowUp(followUp)}>
+            Answer the follow-up
+            <ArrowRight />
+          </Button>
+        </div>
+      ) : null}
+
+      {wasFollowUp ? (
+        <p className="mt-5 text-caption leading-relaxed text-ink-subtle">
+          That was the follow-up. It is scored against the probe you were asked,
+          not the original question.
+        </p>
+      ) : null}
+
       <div className="mt-6 flex flex-wrap gap-3">
         <Button variant="secondary" onClick={onRetry}>
           <RotateCcw />
           Try again
         </Button>
         {!isLast ? (
-          <Button onClick={onNext}>
+          <Button variant={followUp ? "secondary" : "primary"} onClick={onNext}>
             Next question
             <ArrowRight />
           </Button>

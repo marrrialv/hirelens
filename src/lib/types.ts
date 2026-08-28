@@ -511,6 +511,28 @@ export interface InterviewPrep {
   questionsToAsk: string[];
 }
 
+/** A line of the suggested rewrite, and where it came from. */
+export interface RewriteLine {
+  text: string;
+  /**
+   * `yours` is the candidate's own sentence, verbatim. `missing` is a labelled
+   * blank — a prompt for a fact only they have.
+   *
+   * The distinction is the whole point. A coach that writes the improved answer
+   * *for* you hands you something to memorise that is not true of you; the
+   * moment an interviewer asks a second question it falls apart. So the rewrite
+   * only ever reorders what was actually said and marks the holes.
+   */
+  source: "yours" | "missing";
+}
+
+export interface PracticeDrill {
+  title: string;
+  /** What to do, concretely enough to start now. */
+  instruction: string;
+  minutes: number;
+}
+
 export interface AnswerEvaluation {
   overall: number;
   scores: {
@@ -524,6 +546,24 @@ export interface AnswerEvaluation {
   improvements: string[];
   /** Optional model-written coaching line; null when no key is configured. */
   modelNote: string | null;
+
+  /*
+   * Everything below is optional because sessions are stored, and a turn
+   * recorded before these existed must still load and render. Absent means
+   * "this turn was evaluated by an older version", not "there was nothing to
+   * say".
+   */
+
+  /** Did the answer address the question that was asked? 0–100. */
+  relevance?: number;
+  /** Parts of the question the answer never went near, quoted from it. */
+  unaddressed?: string[];
+  /** CV material this question was built on that never came up. */
+  missedOpportunities?: string[];
+  /** Their answer reordered, with the gaps marked rather than filled. */
+  improvedAnswer?: RewriteLine[];
+  /** Drills aimed at this answer's weakest dimension. */
+  drills?: PracticeDrill[];
 }
 
 export interface AnalysisResult {
@@ -670,6 +710,14 @@ export interface SimulationTurn {
   /** Incremented each time the candidate retries the same question. */
   attempt: number;
   at: string;
+  /**
+   * This turn answered a follow-up to `questionId`, not the question itself.
+   *
+   * Kept on the parent's id deliberately: a follow-up is part of answering that
+   * question, so session completion — "every question has an answer" — must not
+   * treat it as a separate one to get through.
+   */
+  isFollowUp?: boolean;
 }
 
 export interface SimulationSession {
