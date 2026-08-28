@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { DURATION, EASE_SNAP } from "@/lib/motion";
 import { Check, ChevronDown, Copy, Undo2, X } from "lucide-react";
 import { diffWords, type DiffToken } from "@/lib/text/diff";
 import type { CvRewrite } from "@/lib/types";
@@ -122,7 +123,7 @@ export function CvSuggestions({ suggestions }: { suggestions: CvRewrite[] }) {
                     animate={{ height: "auto", opacity: 1 }}
                     exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
                     transition={
-                      reduced ? { duration: 0 } : { duration: 0.32, ease: [0.16, 1, 0.3, 1] }
+                      reduced ? { duration: 0 } : { duration: DURATION.fast, ease: EASE_SNAP }
                     }
                     className="overflow-hidden"
                   >

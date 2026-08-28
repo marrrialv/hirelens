@@ -39,7 +39,7 @@ import { cn } from "@/lib/utils";
  * the spinner is inserted and tells a screen reader nothing.
  */
 const buttonVariants = cva(
-  "focus-ring relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill font-normal transition-[background-color,border-color,color,opacity] duration-[var(--dur-react)] ease-[var(--ease-out)] active:opacity-80 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
+  "focus-ring relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill font-normal transition-[background-color,border-color,color,opacity] duration-[var(--dur-react)] ease-[var(--ease-snap)] active:opacity-80 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {

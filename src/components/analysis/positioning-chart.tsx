@@ -135,8 +135,17 @@ export function PositioningChart({
                 r={style.r}
                 fill={style.fill}
                 opacity={mounted ? style.opacity : 0}
+                /*
+                  The house curve, not the browser's `ease-out`.
+
+                  The built-in keyword is a weak curve that this chart was the
+                  last place still using — every other reveal in the product
+                  runs on the token, so this one arrived on a slightly
+                  different footing from the panels around it.
+                */
                 style={{
-                  transition: "opacity 500ms ease-out",
+                  transition:
+                    "opacity var(--dur-deliberate) var(--ease-out)",
                   transitionDelay: `${Math.min(index * 9, 320)}ms`,
                 }}
               />

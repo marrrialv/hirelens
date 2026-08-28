@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { DURATION, EASE_SNAP } from "@/lib/motion";
 import { ChevronDown, Plus } from "lucide-react";
 import { InsetGroup, InsetRow, PointsBadge, StateDot } from "./inset-list";
 import { STATE_LABEL, type Finding } from "@/lib/analysis/findings";
@@ -109,7 +110,7 @@ export function Problems({
                 animate={{ height: "auto", opacity: 1 }}
                 exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
                 transition={
-                  reduced ? { duration: 0 } : { duration: 0.32, ease: [0.4, 0, 0.6, 1] }
+                  reduced ? { duration: 0 } : { duration: DURATION.fast, ease: EASE_SNAP }
                 }
                 className="overflow-hidden"
               >
@@ -289,7 +290,7 @@ function ProblemRow({ finding, rank }: { finding: Finding; rank: number }) {
               animate={{ height: "auto", opacity: 1 }}
               exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
               transition={
-                reduced ? { duration: 0 } : { duration: 0.28, ease: [0.4, 0, 0.6, 1] }
+                reduced ? { duration: 0 } : { duration: DURATION.fast, ease: EASE_SNAP }
               }
               className="overflow-hidden"
             >

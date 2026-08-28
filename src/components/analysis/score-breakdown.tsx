@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { DURATION, EASE_SNAP } from "@/lib/motion";
 import type { DimensionScore } from "@/lib/types";
 import { Meter } from "@/components/ui/meter";
 import { cn } from "@/lib/utils";
@@ -15,6 +17,7 @@ import { cn } from "@/lib/utils";
  */
 export function ScoreBreakdown({ dimensions }: { dimensions: DimensionScore[] }) {
   const [open, setOpen] = React.useState<string | null>(null);
+  const reduced = useReducedMotion();
 
   return (
     /* `.panel`, not a hand-rolled border+background pair — this was the last
@@ -117,31 +120,59 @@ export function ScoreBreakdown({ dimensions }: { dimensions: DimensionScore[] })
 
                 <ChevronDown
                   className={cn(
-                    "order-1 size-3.5 shrink-0 text-ink-subtle transition-transform duration-200 sm:order-none",
+                    "order-1 size-3.5 shrink-0 text-ink-subtle transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] sm:order-none",
                     expanded && "rotate-180",
                   )}
                 />
               </button>
 
-              {expanded ? (
-                <div className="animate-fade-in bg-raised/70 px-5 pb-5 pt-1">
-                  <p className="max-w-3xl text-body leading-relaxed text-ink">
-                    {dimension.rationale}
-                  </p>
-                  {dimension.detail.length ? (
-                    <ul className="mt-3 space-y-1.5">
-                      {dimension.detail.map((line) => (
-                        <li
-                          key={line}
-                          className="text-body leading-relaxed text-ink-muted"
-                        >
-                          {line}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
-              ) : null}
+              {/*
+                The panel opens; it does not appear.
+
+                This was `animate-fade-in` on a plain conditional, so the
+                explanation faded in while every row below it jumped down by its
+                full height in a single frame. Fading the thing that arrives
+                while teleporting everything around it is the worst of both —
+                the reader's eye follows the fade and loses the row they were
+                reading. Height is the one property allowed to animate here,
+                because there is no transform that opens a box.
+
+                `EASE_SNAP` rather than the house curve: this answers a click,
+                and the symmetric curve spends its first 30ms going nowhere.
+              */}
+              <AnimatePresence initial={false}>
+                {expanded ? (
+                  <motion.div
+                    initial={reduced ? false : { height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                    transition={
+                      reduced
+                        ? { duration: 0 }
+                        : { duration: DURATION.fast, ease: EASE_SNAP }
+                    }
+                    className="overflow-hidden bg-raised/70"
+                  >
+                    <div className="px-5 pb-5 pt-1">
+                      <p className="max-w-3xl text-body leading-relaxed text-ink">
+                        {dimension.rationale}
+                      </p>
+                      {dimension.detail.length ? (
+                        <ul className="mt-3 space-y-1.5">
+                          {dimension.detail.map((line) => (
+                            <li
+                              key={line}
+                              className="text-body leading-relaxed text-ink-muted"
+                            >
+                              {line}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
             </li>
           );
         })}

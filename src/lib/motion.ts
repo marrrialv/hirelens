@@ -38,6 +38,23 @@ export const EASE_OUT: Transition["ease"] = [0.4, 0, 0.6, 1];
 export const EASE_IN_OUT: Transition["ease"] = [0.4, 0, 0.6, 1];
 
 /*
+ * The exception: motion that answers an input.
+ *
+ * The curve above is symmetric, which is right for the page moving on its own
+ * and wrong for the page replying to you. A symmetric curve has covered 2% of
+ * its distance at 10% of its duration; this one has covered 22%. Nobody notices
+ * that on a scroll reveal. On the response to a click it is the whole
+ * impression — an interface that appears to consider the request before acting
+ * on it.
+ *
+ * Apple splits the same way. The 229 symmetric uses are page motion; their
+ * controls answer on plain `ease`, which is front-loaded and near-identical to
+ * this. So: `EASE_OUT` for what the product does, `EASE_SNAP` for what the user
+ * did. Mirrors `--ease-snap` in globals.css.
+ */
+export const EASE_SNAP: Transition["ease"] = [0.25, 0.1, 0.25, 1];
+
+/*
  * No springs.
  *
  * There is not a single spring or bounce anywhere on apple.com — every

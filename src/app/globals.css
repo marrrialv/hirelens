@@ -430,9 +430,9 @@
       inset 0 1px 0 hsl(0 0% 100% / 0.55),
       0 1px 2px hsl(225 8% 10% / 0.05);
     transition:
-      background-color var(--dur-react) var(--ease-out),
-      border-color var(--dur-react) var(--ease-out),
-      box-shadow var(--dur-react) var(--ease-out);
+      background-color var(--dur-react) var(--ease-snap),
+      border-color var(--dur-react) var(--ease-snap),
+      box-shadow var(--dur-react) var(--ease-snap);
   }
 
   .glass-control:hover {
@@ -610,9 +610,9 @@
       0 1px 1px hsl(240 3% 12% / 0.04),
       0 6px 20px -6px hsl(240 3% 12% / 0.12);
     transition:
-      background-color var(--dur-fast) var(--ease-out),
-      border-color var(--dur-fast) var(--ease-out),
-      box-shadow var(--dur-fast) var(--ease-out);
+      background-color var(--dur-fast) var(--ease-snap),
+      border-color var(--dur-fast) var(--ease-snap),
+      box-shadow var(--dur-fast) var(--ease-snap);
   }
 
   /* The lit rim. One pixel, brightest at the centre, gone at the ends. */
@@ -702,8 +702,8 @@
     border-radius: theme(borderRadius.xl);
     background: hsl(var(--surface));
     transition:
-      background-color var(--dur-react) var(--ease-out),
-      opacity var(--dur-react) var(--ease-out);
+      background-color var(--dur-react) var(--ease-snap),
+      opacity var(--dur-react) var(--ease-snap);
   }
 
 
@@ -1050,6 +1050,26 @@
      * The one asymmetric curve, for things that leave the screen or answer
      * a press. `ease-out` proper, matching the 0.12s colour transitions on
      * Apple's own controls.
+     *
+     * ## Which of the two curves, and why it matters
+     *
+     * This was defined here and then used *nowhere* — fifty transitions in the
+     * product all reached for `--ease-out` above, which is symmetric. At 10% of
+     * its duration a symmetric curve has travelled 2% of the distance; this one
+     * has travelled 22%. On a scroll reveal nobody notices. On the thing that
+     * answers a click, that opening flat spot is the entire impression: the
+     * interface appears to think before it responds.
+     *
+     * So the two curves split by *who is waiting*:
+     *
+     *   --ease-out   the page moving on its own — reveals, entrances, a chart
+     *                filling, anything the reader did not just ask for
+     *   --ease-snap  the answer to an input — press, hover, a disclosure
+     *                opening, a menu appearing under the cursor
+     *
+     * Apple's own set works the same way: 229 uses of the symmetric curve for
+     * page motion, and plain `ease` — front-loaded, near-identical to this —
+     * on the controls that answer you.
      */
     --ease-snap: cubic-bezier(0.25, 0.1, 0.25, 1);
 

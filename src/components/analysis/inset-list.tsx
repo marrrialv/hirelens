@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { DURATION, EASE_SNAP } from "@/lib/motion";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -154,7 +155,7 @@ export function InsetRow({
             animate={{ height: "auto", opacity: 1 }}
             exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
             transition={
-              reduced ? { duration: 0 } : { duration: 0.28, ease: [0.4, 0, 0.6, 1] }
+              reduced ? { duration: 0 } : { duration: DURATION.fast, ease: EASE_SNAP }
             }
             className="overflow-hidden"
           >

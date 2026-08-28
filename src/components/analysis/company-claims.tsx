@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { DURATION, EASE_SNAP } from "@/lib/motion";
 import { Badge, FilterPill } from "@/components/ui/primitives";
 import type { CompanyClaim } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -108,7 +109,7 @@ export function CompanyClaims({ groups }: { groups: ClaimGroup[] }) {
                       transition={
                         reduced
                           ? { duration: 0 }
-                          : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
+                          : { duration: DURATION.fast, ease: EASE_SNAP }
                       }
                       className="flex gap-3 py-3.5"
                     >

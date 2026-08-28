@@ -35,6 +35,32 @@ const config: Config = {
     },
     extend: {
       /*
+       * A bare `transition-colors` is an interaction response, so it gets the
+       * interaction curve.
+       *
+       * Thirty-four elements in the app were written as plain `transition-colors`
+       * with no duration or easing, which is not "no opinion" — it silently
+       * resolves to Tailwind's defaults, `150ms cubic-bezier(0.4, 0, 0.2, 1)`.
+       * That is a third curve, unmanaged, sitting on most of the hover states in
+       * the product while `globals.css` carefully documented two others.
+       *
+       * Rewriting all thirty-four would fix today and drift again next week,
+       * because the untokenised form is the one people naturally type. Moving
+       * the default is the fix that holds: bare `transition-*` now *is* the
+       * house interaction response, and anything that needs the slower page
+       * curve still asks for it explicitly with `ease-[var(--ease-out)]`.
+       *
+       * 120ms because these are colour changes answering a cursor, matching the
+       * 0.12s Apple uses on its own controls.
+       */
+      transitionTimingFunction: {
+        DEFAULT: "var(--ease-snap)",
+      },
+      transitionDuration: {
+        DEFAULT: "var(--dur-react)",
+      },
+
+      /*
        * The type scale, rebuilt on Apple's optical tracking curve.
        *
        * ## The one thing that matters most

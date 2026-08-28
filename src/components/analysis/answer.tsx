@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
+import { DURATION, EASE_OUT } from "@/lib/motion";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import type { DimensionScore } from "@/lib/types";
 import { BAND_LABEL, type ScoreBand } from "@/lib/types";
@@ -139,8 +140,8 @@ function Contribution({
                 initial={reduced ? false : { height: 0 }}
                 animate={{ height: `${Math.max(3, dimension.score)}%` }}
                 transition={{
-                  duration: 0.62,
-                  ease: [0.4, 0, 0.6, 1],
+                  duration: DURATION.deliberate,
+                  ease: EASE_OUT,
                   delay: reduced ? 0 : 0.08 + i * 0.045,
                 }}
               />
