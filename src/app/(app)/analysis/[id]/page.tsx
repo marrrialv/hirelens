@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, ChevronRight, TriangleAlert } from "lucide-react";
+import { ChevronRight, TriangleAlert } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { findAnalysis } from "@/lib/db/store";
-import { Button } from "@/components/ui/button";
 import { Section } from "@/components/analysis/answer";
 import { VerdictPanels } from "@/components/analysis/verdict-panels";
 import { StrengthsAndMap } from "@/components/analysis/strengths";
@@ -12,6 +11,8 @@ import { Problems } from "@/components/analysis/problems";
 import { ImpactPlan } from "@/components/analysis/impact-plan";
 import { ScoreComposition } from "@/components/analysis/score-composition";
 import { ScoreBreakdown } from "@/components/analysis/score-breakdown";
+import { NextActionInline } from "@/components/app/next-action";
+import { analysisAction } from "@/lib/next-action";
 import { Reveal } from "@/components/motion/reveal";
 import { countOf } from "@/lib/utils";
 import {
@@ -128,21 +129,15 @@ export default async function AnalysisPage({
         thresholdPercentile={analysis.positioning.thresholdPercentile}
         summary={summary}
         signals={signals}
-        actions={
-          <>
-            <Button asChild size="lg">
-              <Link href={`/analysis/${analysis.id}/cv`}>
-                Improve my CV
-                <ArrowRight />
-              </Link>
-            </Button>
-            <Button asChild size="lg" variant="secondary">
-              <Link href={`/analysis/${analysis.id}/interview`}>
-                Prepare for interview
-              </Link>
-            </Button>
-          </>
-        }
+        /*
+          One recommendation, derived, instead of two static buttons.
+
+          "Improve my CV" and "Prepare for interview" sat here side by side at
+          the same weight on every analysis ever produced — the same pair
+          whether ten points were recoverable or none. Two equal buttons is a
+          question, and this page has just spent a screen answering one.
+        */
+        actions={<NextActionInline action={analysisAction(analysis)} />}
       />
 
       {/*

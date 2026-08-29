@@ -4,10 +4,13 @@ import { ArrowRight, Plus } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import {
   findAnalysis,
+  listAnalyses,
   listApplications,
   recurringGaps,
   searchStats,
 } from "@/lib/db/store";
+import { NextActionPanel } from "@/components/app/next-action";
+import { dashboardAction } from "@/lib/next-action";
 import { buildDiagnostic } from "@/lib/analysis/diagnostic";
 import { Button } from "@/components/ui/button";
 import {
@@ -113,10 +116,11 @@ async function attentionItem(
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  const [applications, stats, gaps] = await Promise.all([
+  const [applications, stats, gaps, analyses] = await Promise.all([
     listApplications(user.id),
     searchStats(user.id),
     recurringGaps(user.id),
+    listAnalyses(user.id),
   ]);
 
   const firstName = user.name.split(/\s+/)[0];
@@ -168,6 +172,20 @@ export default async function DashboardPage() {
         trend is the same average drawn over the sequence it came from, which is
         the difference between a number and a bearing.
       */}
+      {/*
+        The recommendation, before the numbers.
+
+        The dashboard opened with four figures and a "Analyze a job" button in
+        the corner — the same button on every visit, regardless of whether the
+        user had an unfinished application worth thirty points. A dashboard
+        should answer "what should I do now?" before it answers "how am I
+        doing?", because the second question is only interesting if the first
+        one has an answer.
+      */}
+      <section className="mt-8">
+        <NextActionPanel action={dashboardAction(user, analyses, applications)} />
+      </section>
+
       <section className="mt-10">
         <SearchOverview stats={stats} />
       </section>

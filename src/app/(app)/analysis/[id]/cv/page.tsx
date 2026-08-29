@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { NextActionPanel } from "@/components/app/next-action";
+import { cvAction } from "@/lib/next-action";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Info } from "lucide-react";
@@ -257,6 +259,14 @@ export default async function CvOptimisationPage({
       ) : (
         <CvSuggestions suggestions={changed} />
       )}
+
+      {/*
+        The page ended on a caveat. Someone who has just rewritten four bullets
+        has an obvious next move — re-run the analysis, because the score on the
+        previous screen was measured against the CV as it was — and the product
+        was leaving them to work that out.
+      */}
+      <NextActionPanel action={cvAction(analysis)} eyebrow="When you have made the edits" />
 
       <Caveat>
         Rewrites are suggestions against this listing only. A line that helps

@@ -6,6 +6,8 @@ import { requireUser } from "@/lib/auth/session";
 import { findAnalysis } from "@/lib/db/store";
 import { Button } from "@/components/ui/button";
 import { Card, SectionHeading } from "@/components/ui/primitives";
+import { NextActionPanel } from "@/components/app/next-action";
+import { interviewPrepAction } from "@/lib/next-action";
 import { QuestionBrowser } from "@/components/interview/question-browser";
 
 export const metadata: Metadata = { title: "Your interview" };
@@ -30,14 +32,17 @@ export default async function InterviewPrepPage({
       <SectionHeading
         title="Your interview"
         description={`Questions derived from this listing, ${analysis.job.company}, and your CV — with the reason each is likely to come up and the strongest thing you have to answer it with.`}
-        action={
-          <Button asChild>
-            <Link href={`/interview/${analysis.id}`}>
-              <Mic />
-              Start simulator
-            </Link>
-          </Button>
-        }
+      />
+
+      {/*
+        "Start simulator" sat in the heading corner as a bare button, at the same
+        weight as a page title, saying nothing about what it costs or produces.
+        The recommendation now states both — how many questions, drawn from
+        what, roughly how long — and the alternatives sit below it as links.
+      */}
+      <NextActionPanel
+        action={interviewPrepAction(analysis, isPro)}
+        eyebrow="What to do now"
       />
 
       <QuestionBrowser

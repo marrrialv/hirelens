@@ -579,14 +579,40 @@ function SessionDebriefPanel({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap gap-3 p-6">
-        <Button asChild variant="secondary">
-          <Link href={`/analysis/${analysisId}/interview`}>Back to interview prep</Link>
-        </Button>
-        <Button variant="ghost" onClick={onRestart}>
-          <RotateCcw />
-          Run it again
-        </Button>
+      {/*
+        The recommendation, not two equal exits.
+
+        This was "Back to interview prep" and "Run it again" at the same weight
+        — a session that had just identified the exact question that went worst
+        offering, as its parting advice, a choice between leaving and starting
+        over. The weakest answer is named, because "practise more" is not an
+        instruction and the debrief already knows which one it was.
+      */}
+      <div className="p-6">
+        <p className="microlabel">What to do now</p>
+        <p className="mt-2 text-lead leading-relaxed text-ink">
+          {debrief.weakest
+            ? `“${debrief.weakest.question.slice(0, 90)}${debrief.weakest.question.length > 90 ? "…" : ""}” scored ${debrief.weakest.score}. Redoing one answer moves more than running the whole set again.`
+            : "Nothing scored badly enough to single out. A second pass under time pressure is the next useful thing."}
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Button onClick={onRestart}>
+            <RotateCcw />
+            {debrief.weakest ? "Practise your weakest answer" : "Run the set again"}
+          </Button>
+          <Link
+            href={`/analysis/${analysisId}/cv`}
+            className="focus-ring inline-flex min-h-11 items-center rounded text-body text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline sm:min-h-0"
+          >
+            Improve the CV instead
+          </Link>
+          <Link
+            href={`/analysis/${analysisId}`}
+            className="focus-ring inline-flex min-h-11 items-center rounded text-body text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline sm:min-h-0"
+          >
+            Back to the result
+          </Link>
+        </div>
       </div>
     </div>
   );

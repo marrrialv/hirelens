@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { NextActionPanel } from "@/components/app/next-action";
+import { applicationAction } from "@/lib/next-action";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink, FileText, Mic, Target } from "lucide-react";
@@ -86,7 +88,19 @@ export default async function ApplicationDetailPage({
         </div>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)] lg:items-start">
+      {/*
+        What this application needs, by where it has got to.
+
+        The page opened straight into stage controls — bookkeeping — with eight
+        links and buttons of roughly equal weight below it and no view on which
+        of them mattered. A saved application and one at final stage need
+        completely different things, and the page knew the stage all along.
+      */}
+      <div className="mt-8">
+        <NextActionPanel action={applicationAction(application, analysis ?? null)} />
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)] lg:items-start">
         <div className="space-y-6">
           <ApplicationControls
             application={application}
