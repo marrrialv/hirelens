@@ -599,6 +599,31 @@ function detectCompany(
    * bare city name carries no signal that says otherwise. Taking the
    * unambiguous line first removes the guess entirely.
    */
+  /*
+   * ...but positive evidence outranks position.
+   *
+   * The reasoning above is right that a bare line often beats a split one, and
+   * wrong that it always does. "Staff Platform Engineer - Acme Robotics" over
+   * "Berlin" returned **Berlin**: the city is a standalone line, it is not
+   * caught by `looksLikeLocation` (which needs a state code, a work mode or a
+   * country to fire, and a bare city name has none of them), so it won the
+   * order and the real employer one line above was never reached.
+   *
+   * A city list would be a losing game. What separates the two cases is that
+   * "Acme Robotics" carries an organisation head-noun and "Berlin" does not —
+   * so a header segment with actual company evidence is taken first, and the
+   * positional rule keeps everything it was right about.
+   */
+  for (const line of head) {
+    if (!HEADER_SEPARATOR.test(line)) continue;
+    if (/^[A-Za-z ]{3,20}:\s/.test(line)) continue;
+    const segment = line
+      .split(HEADER_SEPARATOR)
+      .map((part) => part.trim())
+      .find((part) => looksLikeCompany(part, title) && namesAnEmployer(part, text));
+    if (segment) return { company: clean(segment), confidence: "named" };
+  }
+
   const standalone = head.find(
     (line) => !HEADER_SEPARATOR.test(line) && looksLikeCompany(line, title),
   );

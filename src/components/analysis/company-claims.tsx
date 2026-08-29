@@ -27,7 +27,21 @@ import { cn } from "@/lib/utils";
  * says so plainly instead of rendering a blank column.
  */
 
-type Basis = "all" | "observed" | "inferred";
+type Basis = "all" | "observed" | "inferred" | "estimated";
+
+/*
+ * The three words the reader actually needs.
+ *
+ * "Observed" and "Inferred" were the internal field values leaking into the
+ * interface. FACT / INFERENCE / ESTIMATE says the same thing in the vocabulary
+ * a candidate already reasons in, and makes the middle tier legible: the
+ * evidence is real, the conclusion drawn from it is ours.
+ */
+const BASIS_LABEL: Record<"observed" | "inferred" | "estimated", string> = {
+  observed: "Fact",
+  inferred: "Inference",
+  estimated: "Estimate",
+};
 
 export interface ClaimGroup {
   title: string;
@@ -44,14 +58,13 @@ export function CompanyClaims({ groups }: { groups: ClaimGroup[] }) {
     () => ({
       all: all.length,
       observed: all.filter((c) => c.basis === "observed").length,
-      inferred: all.filter((c) => c.basis !== "observed").length,
+      inferred: all.filter((c) => c.basis === "inferred").length,
+      estimated: all.filter((c) => c.basis === "estimated").length,
     }),
     [all],
   );
 
-  const matches = (claim: CompanyClaim) =>
-    basis === "all" ||
-    (basis === "observed" ? claim.basis === "observed" : claim.basis !== "observed");
+  const matches = (claim: CompanyClaim) => basis === "all" || claim.basis === basis;
 
   const visible = groups
     .map((g) => ({ ...g, claims: g.claims.filter(matches) }))
@@ -63,8 +76,9 @@ export function CompanyClaims({ groups }: { groups: ClaimGroup[] }) {
         {(
           [
             ["all", "Everything"],
-            ["observed", "Observed only"],
-            ["inferred", "Inferred only"],
+            ["observed", "Facts only"],
+            ["inferred", "Inferences"],
+            ["estimated", "Estimates"],
           ] as const
         ).map(([key, label]) => {
           return (
@@ -83,9 +97,8 @@ export function CompanyClaims({ groups }: { groups: ClaimGroup[] }) {
 
       {visible.length === 0 ? (
         <p className="text-body leading-relaxed text-ink-muted">
-          Nothing in this analysis is{" "}
-          {basis === "observed" ? "traceable to public material" : "inferred"} — every
-          claim here is {basis === "observed" ? "inferred from the listing" : "sourced"}.
+          Nothing here is {BASIS_LABEL[basis as "observed" | "inferred" | "estimated"].toLowerCase()}-level. Everything this
+          analysis holds about the employer sits in the other tiers.
         </p>
       ) : (
         <div className="space-y-10">
@@ -117,7 +130,7 @@ export function CompanyClaims({ groups }: { groups: ClaimGroup[] }) {
                         tone={claim.basis === "observed" ? "accent" : "outline"}
                         className="mt-0.5 h-fit shrink-0"
                       >
-                        {claim.basis === "observed" ? "Observed" : "Inferred"}
+                        {BASIS_LABEL[claim.basis]}
                       </Badge>
                       <div className="min-w-0">
                         <p className="text-body leading-relaxed text-ink">

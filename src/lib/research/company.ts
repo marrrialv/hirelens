@@ -89,7 +89,14 @@ const KNOWN_COMPANIES: CompanyRecord[] = [
       "How the team balances shipping speed against correctness in a money-movement path",
     ],
     watchOuts: [
-      "Interview processes at companies of this size are typically multi-stage; plan for several weeks end to end.",
+      /*
+       * "Interview processes at companies of this size are typically
+       * multi-stage; plan for several weeks end to end" used to be the first
+       * line here. It is true of essentially every employer above fifty people,
+       * so it told a candidate nothing about *this* one — filler that made the
+       * section look researched while carrying no information. The remaining
+       * line is specific enough to change what someone writes.
+       */
       "A strong general backend CV can still read as generic here if it does not show correctness-critical work.",
     ],
   },

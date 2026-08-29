@@ -446,7 +446,25 @@ export interface Positioning {
  * claims are a reading of the listing or of public positioning. The UI renders
  * the two differently and never presents an inference as a fact.
  */
-export type EvidenceKind = "observed" | "inferred";
+/**
+ * Three tiers, and the difference between them is what the reader is entitled
+ * to do with the claim.
+ *
+ * - `observed` — **FACT.** Countable or quotable. Either it is written in a
+ *   listing we parsed, or it is a figure we computed from listings the user has
+ *   analysed, with the denominator shown. A reader can check it.
+ * - `inferred` — **INFERENCE.** Our reading of that evidence. The evidence is
+ *   real; the conclusion drawn from it is ours and could be wrong.
+ * - `estimated` — **ESTIMATE.** Modelled, with no direct evidence behind this
+ *   particular number. Rare by design, and never used for anything that reads
+ *   as a hiring statistic.
+ *
+ * `estimated` was added when the company section started reporting counts: once
+ * some claims became arithmetic over a real corpus, lumping them in with
+ * readings of a single listing under one "observed" label understated the first
+ * and overstated the second.
+ */
+export type EvidenceKind = "observed" | "inferred" | "estimated";
 
 export interface CompanyClaim {
   text: string;

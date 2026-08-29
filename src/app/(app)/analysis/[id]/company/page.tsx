@@ -2,13 +2,93 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ChevronDown, ExternalLink, Info } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
-import { findAnalysis } from "@/lib/db/store";
+import { findAnalysis, listAnalyses } from "@/lib/db/store";
 import { Badge, Card, Caveat, Note, SectionHeading } from "@/components/ui/primitives";
 import { Reveal } from "@/components/motion/reveal";
 import { CompanyClaims } from "@/components/analysis/company-claims";
 import { hiringProfile } from "@/lib/research/company";
+import {
+  buildPatterns,
+  describePatterns,
+  type CompanyPatterns,
+} from "@/lib/research/patterns";
+import { UNKNOWN_COMPANY } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Inside the company" };
+
+/**
+ * Counted patterns, with the arithmetic on the page.
+ *
+ * Everything here is a FACT tier claim in the strict sense the type demands:
+ * each number is a count over listings the user has analysed, and the
+ * denominator is shown beside it so the claim is checkable against their own
+ * account rather than taken on trust.
+ */
+function PatternPanel({ patterns }: { patterns: CompanyPatterns }) {
+  const lines = describePatterns(patterns);
+
+  return (
+    <div className="panel mt-6 divide-y divide-line/60 overflow-hidden">
+      <div className="px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-body font-semibold text-ink-strong">
+            {patterns.scope === "company"
+              ? `Across ${patterns.scopeLabel}`
+              : `Across roles like ${patterns.scopeLabel}`}
+          </p>
+          <Badge tone="accent">
+            Fact · counted from {patterns.corpus} listings
+          </Badge>
+        </div>
+        <p className="mt-1 text-caption leading-relaxed text-ink-muted">
+          {patterns.scope === "company"
+            ? "Every listing you have analysed from this employer, compared."
+            : "Every listing you have analysed for this kind of role, compared. Not the same employer — this is what the market keeps asking for."}
+        </p>
+      </div>
+
+      {patterns.recurring.length ? (
+        <div className="px-5 py-4">
+          <p className="microlabel mb-3">What keeps being asked for</p>
+          <ul className="space-y-2">
+            {patterns.recurring.map((entry) => (
+              <li key={entry.canonical} className="flex items-center gap-3">
+                <span className="min-w-0 flex-1 truncate text-body text-ink">
+                  {entry.label}
+                </span>
+                {entry.requiredIn === entry.count ? (
+                  <Badge tone="accent" className="shrink-0">
+                    Required every time
+                  </Badge>
+                ) : (
+                  <span className="shrink-0 text-caption text-ink-subtle">
+                    mandatory in {entry.requiredIn} of them
+                  </span>
+                )}
+                <span className="tabular w-12 shrink-0 text-right text-caption font-semibold text-ink">
+                  {entry.count}/{entry.of}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {lines.length ? (
+        <div className="px-5 py-4">
+          <p className="microlabel mb-2.5">What that means for this application</p>
+          <ul className="space-y-2">
+            {lines.map((line) => (
+              <li key={line} className="text-body leading-relaxed text-ink">
+                {line}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 export default async function CompanyPage({
   params,
@@ -23,13 +103,46 @@ export default async function CompanyPage({
   const intel = analysis.company;
   const profile = hiringProfile(analysis.job, intel);
 
+  /*
+   * The one thing here Google cannot supply: what recurs across the listings
+   * this person has actually run through the product. Excluding the current
+   * analysis would be wrong — it is one of the postings the pattern is over —
+   * but a corpus of one produces nothing, by design.
+   */
+  const patterns = buildPatterns(analysis.job, await listAnalyses(user.id));
+
   return (
     <div className="space-y-20">
       <section>
+        {/*
+          The heading says what this section is for, not what the company does.
+
+          `intel.summary` used to sit here — "Payments and financial
+          infrastructure company. Its products are primarily APIs consumed by
+          other developers." That is the company's own About page, a candidate
+          can get it from Google faster than they can open this tab, and it
+          arrived as unlabelled prose on the one screen whose entire premise is
+          that every claim carries its evidence tier.
+        */}
         <SectionHeading
           title="Inside the company"
-          description={intel.summary}
+          description="What could change how you apply or what you say in the room. Every claim below is labelled with what backs it."
         />
+
+        {patterns ? (
+          <PatternPanel patterns={patterns} />
+        ) : (
+          <Note
+            className="mt-5"
+            icon={<Info className="size-4" />}
+            title="Not enough listings yet to find a pattern."
+          >
+            Patterns need at least two listings to be real. Analyse another role
+            at {analysis.job.company === UNKNOWN_COMPANY ? "this employer" : analysis.job.company}{" "}
+            — or another job like this one — and this section will count what
+            recurs across them rather than describing one posting twice.
+          </Note>
+        )}
 
         {!intel.hasDeepResearch ? (
           <Note
