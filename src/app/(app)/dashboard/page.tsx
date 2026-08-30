@@ -10,6 +10,14 @@ import {
   searchStats,
 } from "@/lib/db/store";
 import { NextActionPanel } from "@/components/app/next-action";
+import { ProgressBand } from "@/components/app/progress-band";
+import { AttentionList } from "@/components/app/attention-list";
+import {
+  attentionRows,
+  improvementSignals,
+  trendStatement,
+  whereYouAre,
+} from "@/lib/progress";
 import { dashboardAction } from "@/lib/next-action";
 import { buildDiagnostic } from "@/lib/analysis/diagnostic";
 import { Button } from "@/components/ui/button";
@@ -125,6 +133,7 @@ export default async function DashboardPage() {
 
   const firstName = user.name.split(/\s+/)[0];
   const attention = await attentionItem(applications, user.id);
+  const needsAttention = attentionRows(applications, analyses);
 
   /*
    * One sentence, and it says the most useful true thing available.
@@ -186,8 +195,21 @@ export default async function DashboardPage() {
         <NextActionPanel action={dashboardAction(user, analyses, applications)} />
       </section>
 
+      {/*
+        Where you are and what has improved — not four numerals.
+
+        SearchOverview put Applications / Interviews / Offers / Avg. strength in
+        a band at the top. None of the four changes what the reader does next,
+        and the average was taken across listings that were never the same
+        question. The counts survive inside a sentence that says what they mean
+        together; the trend survives with its caveat attached.
+      */}
       <section className="mt-10">
-        <SearchOverview stats={stats} />
+        <ProgressBand
+          where={whereYouAre(applications, analyses)}
+          trend={trendStatement(stats.trend.map((point) => point.value))}
+          improvements={improvementSignals(analyses)}
+        />
       </section>
 
       {/*
@@ -199,14 +221,57 @@ export default async function DashboardPage() {
         hierarchy is carried by weight rather than by all six sections shouting
         at the same volume, which is what they used to do.
       */}
+      {/*
+        Three, ranked, each with its own action — then the single deepest
+        finding underneath.
+
+        This was one card. One application is too few to plan an evening
+        around, and the six below it were in creation order, which is the one
+        ordering guaranteed to carry no information about urgency.
+      */}
+      {needsAttention.length ? (
+        <section className="mt-16">
+          <SectionHeading
+            title="What needs you today"
+            description="Ranked by what is actually at stake — points still recoverable, or a stage with someone else's deadline on it."
+          />
+          <div className="mt-6">
+            <AttentionList rows={needsAttention} />
+          </div>
+        </section>
+      ) : null}
+
       {attention ? (
         <section className="mt-16">
           <SectionHeading
-            title="What needs your attention"
-            description="The finding most likely to be costing you, quoted from the listing and your CV."
+            title="The finding costing you most"
+            description="Quoted from the listing and your CV."
           />
           <div className="mt-6">
             <Attention item={attention} />
+          </div>
+        </section>
+      ) : null}
+
+      {/*
+        Promoted out of the analytics block at the bottom of the page.
+
+        "Gaps that keep coming back" answers "what should I work on today?" —
+        the one item on this page whose payoff is not confined to a single
+        application — and it was sitting below two charts under a heading that
+        began "How your search is going". Ranked by leverage, it belongs above
+        the list of individual applications, not beneath the reporting.
+      */}
+      {gaps.length ? (
+        <section className="mt-16">
+          <SectionHeading
+            title="Worth an evening, across every application"
+            description="Requirements more than one of your target roles asked for and your CV did not evidence. Closing one of these pays on all of them at once."
+          />
+          <div className="mt-6">
+            <Card className="p-6">
+              <RecurringGaps gaps={gaps} />
+            </Card>
           </div>
         </section>
       ) : null}
@@ -268,6 +333,17 @@ export default async function DashboardPage() {
           />
 
           <div className="mt-8 space-y-12">
+            {/*
+              The counts and the trend line, kept — moved rather than deleted.
+
+              They were the top of the page, which gave four status figures the
+              authority of the first thing read. As reporting they are fine, and
+              a chart of application strength over time genuinely belongs in a
+              section headed "how your search is going". What it does not belong
+              at is the top, above the one thing the reader has to do today.
+            */}
+            <SearchOverview stats={stats} />
+
             {applications.length >= 3 ? (
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
                 <Card className="p-6">
@@ -293,22 +369,6 @@ export default async function DashboardPage() {
                   <div className="mt-5">
                     <ScoreOutcome applications={applications} />
                   </div>
-                </Card>
-              </div>
-            ) : null}
-
-            {gaps.length ? (
-              <div>
-                <h3 className="text-body font-semibold text-ink-strong">
-                  Gaps that keep coming back
-                </h3>
-                <p className="mt-1 max-w-2xl text-caption leading-relaxed text-ink-muted">
-                  Requirements more than one of your target roles asked for and
-                  your CV did not evidence. This is where a weekend of effort
-                  pays across your whole search rather than one application.
-                </p>
-                <Card className="mt-5 p-6">
-                  <RecurringGaps gaps={gaps} />
                 </Card>
               </div>
             ) : null}
