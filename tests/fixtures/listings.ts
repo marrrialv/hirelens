@@ -256,6 +256,39 @@ Nice to have
   },
   {
     /*
+     * The same title-led shape, in an industry the vocabulary does not name.
+     *
+     * Found by walking the product as a new user: this reported "Unknown
+     * company" on the headline of the result page, because "Diagnostics" is not
+     * in ORG_HEAD and the employer is named only once, so neither the
+     * vocabulary nor corroboration could reach it. The failure was never about
+     * diagnostics — it was about relying on a list of industries to recognise
+     * an employer.
+     */
+    key: "title-led-unlisted-industry",
+    industry: "Healthcare",
+    seniority: "Senior",
+    expectedCompany: "Halewood Diagnostics",
+    mustInclude: ["Python", "PostgreSQL"],
+    mustExclude: ["NHS pathology labs"],
+    text: `Senior Backend Engineer - Halewood Diagnostics
+Manchester, hybrid
+
+We build the software behind NHS pathology labs.
+
+What we're looking for
+- 5+ years building production backend services
+- Strong Python
+- PostgreSQL and relational data modelling
+- REST API design
+- Docker and containerised deployment
+
+Nice to have
+- Kubernetes
+- Terraform`,
+  },
+  {
+    /*
      * The same shape, where the remainder is *not* an employer. Locks the
      * negative: whatever makes the fixture above work must not make this one
      * report "Cardiology Ward" as the hospital.

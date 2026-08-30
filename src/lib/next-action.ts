@@ -6,6 +6,37 @@ import type {
   User,
 } from "@/lib/types";
 import { countOf } from "@/lib/utils";
+import { buildFindings, summarise } from "@/lib/analysis/findings";
+
+/*
+ * One source for "what can I recover here".
+ *
+ * The dashboard summed `analysis.improvements[].delta` and the analysis page
+ * showed `summarise().recoverable`. On a real walkthrough those produced 3 and
+ * 5 for the same application — the findings module builds a remedy for rows the
+ * improvements list does not cover — so the dashboard said "nothing meaningful
+ * left to recover" directly beneath a header saying one change was worth more
+ * than the rest. Both numbers were defensible; having two was not.
+ */
+function recoverableFor(analysis: AnalysisResult): number {
+  /*
+   * Falls back rather than throwing.
+   *
+   * `buildFindings` walks `skillRows`, and this is called on every stored
+   * analysis the dashboard loads — including records written by older schema
+   * versions. A dashboard that throws because one saved analysis predates a
+   * field is a worse outcome than a slightly less precise number on that one
+   * row, so the improvements sum stands in where the richer view cannot build.
+   */
+  try {
+    return summarise(analysis, buildFindings(analysis)).recoverable;
+  } catch {
+    return (analysis.improvements ?? []).reduce(
+      (total, improvement) => total + improvement.delta,
+      0,
+    );
+  }
+}
 
 /**
  * The one thing to do next.
@@ -67,10 +98,11 @@ function saidAloud(minutes: number): string {
  * your existing applications deserves the next hour.
  */
 export function dashboardAction(
-  user: Pick<User, "cv">,
+  user: Pick<User, "cv" | "plan">,
   analyses: AnalysisResult[],
   applications: Application[],
 ): NextAction {
+  const isPro = user.plan === "pro";
   if (!user.cv) {
     return {
       label: "Add your CV",
@@ -111,19 +143,26 @@ export function dashboardAction(
     )
     .map((entry) => ({
       ...entry,
-      recoverable: entry.analysis.improvements.reduce(
-        (total, improvement) => total + improvement.delta,
-        0,
-      ),
+      recoverable: recoverableFor(entry.analysis),
     }))
     .sort((a, b) => b.recoverable - a.recoverable);
 
   const best = candidates[0];
 
   if (best && best.recoverable >= 4) {
+    /*
+     * The CV rewrite page is Pro-gated, so a free account sent there meets a
+     * wall where it was promised points. The finding itself is on the analysis
+     * page and open to everyone, so that is where a free reader is pointed —
+     * same recommendation, a door that opens.
+     */
     return {
-      label: `Improve your ${best.analysis.job.company} application`,
-      href: `/analysis/${best.analysis.id}/cv`,
+      label: isPro
+        ? `Improve your ${best.analysis.job.company} application`
+        : `See what is costing your ${best.analysis.job.company} application`,
+      href: isPro
+        ? `/analysis/${best.analysis.id}/cv`
+        : `/analysis/${best.analysis.id}`,
       because: `${countOf(best.recoverable, "point")} are recoverable there — more than on anything else you are tracking.`,
       alternatives: [
         { label: "Analyse another job", href: "/analyze" },
@@ -163,12 +202,40 @@ export function dashboardAction(
  * destination and "Add Kubernetes to your Northwind role — 8 points, 15
  * minutes" is an instruction.
  */
-export function analysisAction(analysis: AnalysisResult): NextAction {
+export function analysisAction(
+  analysis: AnalysisResult,
+  isPro = true,
+): NextAction {
   const top = analysis.improvements[0];
-  const recoverable = analysis.improvements.reduce(
-    (total, improvement) => total + improvement.delta,
-    0,
-  );
+  const recoverable = recoverableFor(analysis);
+
+  /*
+   * A recommendation must not lead to a wall.
+   *
+   * Walked through as a new free account: the primary action on the result page
+   * read "Fix your highest-impact gap", and the page it opened said "CV
+   * optimisation is a Pro feature". The product had just named the change, its
+   * value and its cost in minutes — and then charged for the door.
+   *
+   * The gate itself is fine; leading with it is not. A free reader already has
+   * the fix in prose on the analysis page, and the interview questions are
+   * genuinely open to them, so that is what the recommendation points at. The
+   * rewrite stays available as a plainly-labelled alternative rather than as
+   * the main road.
+   */
+  if (!isPro) {
+    return {
+      label: "Prepare for the interview",
+      href: `/analysis/${analysis.id}/interview`,
+      because: top
+        ? `The fix worth most here — ${top.title.charAt(0).toLowerCase()}${top.title.slice(1)} — is written out in full further down this page. The interview questions are the other half, and they are ready now.`
+        : "The interview questions for this listing are ready, drawn from its own requirements.",
+      alternatives: [
+        { label: "Line-by-line CV rewrites (Pro)", href: `/analysis/${analysis.id}/cv` },
+        { label: "What we know about them", href: `/analysis/${analysis.id}/company` },
+      ],
+    };
+  }
 
   if (top && top.delta > 0) {
     return {

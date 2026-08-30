@@ -504,7 +504,35 @@ function namesAnEmployer(fragment: string, text: string): boolean {
 
   const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const mentions = text.match(new RegExp(String.raw`\b${escaped}\b`, "gi"));
-  return (mentions?.length ?? 0) >= 2;
+  if ((mentions?.length ?? 0) >= 2) return true;
+
+  /*
+   * A vocabulary cannot enumerate every industry, and this one did not need to.
+   *
+   * Walked through as a new user, "Senior Backend Engineer - Halewood
+   * Diagnostics" reported **Unknown company** — on the headline of the result
+   * page, for a listing that names its employer in the first line. The cause
+   * was that "diagnostics" is not in ORG_HEAD, and the company is named once so
+   * corroboration could not save it. Adding the word would fix that listing and
+   * leave the next industry to fail the same way.
+   *
+   * The structural signal is shape. By the time a fragment reaches here it has
+   * already survived `looksLikeCompany`: it is not a location, a section
+   * heading, a role word, a job title, an employment type, a pay band, a ward,
+   * a labelled field, or a sentence. A multi-word Title Case proper noun that
+   * clears all of that, sitting in the employer slot of a header, is an
+   * employer — whatever business it happens to be in.
+   *
+   * Two words minimum, because a single capitalised word in that position is
+   * usually a city, and cities are exactly what the positional rule below
+   * exists to avoid returning.
+   */
+  const words = value.split(/\s+/);
+  return (
+    words.length >= 2 &&
+    words.length <= 5 &&
+    words.every((word) => /^[A-Z0-9][\w&.'-]*$/.test(word) || /^(of|and|the|for)$/i.test(word))
+  );
 }
 
 /**

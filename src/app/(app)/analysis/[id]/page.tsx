@@ -137,7 +137,7 @@ export default async function AnalysisPage({
           whether ten points were recoverable or none. Two equal buttons is a
           question, and this page has just spent a screen answering one.
         */
-        actions={<NextActionInline action={analysisAction(analysis)} />}
+        actions={<NextActionInline action={analysisAction(analysis, user.plan === "pro")} />}
       />
 
       {/*
@@ -164,9 +164,19 @@ export default async function AnalysisPage({
                 ? "What's costing you"
                 : "Nothing is costing you"
           }
+          /*
+            Says what it counts.
+
+            This read "11 of 12 requirements" directly below a panel reading
+            "Requirements you address 4/12". Both figures were correct and they
+            answer different questions — one counts what the CV addresses at any
+            strength, the other counts what still has work in it — but stacked
+            on one page under bare labels they read as arithmetic that does not
+            add up. Naming the second one closes it.
+          */
           aside={
             ranked.length
-              ? `${ranked.length} of ${summary.requirements} requirements`
+              ? `${ranked.length} of ${summary.requirements} have something to fix`
               : undefined
           }
         >

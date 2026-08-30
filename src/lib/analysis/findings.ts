@@ -340,8 +340,12 @@ export function byEffort(findings: Finding[]): Finding[] {
 export interface FindingsSummary {
   total: number;
   required: number;
-  /** Requirements the CV evidences outright — the counterweight to the list. */
+  /** Requirements the CV addresses at any strength — the counterweight to the list. */
   evidenced: number;
+  /** Requirements the CV says nothing about at all. */
+  unevidenced: number;
+  /** Named in a skills list, with no role behind them. */
+  claimed: number;
   /** Every requirement the listing states. */
   requirements: number;
   /** Total modelled points across all findings with a remedy. */
@@ -368,7 +372,27 @@ export function summarise(analysis: AnalysisResult, findings: Finding[]): Findin
   return {
     total: findings.length,
     required: findings.filter((f) => f.required).length,
-    evidenced: analysis.skillRows.filter((row) => row.match === "strong").length,
+    /*
+     * Anything the CV actually says something about — not only perfect matches.
+     *
+     * This counted `match === "strong"` alone, and the result page renders it as
+     * "Requirements matched 1/12" with "11 fall short of what the listing asks
+     * for" underneath. Walked through as a new user with a real CV, that CV had
+     * Python evidenced strongly in a role, PostgreSQL evidenced partially,
+     * and Docker and REST APIs named in the skills list — four requirements the
+     * CV genuinely addresses, reported as one, on the most prominent number
+     * of the page.
+     *
+     * "Falls short" is not what a reader understands by a partial match, and it
+     * is certainly not what they understand by a skill they listed. The
+     * headline now counts evidence of any strength; `unevidenced` and `claimed`
+     * below carry the distinction the old single number was flattening.
+     */
+    evidenced: analysis.skillRows.filter((row) => row.match !== "missing").length,
+    /** Requirements the CV says nothing about at all. */
+    unevidenced: analysis.skillRows.filter((row) => row.match === "missing").length,
+    /** Named in a skills list, with no role behind them. */
+    claimed: analysis.skillRows.filter((row) => row.match === "needs-evidence").length,
     requirements: analysis.skillRows.length,
     recoverable,
     ceiling: Math.min(100, analysis.score + recoverable),

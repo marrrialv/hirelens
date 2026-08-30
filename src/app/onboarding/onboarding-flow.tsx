@@ -201,7 +201,7 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
                     });
                     // A beat, so the reader sees what was understood before the
                     // screen changes under them.
-                    setTimeout(() => setStep("job"), 900);
+                    setTimeout(() => setStep("job"), 1400);
                   }}
                 />
               </Card>
@@ -228,6 +228,38 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
                 listing says it wants, so paste the whole thing — requirements
                 included.
               </p>
+
+              {/*
+                Proof the CV was read, carried forward.
+
+                Step one showed what was parsed for 900ms and then advanced —
+                walked through as a new user, the file was accepted and the
+                screen changed, and there was no evidence anywhere that anything
+                had been understood. Nine hundred milliseconds is long enough to
+                notice a change, not to read three facts you were not yet
+                looking for.
+
+                Repeating it here costs one line, removes the dependency on
+                catching a transition, and answers the question a person
+                actually holds at this point: is it using my CV, and did it get
+                it right?
+              */}
+              {cvSummary ? (
+                <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-ink-muted">
+                  <Check className="size-3.5 shrink-0 text-positive" strokeWidth={3} />
+                  <span>
+                    Reading <span className="text-ink">{cvSummary.fileName}</span> —{" "}
+                    {cvSummary.totalYears} years of experience detected.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setStep("cv")}
+                    className="focus-ring rounded text-ink-subtle underline underline-offset-4 transition-colors hover:text-ink"
+                  >
+                    Use a different file
+                  </button>
+                </p>
+              ) : null}
 
               <Card className="mt-7 p-5">
                 <div className="flex gap-1 rounded-full border border-line bg-raised p-1">

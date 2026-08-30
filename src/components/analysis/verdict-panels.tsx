@@ -100,14 +100,37 @@ export function VerdictPanels({
         className="mt-12"
         items={[
           {
-            label: "Requirements matched",
+            label: "Requirements you address",
             value: (
               <>
                 {matched}
                 <span className="text-ink-subtle">/{summary.requirements}</span>
               </>
             ),
-            detail: `${summary.total} fall short of what the listing asks for`,
+            /*
+              Says what the remainder actually is.
+
+              This read "11 fall short of what the listing asks for" while the
+              CV named four of those requirements — two in roles, two in a
+              skills list. "Falls short" is not what a reader understands by a
+              partial match, and it is not what they understand by a skill they
+              listed. The two states are now counted separately, because they
+              need completely different work: one needs a rewrite, the other
+              needs experience.
+            */
+            detail: [
+              summary.unevidenced
+                ? `${summary.unevidenced} not in your CV at all`
+                : null,
+              // "2 claimed" beside "4/12" and "8 not in your CV" invites the
+              // reader to add three numbers that do not sum to twelve. The
+              // claimed ones are a subset of the four, so the phrasing says so.
+              summary.claimed
+                ? `${summary.claimed} of those ${summary.claimed === 1 ? "is a claim" : "are claims"} with no role behind ${summary.claimed === 1 ? "it" : "them"}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || "Every requirement has something behind it",
           },
           {
             label: "Biggest gap",

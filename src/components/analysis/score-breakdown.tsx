@@ -25,13 +25,18 @@ export function ScoreBreakdown({ dimensions }: { dimensions: DimensionScore[] })
        theme the moment the tokens moved. The header no longer carries a rule
        under it either; the padding below it already says where it ends. */
     <div className="panel overflow-hidden">
+      {/*
+        No heading of its own.
+
+        Both call sites nest this inside a `<details>` whose summary already
+        reads "How this score is calculated" — so opening it showed that
+        sentence twice, forty pixels apart, which reads as a rendering fault
+        rather than as structure. The one useful part of the old block was the
+        instruction, and that belongs on the rows it describes.
+      */}
       <div className="px-5 pb-1 pt-5">
-        <p className="text-body font-semibold text-ink-strong">
-          How this score is calculated
-        </p>
-        <p className="mt-0.5 text-body text-ink-muted">
-          Seven weighted dimensions. Select any row to see the reasoning behind
-          it.
+        <p className="text-body text-ink-muted">
+          Select any row to see the reasoning behind it.
         </p>
       </div>
 

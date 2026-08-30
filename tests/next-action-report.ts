@@ -58,10 +58,21 @@ function analysis(overrides: Partial<AnalysisResult> = {}): AnalysisResult {
     score: 62,
     job: { company: "Meridian Robotics", title: "Senior Backend Engineer" },
     improvements: [
-      { title: "Add PostgreSQL to your Northwind role", delta: 8, effortMinutes: 15 },
-      { title: "Quantify the migration bullet", delta: 4, effortMinutes: 10 },
+      { title: "Add PostgreSQL to your Northwind role", delta: 8, effortMinutes: 15, requirement: "postgresql", dimension: "skills", evidence: [] },
+      { title: "Quantify the migration bullet", delta: 4, effortMinutes: 10, requirement: "kafka", dimension: "skills", evidence: [] },
     ],
     interview: { questions: new Array(9).fill({}), questionsToAsk: [] },
+    /*
+     * `recoverableFor` summarises real findings, which are built by joining
+     * improvements onto these rows by canonical. Empty rows means zero
+     * recoverable, which silently changed what the dashboard recommended.
+     */
+    skillRows: [
+      { canonical: "postgresql", skill: "PostgreSQL", importance: "required", match: "needs-evidence", weight: 1 },
+      { canonical: "kafka", skill: "Kafka", importance: "required", match: "missing", weight: 1 },
+    ],
+    cvSuggestions: [],
+    positioning: { percentile: 50 },
     ...overrides,
   } as unknown as AnalysisResult;
 }
@@ -108,15 +119,15 @@ function main() {
   console.log("\nDashboard, by account state");
   console.log("-".repeat(78));
 
-  const noCv = dashboardAction({ cv: null }, [], []);
-  const noAnalyses = dashboardAction({ cv: {} as never }, [], []);
+  const noCv = dashboardAction({ cv: null, plan: "pro" as const }, [], []);
+  const noAnalyses = dashboardAction({ cv: {} as never, plan: "pro" as const }, [], []);
   const recoverable = dashboardAction(
-    { cv: {} as never },
+    { cv: {} as never, plan: "pro" as const },
     [analysis()],
     [application("saved")],
   );
   const interviewing = dashboardAction(
-    { cv: {} as never },
+    { cv: {} as never, plan: "pro" as const },
     [analysis({ improvements: [] })],
     [application("interview")],
   );
@@ -275,6 +286,36 @@ function main() {
     "stages do not all give the same answer",
     new Set(perStage.map((e) => e.action.label)).size >= 5,
     `${new Set(perStage.map((e) => e.action.label)).size} distinct`,
+  );
+
+  /* ------------------------------------------------ No paywalled leads --- */
+
+  console.log("\nFree accounts");
+  console.log("-".repeat(78));
+
+  const freeDash = dashboardAction(
+    { cv: {} as never, plan: "free" as const },
+    [analysis()],
+    [application("saved")],
+  );
+  const freeAnalysis = analysisAction(analysis(), false);
+  console.log(`   dashboard → ${freeDash.label} (${freeDash.href})`);
+  console.log(`   analysis  → ${freeAnalysis.label} (${freeAnalysis.href})`);
+
+  /*
+   * The CV rewrite page is Pro-gated. Walked through as a new free account,
+   * both surfaces led there as their primary action — the product named the
+   * fix, its value and its cost in minutes, then charged for the door.
+   */
+  check(
+    "a free account is never led to the Pro-gated rewrite page",
+    !freeDash.href.endsWith("/cv") && !freeAnalysis.href.endsWith("/cv"),
+    `${freeDash.href} | ${freeAnalysis.href}`,
+  );
+  check(
+    "the Pro route is still offered, and labelled as Pro",
+    freeAnalysis.alternatives.some((a) => /Pro/.test(a.label) && a.href.endsWith("/cv")),
+    freeAnalysis.alternatives.map((a) => a.label).join(" | "),
   );
 
   /* --------------------------------------------------- No cheerleading --- */
