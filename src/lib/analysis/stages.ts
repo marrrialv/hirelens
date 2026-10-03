@@ -56,7 +56,7 @@ export const ANALYSIS_STAGES: readonly StageDefinition[] = [
   {
     key: "match",
     label: "Matching your experience to each requirement",
-    detail: "Looking for a line in your CV that evidences each one.",
+    detail: "Looking for a line in your CV that proves each one.",
   },
   {
     key: "gaps",

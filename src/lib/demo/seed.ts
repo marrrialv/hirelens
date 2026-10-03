@@ -275,6 +275,7 @@ export async function buildDemoDatabase(): Promise<JsonDatabase> {
       text: DEMO_CV,
       parsed: parsedCv,
     },
+    linkedin: null,
   };
 
   // Two analyses so the comparison view has something real to say. Both run

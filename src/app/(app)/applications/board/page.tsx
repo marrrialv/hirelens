@@ -15,8 +15,9 @@ export default async function BoardPage() {
   const applications = await listApplications(user.id);
 
   return (
-    <div className="container py-12 sm:py-16">
+    <div className="container py-6 sm:py-12 lg:py-16">
       <PageHeader
+        eyebrow="Your search"
         title={<>Pipeline</>}
         description={<>Drag a card to move it, or use the arrows. Every move is recorded on
             the application&rsquo;s timeline.</>}

@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth/session";
 import { updateUser } from "@/lib/db/store";
+import type { PlanId } from "@/lib/types";
+import { PLAN_ORDER, planFor } from "@/lib/pricing";
 
 /**
  * Plan changes.
@@ -38,7 +40,7 @@ import { updateUser } from "@/lib/db/store";
 
 export interface PlanResult {
   ok: boolean;
-  plan: "free" | "pro";
+  plan: PlanId;
   error?: string;
 }
 
@@ -49,20 +51,21 @@ function selfServeProEnabled(): boolean {
   return process.env.NODE_ENV !== "production";
 }
 
-export async function setPlan(plan: "free" | "pro"): Promise<PlanResult> {
+export async function setPlan(plan: PlanId): Promise<PlanResult> {
   const user = await requireUser();
 
-  if (plan !== "free" && plan !== "pro") {
+  if (!PLAN_ORDER.includes(plan)) {
     return { ok: false, plan: user.plan, error: "Unknown plan." };
   }
 
   // The whole point of this function. An upgrade has to be paid for, and
   // nothing here can take a payment.
-  if (plan === "pro" && user.plan !== "pro" && !selfServeProEnabled()) {
+  const upgrade = PLAN_ORDER.indexOf(plan) > PLAN_ORDER.indexOf(user.plan);
+  if (upgrade && !selfServeProEnabled()) {
     return {
       ok: false,
       plan: user.plan,
-      error: "Pro isn't self-serve yet — get in touch and we'll set you up.",
+      error: `${planFor(plan).name} isn't self-serve yet — get in touch and we'll set you up.`,
     };
   }
 

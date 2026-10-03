@@ -3,46 +3,45 @@
 import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { AnimatedNumber } from "@/components/motion/animated-number";
-import {
-  ClaimVsShown,
-  EvidenceBasis,
-  KpiStrip,
-  Panel,
-  Panels,
-  PositionTrack,
-  RankedBars,
-} from "./panels";
+import { KpiStrip, Panel, Panels, PositionTrack } from "./panels";
 import type { AnalysisSignals, FindingsSummary } from "@/lib/analysis/findings";
 import { BAND_LABEL, type DimensionScore, type ScoreBand } from "@/lib/types";
 
 /**
- * The verdict, composed across the page rather than down it.
+ * Beat one: **where you stand.** Nothing else.
  *
- * ## The shape
+ * ## What this used to be, and why it was too much
  *
- *   the score, large              a KPI strip: four quantities
- *   ─────────────────────────────────────────────────────────
- *   where the points went    │    where this sits
- *   ─────────────────────────────────────────────────────────
- *   claimed vs demonstrated  │    what this listing weighs
+ * One component carrying the score, a four-figure KPI strip, and then four
+ * half-width panels in two rows: where the points went, where this sits,
+ * claimed versus demonstrated, and what the listing weighs. Six blocks before
+ * the reader reached a single finding.
  *
- * Three horizontal bands under one headline figure. Each band is a pair of
- * questions that are only meaningful next to each other — a score against the
- * requirements it came from, a distribution against a threshold, a claim
- * against its proof.
+ * Two of those six were saying things the page said again later, in better
+ * form:
  *
- * ## Why the score is still alone at the top
+ *   - **"Where the points went"** was a `RankedBars` list of the seven
+ *     dimensions. The same seven dimensions are the subject of the section
+ *     immediately below, drawn as a chart where *width is weight* — which
+ *     encodes the one thing the ranked list could not. The list was the worse
+ *     of two answers to the same question, printed first.
+ *   - **"Recoverable +5"** and **"Time to get there 40m"** were two of the four
+ *     KPIs. Both are restated, live and to the minute, by the impact plan
+ *     further down — where they are attached to the checkboxes that change
+ *     them. A static copy above the fold is a number the reader cannot act on
+ *     and will meet again.
  *
- * It is the answer, and an answer sharing a row with three other numbers is not
- * an answer, it is a metric. Everything below elaborates on it; nothing beside
- * it competes.
+ * So this beat now answers exactly one question and hands off. The score, the
+ * band, one sentence, the two figures that qualify the score itself, and where
+ * that score sits against the role. `signals.emphasis` and the claim/evidence
+ * split moved to the beats that explain and diagnose; they were never
+ * orientation.
  */
 export function VerdictPanels({
   score,
   band,
   ceiling,
   headline,
-  dimensions,
   percentile,
   thresholdPercentile,
   summary,
@@ -53,7 +52,8 @@ export function VerdictPanels({
   band: ScoreBand;
   ceiling: number;
   headline: React.ReactNode;
-  dimensions: DimensionScore[];
+  /** Retained for call-site compatibility; the composition chart owns these now. */
+  dimensions?: DimensionScore[];
   percentile: number;
   thresholdPercentile: number | null;
   summary: FindingsSummary;
@@ -61,14 +61,6 @@ export function VerdictPanels({
   actions?: React.ReactNode;
 }) {
   const reduced = useReducedMotion();
-  const gain = Math.max(0, ceiling - score);
-  const matched = summary.evidenced;
-  const hours = signals.minutesToCeiling / 60;
-
-  const ranked = React.useMemo(
-    () => [...dimensions].sort((a, b) => a.score - b.score),
-    [dimensions],
-  );
 
   return (
     <div>
@@ -79,7 +71,7 @@ export function VerdictPanels({
             <AnimatedNumber
               value={score}
               duration={reduced ? 0 : 0.9}
-              className="tabular display text-[clamp(4.5rem,12vw,7rem)] leading-[0.82] tracking-[-0.03em] text-ink-strong"
+              className="tabular display text-figure-lg text-ink-strong"
             />
             <span className="tabular ml-1.5 text-h2 font-normal text-ink-subtle">
               /100
@@ -95,91 +87,52 @@ export function VerdictPanels({
 
       {actions ? <div className="mt-8 flex flex-wrap gap-2.5">{actions}</div> : null}
 
-      {/* Four quantities, read as a set. */}
+      {/*
+        Two figures, not four.
+
+        These are the two that qualify the score *as a score*: how much of the
+        listing the CV speaks to at all, and which dimension dragged it down.
+        The other two — what is recoverable, and how long it would take — are
+        the subject of the impact plan, where they move.
+      */}
       <KpiStrip
         className="mt-12"
         items={[
           {
-            label: "Requirements you address",
+            label: "Things you cover",
             value: (
               <>
-                {matched}
+                {summary.evidenced}
                 <span className="text-ink-subtle">/{summary.requirements}</span>
               </>
             ),
-            /*
-              Says what the remainder actually is.
-
-              This read "11 fall short of what the listing asks for" while the
-              CV named four of those requirements — two in roles, two in a
-              skills list. "Falls short" is not what a reader understands by a
-              partial match, and it is not what they understand by a skill they
-              listed. The two states are now counted separately, because they
-              need completely different work: one needs a rewrite, the other
-              needs experience.
-            */
             detail: [
               summary.unevidenced
                 ? `${summary.unevidenced} not in your CV at all`
                 : null,
-              // "2 claimed" beside "4/12" and "8 not in your CV" invites the
-              // reader to add three numbers that do not sum to twelve. The
-              // claimed ones are a subset of the four, so the phrasing says so.
               summary.claimed
-                ? `${summary.claimed} of those ${summary.claimed === 1 ? "is a claim" : "are claims"} with no role behind ${summary.claimed === 1 ? "it" : "them"}`
+                ? `${summary.claimed} of those ${summary.claimed === 1 ? "sits" : "sit"} in your skills list with no job behind ${summary.claimed === 1 ? "it" : "them"}`
                 : null,
             ]
               .filter(Boolean)
-              .join(" · ") || "Every requirement has something behind it",
+              .join(" · ") || "Every one has something behind it",
           },
           {
             label: "Biggest gap",
             value: signals.weakest ? Math.round(signals.weakest.score) : "—",
             detail: signals.weakest
-              ? `${signals.weakest.label}, your lowest-scoring dimension`
+              ? `${signals.weakest.label} — your lowest-scoring part`
               : undefined,
             tone: "negative",
-          },
-          {
-            label: "Recoverable",
-            value: gain > 0 ? `+${gain}` : "0",
-            detail:
-              gain > 0
-                ? `would take this to ${ceiling} out of 100`
-                : "no modelled remedy on this application",
-            tone: gain > 0 ? "positive" : "default",
-          },
-          {
-            label: "Time to get there",
-            value:
-              signals.minutesToCeiling >= 60
-                ? `${Math.round(hours * 10) / 10}h`
-                : `${signals.minutesToCeiling}m`,
-            detail: "across every change with a modelled effect",
           },
         ]}
       />
 
-      {/* Where the points went, beside where this sits. */}
+      {/* Where this sits — full width, now that it is not sharing the row. */}
       <Panels className="mt-4">
         <Panel
-          label="Where the points went"
-          aside={
-            signals.strongest ? `Strongest: ${signals.strongest.label}` : undefined
-          }
-          footnote="Each dimension is scored out of 100 before weighting. The overall score weights them by how heavily this listing leans on each."
-        >
-          <RankedBars
-            items={ranked.map((dimension) => ({
-              label: dimension.label,
-              value: dimension.score,
-            }))}
-          />
-        </Panel>
-
-        <Panel
-          label="Where this sits"
-          footnote="A modelled distribution, not a measurement of real applicants — this product has no data on other people's applications."
+          label="How you compare"
+          footnote="Worked out from what this job asks for, not from other people. We have no information about anyone else who applied."
         >
           <PositionTrack
             percentile={percentile}
@@ -192,73 +145,29 @@ export function VerdictPanels({
               <p className="mt-2 text-body leading-relaxed text-ink">
                 Your CV shows{" "}
                 <span className="tabular text-ink-strong">{signals.years.has}</span>{" "}
-                years against the{" "}
+                years. This job asks for{" "}
                 <span className="tabular text-ink-strong">
                   {signals.years.wants}+
-                </span>{" "}
-                this listing asks for.
+                </span>
+                .
               </p>
             </div>
           ) : null}
         </Panel>
-      </Panels>
 
-      {/* Claim against proof, beside what the listing weighs. */}
-      <Panels className="mt-4">
-        <Panel
-          label="What your CV claims against what it shows"
-          footnote="A skills list is a claim; a line inside a dated role is evidence. Screening weights the two very differently, which is why this split is worth more than the total."
-        >
-          {signals.claimedOnly.count + signals.demonstrated.count > 0 ? (
-            <>
-              <ClaimVsShown
-                demonstrated={signals.demonstrated.count}
-                claimedOnly={signals.claimedOnly.count}
-              />
-              {signals.claimedOnly.items.length ? (
-                <p className="mt-5 text-caption leading-relaxed text-ink-muted">
-                  Claimed only:{" "}
-                  <span className="text-ink-strong">
-                    {signals.claimedOnly.items.slice(0, 4).join(", ")}
-                  </span>
-                  {signals.claimedOnly.items.length > 4
-                    ? ` and ${signals.claimedOnly.items.length - 4} more`
-                    : ""}
-                  .
-                </p>
-              ) : null}
-            </>
-          ) : (
-            <p className="text-body text-ink-muted">
-              Nothing in your CV is claimed without a role behind it.
-            </p>
-          )}
-        </Panel>
+        {/*
+          What the job weighs, kept beside where you sit.
 
+          It belongs here rather than three sections down because it qualifies
+          the *percentile*, not the findings: you are being placed against this
+          listing's priorities, and this is what those priorities are.
+        */}
         <Panel
-          label="What this listing weighs"
-          aside="By the engine's own weighting"
-          footnote={
-            signals.basis
-              ? undefined
-              : "Weights are derived from the listing's own structure — how many requirements it states in each area, and how strongly."
-          }
+          label="What this job cares about most"
+          aside="Worked out from the job"
+          footnote="Taken from the job itself — how many things it asks for in each area, and how firmly it asks."
         >
           <Weights items={signals.emphasis} reduced={Boolean(reduced)} />
-
-          {signals.basis && signals.basis.observed + signals.basis.inferred > 0 ? (
-            <div className="mt-7 border-t border-line/60 pt-5">
-              <p className="text-caption text-ink-subtle">
-                What the company findings rest on
-              </p>
-              <div className="mt-3">
-                <EvidenceBasis
-                  observed={signals.basis.observed}
-                  inferred={signals.basis.inferred}
-                />
-              </div>
-            </div>
-          ) : null}
         </Panel>
       </Panels>
     </div>
@@ -294,10 +203,12 @@ function Weights({
             className={shades[i % shades.length]}
             initial={reduced ? false : { width: 0 }}
             animate={{ width: `${(item.count / total) * 100}%` }}
+            // A bar arriving: front-loaded, and short enough that four of them
+            // staggered still finish inside half a second.
             transition={{
-              duration: 0.55,
-              ease: [0.4, 0, 0.6, 1],
-              delay: reduced ? 0 : i * 0.06,
+              duration: 0.42,
+              ease: [0.23, 1, 0.32, 1],
+              delay: reduced ? 0 : i * 0.05,
             }}
           />
         ))}

@@ -77,6 +77,7 @@ export async function signUp(
     plan: "free",
     profile: null,
     cv: null,
+    linkedin: null,
   };
 
   await insertUser(user);

@@ -89,6 +89,23 @@ export const LIMITS = {
   analyze: { max: 20, windowSeconds: 60 * 60 },
   cvUpload: { max: 20, windowSeconds: 60 * 60 },
   interviewAnswer: { max: 120, windowSeconds: 60 * 60 },
+  /*
+   * Capture is cheap — a database write, no model call — so it is generous
+   * compared with `analyze`. It is metered at all because it accepts up to a
+   * few hundred kilobytes of text per request, and because a runaway extension
+   * looping over tabs should hit a wall rather than fill someone's inbox.
+   */
+  extensionCapture: { max: 120, windowSeconds: 60 * 60 },
+  /*
+   * The code exchange is keyed by caller address, not by user: at the moment it
+   * runs there is no session, only a one-time code. Ten attempts an hour is far
+   * more than a real extension needs and far less than a useful guessing rate
+   * against a 256-bit code.
+   */
+  extensionExchange: { max: 10, windowSeconds: 60 * 60 },
+  /* Browser error reports. A page can send at most five; this is the ceiling
+     across pages for one address, so a broken tab cannot fill the log. */
+  clientError: { max: 30, windowSeconds: 60 * 60 },
 } as const satisfies Record<string, Limit>;
 
 export type LimitName = keyof typeof LIMITS;

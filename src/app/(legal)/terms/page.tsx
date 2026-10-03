@@ -62,7 +62,7 @@ export default function TermsPage() {
         </p>
         <p>
           Where the product shows your position against other candidates, those
-          candidates are modelled from the listing&rsquo;s own requirements. They
+          candidates are estimated from the listing&rsquo;s own requirements. They
           are not real applicants. We have no access to any company&rsquo;s
           applicant pool and hold no data on who anyone has hired.
         </p>
@@ -96,8 +96,8 @@ export default function TermsPage() {
           Re-reading an analysis you have already run never counts again.
         </p>
         <p>
-          <strong>Pro is not yet self-serve.</strong> We are still connecting a
-          payment provider, so Pro accounts are arranged by hand — write to us
+          <strong>Paid plans are not yet self-serve.</strong> We are still connecting a
+          payment provider, so Plus and Pro accounts are arranged by hand — write to us
           and we will set yours up. Nothing in the product will charge you, and
           no card details are collected anywhere. When paid subscriptions open,
           we will publish the billing and cancellation terms here before anyone

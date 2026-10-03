@@ -18,7 +18,7 @@ export default function NotFound() {
     <div className="flex min-h-screen flex-col">
       <MinimalHeader />
 
-      <main className="container flex flex-1 items-center py-20">
+      <main className="container flex flex-1 items-center pb-20 pt-28">
         <div className="max-w-lg">
           <p className="tabular text-body font-semibold text-ink-subtle">404</p>
           <h1 className="mt-3 display text-section text-ink-strong">

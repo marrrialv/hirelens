@@ -33,6 +33,29 @@ export interface ImprovementSignal {
   detail: string;
   /** Where to see it. */
   href: string | null;
+  /**
+   * The two scores, when this signal is a re-analysis of the same listing.
+   *
+   * The headline already contains both numbers in prose, and prose is what the
+   * screen reader and the no-JavaScript render should get. This exists so the
+   * *visual* rendering can do the one thing a sentence cannot: show the number
+   * travelling from the first to the second.
+   *
+   * It is the only moment in the product where the user changed something and
+   * the product can prove it — worth more than a line of text reporting it
+   * happened. Absent on signals that are not a score comparison, so the UI
+   * falls back to the sentence rather than inventing a movement.
+   */
+  rise?: { from: number; to: number };
+  /**
+   * The headline with the two figures taken out — "Your Stripe application".
+   *
+   * Needed because a UI that draws `rise` visually must not also print a
+   * sentence containing the same two numerals underneath it. The full
+   * `headline` stays as the accessible and pre-hydration text; this is what is
+   * shown beside the figures once they are being drawn.
+   */
+  subject?: string;
 }
 
 export interface AttentionRow {
@@ -98,8 +121,10 @@ export function improvementSignals(
   if (bestRise) {
     signals.push({
       headline: `Your ${bestRise.last.job.company} application went from ${bestRise.first.score} to ${bestRise.last.score}`,
-      detail: `Same listing, re-analysed after you changed the CV. That is ${countOf(bestRise.delta, "point")} you actually recovered, not a different job scoring differently.`,
+      detail: `The same job, checked again after you changed your CV. That is ${countOf(bestRise.delta, "point")} you really won back — not a different job giving a different score.`,
       href: `/analysis/${bestRise.last.id}`,
+      rise: { from: bestRise.first.score, to: bestRise.last.score },
+      subject: `Your ${bestRise.last.job.company} application`,
     });
 
     /*
@@ -163,7 +188,7 @@ export function trendStatement(
      */
     text:
       delta > 0
-        ? `Your last ${half} applications averaged ${mean(late)} against ${mean(early)} for your first ${half}. These are different listings, so this is not proof your CV got better — re-running an old analysis is what would show that.`
+        ? `Your last ${half} applications scored ${mean(late)} on average. Your first ${half} scored ${mean(early)}. But these are different jobs, so it does not prove your CV got better. To prove that, check an old job again.`
         : `Your last ${half} applications averaged ${mean(late)}, down from ${mean(early)}. Usually this means you have started aiming at harder roles rather than that anything got worse.`,
   };
 }
@@ -204,7 +229,7 @@ export function attentionRows(
         company: application.company,
         role: application.role,
         stage: application.stage,
-        reason: `At ${application.stage} stage. This is the only thing here with someone else's deadline on it.`,
+        reason: `You are at the ${application.stage} stage. This is the only one here where someone else is waiting on you.`,
         action: analysis
           ? { label: "Run a mock interview", href: `/interview/${analysis.id}` }
           : { label: "Open the application", href: `/applications/${application.id}` },
@@ -237,8 +262,8 @@ export function attentionRows(
           ? // Only the first character, or "Add Kubernetes" becomes
             // "add kubernetes" — the same acronym-flattening bug the analysis
             // engine's `lowerFirst` exists to avoid.
-            `${countOf(recoverable, "point")} recoverable and still unsent. Biggest: ${top.title.charAt(0).toLowerCase()}${top.title.slice(1)}.`
-          : `${countOf(recoverable, "point")} recoverable and still unsent.`,
+            `You can still win back ${countOf(recoverable, "point")} here, and you have not sent it yet. Start with “${top.title.replace(/[.:]+$/, "")}”.`
+          : `You can still win back ${countOf(recoverable, "point")} here, and you have not sent it yet.`,
         action: { label: "Close the gaps", href: `/analysis/${analysis.id}/cv` },
         urgency: 50 + Math.min(recoverable, 40),
       });
@@ -277,9 +302,9 @@ export function whereYouAre(
 
   const parts: string[] = [];
   parts.push(
-    `${countOf(live.length, "live application")} of ${applications.length} tracked`,
+    `${countOf(live.length, "live application")} out of ${applications.length}`,
   );
-  if (talking.length) parts.push(`${talking.length} in conversation`);
+  if (talking.length) parts.push(`${talking.length} at interview or later`);
   // Not `countOf` — it inflects the noun, and "14 still unsents" is what you
   // get when a pluraliser is handed an adjective phrase.
   if (unsent.length) parts.push(`${unsent.length} still unsent`);

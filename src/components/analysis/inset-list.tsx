@@ -182,9 +182,9 @@ export function StateDot({ tone }: { tone: "negative" | "caution" | "positive" }
       aria-hidden
       className={cn(
         "block size-[7px] rounded-full",
-        tone === "negative" && "bg-negative",
-        tone === "caution" && "bg-caution",
-        tone === "positive" && "bg-positive",
+        tone === "negative" && "bg-negative-fill",
+        tone === "caution" && "bg-caution-fill",
+        tone === "positive" && "bg-positive-fill",
       )}
     />
   );

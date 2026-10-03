@@ -11,12 +11,14 @@ import {
 import {
   ChevronDown,
   Columns2,
-  LayoutGrid,
+  House,
+  Inbox,
   Layers,
+  Plus,
+  UserRound,
   LogOut,
   MessageSquare,
   Settings,
-  Target,
   User as UserIcon,
 } from "lucide-react";
 import { Wordmark } from "@/components/marketing/chrome";
@@ -34,12 +36,32 @@ import { cn, initials } from "@/lib/utils";
  * forever. Profile and settings live in the account menu; five top-level items
  * is the point at which a nav stops being scannable.
  */
+/*
+ * Five destinations, with the one that creates something in the middle.
+ *
+ * The phone's tab bar is the iOS pattern: four tabs around a raised
+ * primary button, the way a camera or a compose action sits in the centre
+ * of the apps people already have. Analyze is that button here — it is the
+ * only action on the bar, everything else is a place. Compare moved into
+ * the account menu on phones (it is a desktop comparison table) and Profile
+ * took its tab, because a phone app's fifth tab is you.
+ */
 const LINKS = [
-  { href: "/dashboard", label: "Overview", icon: LayoutGrid },
+  { href: "/dashboard", label: "Home", icon: House },
   { href: "/applications", label: "Applications", icon: Layers },
-  { href: "/compare", label: "Compare", icon: Columns2 },
-  { href: "/analyze", label: "Analyze", icon: Target },
+  { href: "/analyze", label: "Analyze", icon: Plus, primary: true },
   { href: "/interview", label: "Interview", icon: MessageSquare },
+  { href: "/profile", label: "Profile", icon: UserRound },
+] as const;
+
+/* The desktop bar: places either side of the one action. */
+const DESKTOP_LEFT = [
+  { href: "/dashboard", label: "Home" },
+  { href: "/applications", label: "Applications" },
+];
+const DESKTOP_RIGHT = [
+  { href: "/interview", label: "Interview" },
+  { href: "/compare", label: "Compare" },
 ];
 
 /**
@@ -115,8 +137,8 @@ export function TopNav({
    * because a raw `backdrop-filter` declared inside `@layer components` is
    * stripped by the CSS pipeline — the class silently loses its blur.
    *
-   * `overflow-hidden` keeps the mobile tab row clipped to the corner radius.
-   * The account dropdown is portalled, so it escapes the clip and is unaffected.
+   * `overflow-hidden` clips the bar's contents to the pill. The account
+   * dropdown is portalled, so it escapes the clip and is unaffected.
    */
   return (
     <>
@@ -131,57 +153,37 @@ export function TopNav({
             // `@layer components` gets stripped from the compiled stylesheet,
             // and the bar ships translucent with nothing resolving behind it.
             "nav-glass pointer-events-auto relative mx-auto max-w-5xl overflow-hidden",
-            "backdrop-blur-[20px] backdrop-saturate-[1.8]",
+            "backdrop-blur-[28px] backdrop-saturate-[1.8]",
             // The glass resolves harder once the page is under it. Utilities,
             // not a component class — see the note in globals.css.
-            lifted ? "bg-surface/90 shadow-float" : "bg-surface/70",
+            lifted ? "bg-surface/76 shadow-float" : "bg-surface/66",
           )}
         >
-          <div className="flex h-[52px] items-center justify-between gap-6 pl-5 pr-3 sm:h-[54px] sm:pl-6 sm:pr-4">
-            <div className="flex min-w-0 items-center gap-5">
-              <Wordmark className="text-lead" />
+          <div className="flex h-[52px] items-center justify-between gap-4 pl-5 pr-3 sm:h-[54px] sm:pl-6 sm:pr-4">
+            <Wordmark name={false} className="text-lead" />
 
-              <nav className="hidden items-center gap-0.5 md:flex">
-                {LINKS.map((link) => {
-                  const active =
-                    pathname === link.href || pathname.startsWith(`${link.href}/`);
-                  return (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "focus-ring relative rounded-xl px-3 py-1.5 text-body transition-colors duration-150",
-                        active
-                          ? "text-ink-strong"
-                          : "text-ink-muted hover:bg-ink/[0.035] hover:text-ink-strong",
-                      )}
-                    >
-                      {active ? (
-                        /*
-                         * The filled pill of the marketing nav, kept as one
-                         * shared element that slides between tabs. An underline
-                         * hung below the row here, which worked against a
-                         * full-bleed bar but would now sit on the glass edge.
-                         */
-                        <motion.span
-                          layoutId="nav-indicator"
-                          className="absolute inset-0 rounded-xl bg-ink/[0.06]"
-                          transition={
-                            reduced
-                              ? { duration: 0 }
-                              // Critically damped (2·√420 ≈ 41): it glides to
-                              // the new tab and stops, rather than overshooting.
-                              : { type: "spring", stiffness: 420, damping: 44 }
-                          }
-                        />
-                      ) : null}
-                      <span className="relative">{link.label}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
-            </div>
+            {/*
+              The places on either side, the action in the middle — the same
+              composition as the phone's tab bar, so the two bars are one
+              idea at two sizes. The button is the only filled thing on the
+              glass, which is what makes it the first thing the eye lands on.
+            */}
+            <nav className="hidden items-center gap-1 md:flex">
+              {DESKTOP_LEFT.map((link) => (
+                <NavLink key={link.href} href={link.href} label={link.label} pathname={pathname} reduced={Boolean(reduced)} />
+              ))}
+              <Link
+                href="/analyze"
+                aria-current={pathname.startsWith("/analyze") ? "page" : undefined}
+                className="focus-ring group mx-2 inline-flex h-10 items-center gap-1.5 rounded-pill bg-accent-fill px-4 text-body font-semibold text-on-accent shadow-float transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] hover:-translate-y-0.5 active:translate-y-0"
+              >
+                <Plus className="size-4" strokeWidth={2.4} />
+                Analyze a job
+              </Link>
+              {DESKTOP_RIGHT.map((link) => (
+                <NavLink key={link.href} href={link.href} label={link.label} pathname={pathname} reduced={Boolean(reduced)} />
+              ))}
+            </nav>
 
             {/*
               Two controls, not four.
@@ -207,6 +209,37 @@ export function TopNav({
   );
 }
 
+function NavLink({ href, label, pathname, reduced }: { href: string; label: string; pathname: string; reduced: boolean }) {
+  const active = pathname === href || pathname.startsWith(`${href}/`);
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "focus-ring relative rounded-xl px-3 py-1.5 text-body transition-colors duration-150",
+        active ? "text-ink-strong" : "text-ink-muted hover:bg-ink/[0.035] hover:text-ink-strong",
+      )}
+    >
+      {active ? (
+        /*
+         * The filled pill of the marketing nav, kept as one shared element
+         * that slides between tabs. An underline hung below the row here,
+         * which worked against a full-bleed bar but would now sit on the
+         * glass edge.
+         */
+        <motion.span
+          layoutId="nav-indicator"
+          className="absolute inset-0 rounded-xl bg-ink/[0.06]"
+          // Critically damped (2·√420 ≈ 41): it glides to the new tab and
+          // stops, rather than overshooting.
+          transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 44 }}
+        />
+      ) : null}
+      <span className="relative">{label}</span>
+    </Link>
+  );
+}
+
 /**
  * The mobile navigation, which is not the desktop navigation.
  *
@@ -225,12 +258,13 @@ export function TopNav({
  *
  * ## The replacement
  *
- * A fixed bottom bar. Five equal columns, so every destination is visible at
- * once and none can be pushed off; icons above labels, because a 12px label
- * alone is not a target; a 56px row plus the home-indicator inset, which
- * clears 44pt with room. It sits at the bottom because that is where thumbs
- * are, and it is the same convention every phone app the user already has
- * follows.
+ * A floating pill at the bottom, the same glass as the bar at the top, so
+ * the phone's chrome is two matching objects hanging over the page rather
+ * than one pill and one slab. Five equal columns, so every destination is
+ * visible at once and none can be pushed off; icons above labels, because a
+ * 12px label alone is not a target; a 56px row, which clears 44pt with room.
+ * It sits at the bottom because that is where thumbs are, lifted off the
+ * edge by the home-indicator inset plus a gutter so it never touches it.
  *
  * The header keeps the wordmark, search and account — identity and the two
  * controls that are not destinations.
@@ -240,25 +274,49 @@ function MobileTabs({ pathname }: { pathname: string }) {
     <nav
       aria-label="Primary"
       className={cn(
-        "fixed inset-x-0 bottom-0 z-40 md:hidden",
-        "border-t border-line/70 bg-surface/85 backdrop-blur-xl",
-        // The home indicator on a modern iPhone overlaps the bottom ~34px.
-        // Without this the labels sit underneath it.
-        "pb-[env(safe-area-inset-bottom)]",
+        "pointer-events-none fixed inset-x-0 z-40 px-3 md:hidden",
+        // The home indicator on a modern iPhone overlaps the bottom ~34px;
+        // the pill floats above it with a gutter of its own.
+        "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]",
       )}
     >
-      <ul className="grid grid-cols-5">
+      <ul className="nav-glass pointer-events-auto mx-auto grid max-w-md grid-cols-5 bg-surface/76 px-1 backdrop-blur-[28px] backdrop-saturate-[1.8] shadow-float">
         {LINKS.map((link) => {
           const active =
             pathname === link.href || pathname.startsWith(`${link.href}/`);
           const Icon = link.icon;
+          if ("primary" in link && link.primary) {
+            /*
+             * The raised action. A 56px filled circle standing 14px proud of
+             * the bar, with the label under it like the other tabs so the
+             * row reads as five things — one of them lit. The hit target is
+             * the whole column, not just the circle.
+             */
+            return (
+              <li key={link.href} className="relative">
+                <Link
+                  href={link.href}
+                  aria-current={active ? "page" : undefined}
+                  className="focus-ring flex h-14 flex-col items-center justify-end gap-1 rounded-pill pb-1.5 text-meta text-accent"
+                >
+                  <span
+                    aria-hidden
+                    className="absolute -top-[18px] left-1/2 flex size-14 -translate-x-1/2 items-center justify-center rounded-full bg-accent-fill text-on-accent shadow-[0_8px_24px_-6px_hsl(var(--accent-fill)/0.6)] ring-4 ring-surface transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] active:scale-95"
+                  >
+                    <Icon className="size-6" strokeWidth={2.6} />
+                  </span>
+                  <span className="max-w-full truncate font-semibold leading-none tracking-tight">{link.label}</span>
+                </Link>
+              </li>
+            );
+          }
           return (
             <li key={link.href}>
               <Link
                 href={link.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "focus-ring flex h-14 flex-col items-center justify-center gap-1 rounded-lg",
+                  "focus-ring flex h-14 flex-col items-center justify-center gap-1 rounded-pill",
                   "text-meta transition-colors active:bg-ink/[0.04]",
                   active ? "text-ink-strong" : "text-ink-subtle",
                 )}
@@ -271,6 +329,18 @@ function MobileTabs({ pathname }: { pathname: string }) {
                   `leading-none` and a hard truncate: "Applications" is the
                   longest label and at 75px per column it must not wrap to a
                   second line, or that one tab grows taller than the other four.
+
+                  `tracking-tight` is the one deliberate departure from the type
+                  scale in the product, and it is here for the same reason. The
+                  `meta` step tracks at 0; "Applications" at 12px needs about
+                  three more pixels than a fifth of a 375px viewport gives it,
+                  and -0.025em is what buys them. Without it the label does not
+                  break — `truncate` catches it — it just becomes
+                  "Applicatio…", which is worse than very slightly tight type.
+
+                  It is written here rather than left to drift because a lone
+                  off-scale value with no reason attached is indistinguishable
+                  from an oversight, and a typography audit will flag it.
                 */}
                 <span className="max-w-full truncate leading-none tracking-tight">
                   {link.label}
@@ -367,6 +437,15 @@ function UserMenu({
           <MenuLink href="/settings" icon={<Settings className="size-3.5" />}>
             Settings
           </MenuLink>
+          {/* The comparison table has no tab on a phone; it lives here. */}
+          <div className="md:hidden">
+            <MenuLink href="/compare" icon={<Columns2 className="size-3.5" />}>
+              Compare applications
+            </MenuLink>
+            <MenuLink href="/inbox" icon={<Inbox className="size-3.5" />}>
+              Inbox
+            </MenuLink>
+          </div>
 
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <form action={signOutAction}>

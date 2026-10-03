@@ -19,11 +19,11 @@ import type { AttentionRow } from "@/lib/progress";
  */
 export function AttentionList({ rows }: { rows: AttentionRow[] }) {
   return (
-    <ul className="panel divide-y divide-line/60 overflow-hidden">
+    <ul className="grid gap-2">
       {rows.map((row) => (
         <li
           key={row.applicationId}
-          className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:gap-5"
+          className="tile flex min-w-0 flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:gap-5"
         >
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">

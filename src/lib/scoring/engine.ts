@@ -81,11 +81,22 @@ function cvRef(cv: ParsedCv, line: string): EvidenceRef {
   return { source: "cv", quote: line.trim(), locator: locateInCv(cv, line) };
 }
 
+/** The same line cited twice — once alone, once inside its role — is one citation. */
+function dedupeRefs(refs: EvidenceRef[]): EvidenceRef[] {
+  const seen = new Set<string>();
+  return refs.filter((ref) => {
+    const key = ref.quote.replace(/\s+/g, " ").toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function listingRef(quote: string, importance: RequirementImportance): EvidenceRef {
   return {
     source: "listing",
     quote: quote.trim(),
-    locator: importance === "required" ? "Requirements" : "Nice to have",
+    locator: importance === "required" ? "Requirements" : "Preferred",
   };
 }
 
@@ -134,10 +145,37 @@ interface MatchResult {
  * worth more than the same word sitting in a skills list, and the distinction
  * is what separates "strong" from "claimed, not demonstrated" below.
  */
-function searchableLines(cv: ParsedCv): { line: string; inRole: boolean }[] {
-  const lines: { line: string; inRole: boolean }[] = [];
+/**
+ * A unit of CV text the phrase matcher searches.
+ *
+ * `line` is what is matched. `parts` are the verbatim lines it was assembled
+ * from, each with where it sits — because a unit can be a role's title and
+ * company, or a whole role concatenated, and neither of those is a line the
+ * candidate wrote. Matching against the assembly is right (see the note
+ * below); *quoting* the assembly as evidence was not. On the evaluation corpus
+ * it produced 35 "evidence" quotes that appeared nowhere in the CV, including
+ * entire roles rendered as one paragraph-long quotation. A unit with `parts`
+ * is cited by the parts that carried the requirement's words.
+ */
+interface SearchUnit {
+  line: string;
+  inRole: boolean;
+  parts?: EvidenceRef[];
+}
+
+function roleHeadingRef(role: ParsedCv["roles"][number]): EvidenceRef {
+  return {
+    source: "cv",
+    quote: (role.heading ?? `${role.title}, ${role.company}`).trim(),
+    locator: `${role.title}, ${role.company} · title`,
+  };
+}
+
+function searchableLines(cv: ParsedCv): SearchUnit[] {
+  const lines: SearchUnit[] = [];
   for (const role of cv.roles) {
-    lines.push({ line: `${role.title} ${role.company}`, inRole: true });
+    const heading = roleHeadingRef(role);
+    lines.push({ line: `${role.title} ${role.company}`, inRole: true, parts: [heading] });
     for (const bullet of role.bullets) lines.push({ line: bullet, inRole: true });
 
     /*
@@ -158,17 +196,33 @@ function searchableLines(cv: ParsedCv): { line: string; inRole: boolean }[] {
       lines.push({
         line: `${role.title} ${role.company} ${role.bullets.join(" ")}`,
         inRole: true,
+        parts: [heading, ...role.bullets.map((bullet) => cvRef(cv, bullet))],
       });
     }
   }
   for (const project of cv.projects) {
-    lines.push({ line: `${project.name} ${project.description}`, inRole: true });
+    lines.push({
+      line: `${project.name} ${project.description}`,
+      inRole: true,
+      parts: [
+        { source: "cv", quote: project.name.trim(), locator: `Projects · ${project.name}` },
+        { source: "cv", quote: project.description.trim(), locator: `Projects · ${project.name}` },
+      ],
+    });
   }
   for (const skill of cv.skills) {
     for (const line of skill.evidence) lines.push({ line, inRole: false });
   }
   for (const entry of cv.education) {
-    lines.push({ line: `${entry.credential} ${entry.institution}`, inRole: false });
+    lines.push({
+      line: `${entry.credential} ${entry.institution}`,
+      inRole: false,
+      parts: [
+        entry.line
+          ? { source: "cv", quote: entry.line.trim(), locator: "Education" }
+          : { source: "cv", quote: entry.credential.trim(), locator: "Education" },
+      ],
+    });
   }
   for (const certification of cv.certifications) {
     lines.push({ line: certification, inRole: false });
@@ -227,16 +281,34 @@ function covers(lineTokens: Set<string>, token: string): boolean {
   return false;
 }
 
+/**
+ * Cite a search unit as evidence.
+ *
+ * A plain line is quoted as itself. An assembled unit is cited by the parts
+ * that contribute at least one of the requirement's words, so a requirement
+ * proved across a title and two bullets is shown as those three lines, each
+ * with its own locator — never as the assembly.
+ */
+function cite(cv: ParsedCv, unit: SearchUnit, groups: string[][]): EvidenceRef[] {
+  if (!unit.parts) return [cvRef(cv, unit.line)];
+  const wanted = new Set(groups.flat());
+  const carrying = unit.parts.filter((part) => {
+    const tokens = new Set(requirementTokens(part.quote));
+    return [...wanted].some((token) => covers(tokens, token));
+  });
+  return (carrying.length ? carrying : unit.parts.slice(0, 1)).slice(0, 3);
+}
+
 function classifyPhraseMatch(requirement: JobRequirement, cv: ParsedCv): MatchResult {
   const groups = requirement.tokenGroups?.length
     ? requirement.tokenGroups
     : [requirement.tokens];
   if (!groups.some((group) => group.length)) {
-    return { strength: "missing", evidence: "No evidence found in your CV", proof: [], related: [] };
+    return { strength: "missing", evidence: "Not in your CV", proof: [], related: [] };
   }
 
-  const hits: { line: string; inRole: boolean }[] = [];
-  const partials: { line: string; inRole: boolean; covered: number }[] = [];
+  const hits: SearchUnit[] = [];
+  const partials: (SearchUnit & { covered: number })[] = [];
 
   for (const entry of searchableLines(cv)) {
     const lineTokens = new Set(requirementTokens(entry.line));
@@ -255,24 +327,32 @@ function classifyPhraseMatch(requirement: JobRequirement, cv: ParsedCv): MatchRe
     else if (best > 0.5) partials.push({ ...entry, covered: best });
   }
 
-  const roleHits = hits.filter((entry) => entry.inRole);
+  /*
+   * Single lines before assemblies. A bullet that carries every token on its
+   * own is the best possible evidence and should be what is quoted; the
+   * whole-role unit is the fallback for requirements proved across lines.
+   */
+  const roleHits = hits
+    .filter((entry) => entry.inRole)
+    .sort((a, b) => Number(Boolean(a.parts)) - Number(Boolean(b.parts)));
   if (roleHits.length) {
-    const proof = roleHits.slice(0, 3).map((entry) => cvRef(cv, entry.line));
-    const substantive = roleHits.some((entry) => /\d/.test(entry.line) && entry.line.length > 60);
-    if (roleHits.length >= 2 || substantive) {
+    const proof = dedupeRefs(roleHits.flatMap((entry) => cite(cv, entry, groups))).slice(0, 3);
+    const lead = proof[0]?.quote ?? roleHits[0].line;
+    const substantive = proof.some((ref) => /\d/.test(ref.quote) && ref.quote.length > 60);
+    if (proof.length >= 2 || substantive) {
       return {
         strength: "strong",
         evidence:
-          roleHits.length >= 2
-            ? `Demonstrated in ${roleHits.length} role bullets`
-            : `“${truncate(roleHits[0].line, 110)}”`,
+          proof.length >= 2
+            ? `Demonstrated in ${proof.length} places in your roles`
+            : `“${truncate(lead, 110)}”`,
         proof,
         related: [],
       };
     }
     return {
       strength: "partial",
-      evidence: `“${truncate(roleHits[0].line, 110)}”`,
+      evidence: `“${truncate(lead, 110)}”`,
       proof,
       related: [],
     };
@@ -283,7 +363,7 @@ function classifyPhraseMatch(requirement: JobRequirement, cv: ParsedCv): MatchRe
       strength: "needs-evidence",
       evidence: "Named in your CV, but not shown in any role",
       proof: [],
-      related: hits.slice(0, 1).map((entry) => cvRef(cv, entry.line)),
+      related: cite(cv, hits[0], groups).slice(0, 1),
     };
   }
 
@@ -293,11 +373,11 @@ function classifyPhraseMatch(requirement: JobRequirement, cv: ParsedCv): MatchRe
       strength: "weak",
       evidence: `Partly related wording only`,
       proof: [],
-      related: [cvRef(cv, best.line)],
+      related: cite(cv, best, groups).slice(0, 1),
     };
   }
 
-  return { strength: "missing", evidence: "No evidence found in your CV", proof: [], related: [] };
+  return { strength: "missing", evidence: "Not in your CV", proof: [], related: [] };
 }
 
 /**
@@ -338,6 +418,12 @@ function classifyCredential(requirement: JobRequirement, cv: ParsedCv): MatchRes
 
   const describe = (entry: CvEducation) =>
     `${entry.credential}${entry.field ? `, ${entry.field}` : ""} — ${entry.institution}`;
+  /* The quote is the CV's own line; `describe` is for the summary sentence. */
+  const quoteOf = (entry: CvEducation): EvidenceRef => ({
+    source: "cv",
+    quote: (entry.line ?? describe(entry)).trim(),
+    locator: "Education",
+  });
 
   if (wanted > 0) {
     const held = entries
@@ -349,7 +435,7 @@ function classifyCredential(requirement: JobRequirement, cv: ParsedCv): MatchRes
       return {
         strength: "strong",
         evidence: describe(held.entry),
-        proof: [{ source: "cv", quote: describe(held.entry), locator: "Education" }],
+        proof: [quoteOf(held.entry)],
         related: [],
       };
     }
@@ -362,9 +448,7 @@ function classifyCredential(requirement: JobRequirement, cv: ParsedCv): MatchRes
       proof: [],
       // The lower degree is shown as related, not as proof: it is the closest
       // true thing, and hiding it would be as misleading as counting it.
-      related: held
-        ? [{ source: "cv", quote: describe(held.entry), locator: "Education" }]
-        : [],
+      related: held ? [quoteOf(held.entry)] : [],
     };
   }
 
@@ -385,7 +469,7 @@ function classifyCredential(requirement: JobRequirement, cv: ParsedCv): MatchRes
     ? {
         strength: "strong",
         evidence: describe(named),
-        proof: [{ source: "cv", quote: describe(named), locator: "Education" }],
+        proof: [quoteOf(named)],
         related: [],
       }
     : {
@@ -492,7 +576,7 @@ function classifyMatch(requirement: JobRequirement, cv: ParsedCv): MatchResult {
 
   return {
     strength: "missing",
-    evidence: "No evidence found in your CV",
+    evidence: "Not in your CV",
     proof: [],
     related: [],
   };
@@ -500,11 +584,11 @@ function classifyMatch(requirement: JobRequirement, cv: ParsedCv): MatchResult {
 
 /** Plain verdict shown above the evidence trail. */
 const ASSESSMENT: Record<MatchStrength, string> = {
-  strong: "Direct match, evidenced in your roles",
-  partial: "Partial match — evidenced once",
-  "needs-evidence": "Claimed, not demonstrated",
-  weak: "Adjacent experience only",
-  missing: "No evidence found in your CV",
+  strong: "Proven in a job",
+  partial: "Mentioned once",
+  "needs-evidence": "Listed, not shown",
+  weak: "Something similar, not this",
+  missing: "Not in your CV",
 };
 
 function gapFor(strength: MatchStrength, label: string): string | null {
@@ -512,13 +596,13 @@ function gapFor(strength: MatchStrength, label: string): string | null {
     case "strong":
       return null;
     case "partial":
-      return `A second, differently-shaped example of ${label}.`;
+      return `A second example of ${label}, from different work.`;
     case "needs-evidence":
-      return `${label} shown in a role, with system, scale and outcome.`;
+      return `${label} inside one of your jobs — where, how big, and what came of it.`;
     case "weak":
-      return `Direct ${label} experience. What you have is related, not the same thing.`;
+      return `${label} itself. What you have is close to it, not it.`;
     case "missing":
-      return `Any production ${label} experience.`;
+      return `Anywhere in your CV that shows you have done ${label}.`;
   }
 }
 
@@ -625,33 +709,33 @@ function adviceFor(
      * to scroll back to find out what "this" was.
      */
     return importance === "required"
-      ? `“${label}” is stated as a required credential and no evidence of it was found in your CV. If you hold it, put it in your education section with the institution and year — a screener looks for it explicitly and will not infer it. If you do not hold it, it cannot be written around: say so plainly rather than leaving it unaddressed, and lead with the requirements you do meet.`
-      : `“${label}” is listed as preferred rather than required. If you hold it, make sure it is visible in your education section; if you do not, it is not worth delaying this application over.`;
+      ? `This job requires “${label}” and your CV does not show it. If you have it, add it to your education section with the place and the year. Whoever reads your CV looks for it directly and will not assume it. If you do not have it, no wording can hide that. Say so plainly, and lead with what you do have.`
+      : `“${label}” is a nice-to-have here, not a requirement. If you have it, make sure it is easy to find in your education section. If you do not, it is not worth delaying this application over.`;
   }
 
   switch (strength) {
     case "needs-evidence": {
       const candidate = bestRelocationTarget(cv, label);
       return candidate
-        ? `Your CV lists ${label} in the skills section only. The closest role line you already have is “${truncate(candidate.quote, 90)}” (${candidate.locator}). If you genuinely used ${label} there, move it into that bullet and name what you actually used and at what scale. If you did not, leave it in the skills list rather than implying production use.`
-        : `Your CV lists ${label} in the skills section but no role bullet mentions it. Move it into the role where you actually used it, naming the system, its scale, and what changed. If no role used it, it stays a claim and will be read as one.`;
+        ? `Your CV only lists ${label} in the skills section. The closest line you already have is “${truncate(candidate.quote, 90)}” (${candidate.locator}). If you really used ${label} there, move it into that line. Say what you used it for and how big the work was. If you did not use it there, leave it in the skills list.`
+        : `Your CV lists ${label} in the skills section, but none of your jobs mention it. Move it into the job where you actually used it. Name the thing you built, how big it was, and what changed. If no job used it, it stays a claim and a reader will treat it as one.`;
     }
     case "partial": {
       const only = proof[0];
       return only
-        ? `${label} appears once, in “${truncate(only.quote, 90)}” (${only.locator}). Add a second example from a different role or project — ideally one where you made the design decision rather than executed someone else's — so it reads as depth rather than a single exposure.`
-        : `${label} appears once in your CV. Add a second, differently-shaped example so it reads as depth rather than exposure.`;
+        ? `${label} appears once in your CV, in “${truncate(only.quote, 90)}” (${only.locator}). One mention looks like you were nearby when it happened. Add a second example from a different job, ideally one where the decision was yours. Then it looks like something you are good at.`
+        : `${label} appears once in your CV. One mention looks like you were nearby when it happened. Add a second example from different work, and it looks like something you are good at.`;
     }
     case "weak": {
       const near = related[0];
       return near
-        ? `You have adjacent experience, not ${label}. Your closest line is “${truncate(near.quote, 90)}” (${near.locator}). Name that transferable work explicitly and state the ${label} gap plainly in your cover note — a reviewer will spot it, and pre-empting it reads better than hoping they don't.`
-        : `You have adjacent experience rather than ${label} itself. Name the closest thing you have actually shipped and be explicit about the gap in your cover note.`;
+        ? `You have done something close to ${label}, but not ${label} itself. The nearest thing in your CV is “${truncate(near.quote, 90)}” (${near.locator}). Point at that work. Then say plainly in your cover letter that ${label} is the part you have not done. They will notice either way, and saying it first looks better.`
+        : `You have done something close to ${label}, but not ${label} itself. Name the closest thing you have really done, and be honest about the gap in your cover letter.`;
     }
     case "missing":
       return importance === "required"
-        ? `No evidence of ${label} was found anywhere in your CV, and the listing states it as a requirement. If you have used it — a migration, a project, an on-call rotation — add it with the specifics. If you have not, do not claim it: address it directly in your cover note instead, and treat it as the highest-value thing to build before your next application to a role like this.`
-        : `${label} is listed under nice-to-have and no evidence of it was found in your CV. Worth one line if you have real exposure; not worth delaying this application over.`;
+        ? `The job requires ${label} and nothing in your CV shows it. If you have really done it, add it. Say where, when, and what came of it. If you have not done it, do not claim it. Say so plainly in your cover letter, and treat it as the most useful thing to go and learn before the next job like this one.`
+        : `${label} is a nice-to-have here, and nothing in your CV shows it. Worth one line if you have really done it. Not worth delaying this application over.`;
     default:
       return null;
   }
@@ -712,9 +796,20 @@ function scoreSkills(job: ParsedJob, cv: ParsedCv) {
             ? "partial"
             : strength
       ];
+    /*
+     * To a tenth of a point, not a whole one.
+     *
+     * On a long listing a preferred requirement carries a small share of the
+     * skills dimension, and whole-point rounding turned every such gap into
+     * "costs 0 points" — the reader was told the requirement did not matter.
+     * The arithmetic still reconstructs the score (that happens on the
+     * dimension, above); these two figures are for stating significance, and
+     * `formatPoints` renders anything under a point as "<1".
+     */
+    const tenth = (value: number) => Math.round(value * 10) / 10;
     const pointsAvailable =
       totalWeight > 0
-        ? Math.round(((creditPotential - creditNow) * weight * 100 * WEIGHTS.skills) / totalWeight)
+        ? tenth(((creditPotential - creditNow) * weight * 100 * WEIGHTS.skills) / totalWeight)
         : 0;
 
     /*
@@ -729,15 +824,14 @@ function scoreSkills(job: ParsedJob, cv: ParsedCv) {
      */
     const pointsLost =
       totalWeight > 0
-        ? Math.round(
-            ((MATCH_CREDIT.strong - creditNow) * weight * 100 * WEIGHTS.skills) / totalWeight,
-          )
+        ? tenth(((MATCH_CREDIT.strong - creditNow) * weight * 100 * WEIGHTS.skills) / totalWeight)
         : 0;
 
     return {
       skill: requirement.label,
       canonical: requirement.canonical,
       importance: requirement.importance,
+      ...(requirement.facets?.length ? { facets: requirement.facets } : {}),
       evidence,
       match: strength,
       requirement: listingRef(requirement.evidence, requirement.importance),
@@ -774,9 +868,14 @@ function scoreSkills(job: ParsedJob, cv: ParsedCv) {
       const order: MatchStrength[] = ["missing", "needs-evidence", "weak", "partial", "strong"];
       return order.indexOf(a.match) - order.indexOf(b.match);
     }),
-    rationale: requiredRows.length
-      ? `${requiredMet} of ${requiredRows.length} required skill${requiredRows.length === 1 ? "" : "s"} ${requiredMet === 1 ? "is" : "are"} strongly evidenced, and ${rows.length - requiredRows.length} preferred skill${rows.length - requiredRows.length === 1 ? " was" : "s were"} also assessed.`
-      : `The listing did not separate required from preferred skills, so all ${rows.length} detected skills were weighted equally.`,
+    rationale: !rows.length
+      ? // No assessable requirement means no measurement. The phrase "scored
+        // neutrally" is what marks the dimension unassessed downstream, so the
+        // 50 above is imputed rather than presented as a finding.
+        "The listing names no requirement a CV could evidence, so skills are scored neutrally. Paste a listing with a requirements section for a measured result."
+      : requiredRows.length
+        ? `Your CV proves ${requiredMet} of the ${requiredRows.length} skill${requiredRows.length === 1 ? "" : "s"} this job requires. We also checked ${rows.length - requiredRows.length} nice-to-have${rows.length - requiredRows.length === 1 ? "" : "s"}.`
+        : `The listing did not separate required from preferred skills, so all ${rows.length} detected skills were weighted equally.`,
     detail: rows
       .filter((row) => row.match !== "strong")
       .slice(0, 4)
@@ -833,14 +932,32 @@ function scoreExperience(job: ParsedJob, cv: ParsedCv, rows: SkillMatchRow[]) {
 
   /** Appended wherever a years figure is quoted, when it has been discounted. */
   const relevanceNote = discounted
-    ? ` Of your ${rawYears} total years, ${years} are weighted as relevant here: your CV evidences ${rows.filter((r) => r.importance === "required" && r.match !== "missing").length} of the ${rows.filter((r) => r.importance === "required").length} required requirements this listing states.`
+    ? ` Not all of it counts here. Your CV covers ${rows.filter((r) => r.importance === "required" && r.match !== "missing").length} of the ${rows.filter((r) => r.importance === "required").length} must-haves, so ${years} of your ${rawYears} years count toward this job.`
     : "";
+
+  /*
+   * No dated roles is not zero years.
+   *
+   * A CV the parser could not read into roles — no dates, or dates in a form
+   * it does not recognise — scored "0 years against a 7+ year requirement"
+   * and lost most of a quarter of the total for it. That is a claim about the
+   * candidate made from a parsing failure. The honest reading is that
+   * experience could not be determined; the CV warnings say what to fix.
+   */
+  if (!cv.roles.length) {
+    return {
+      score: 60,
+      rationale:
+        "We could not work out your experience: none of the jobs in your CV have dates, so this part is scored neutrally. Add a date range to each job — “Jan 2019 – Present” — and we can measure it.",
+      detail: ["No jobs with dates found in your CV."],
+    };
+  }
 
   if (min === null) {
     return {
       score: Math.round(68 * relevance + 68 * (1 - relevance) * 0.6),
-      rationale: `The listing does not state a years-of-experience requirement, so this is scored neutrally against your ${rawYears} years.${relevanceNote}`,
-      detail: ["No explicit experience range in the listing."],
+      rationale: `This job does not say how many years it wants, so this part is scored neutrally against your ${rawYears} years.${relevanceNote}`,
+      detail: ["This job does not say how many years it wants."],
     };
   }
 
@@ -855,24 +972,24 @@ function scoreExperience(job: ParsedJob, cv: ParsedCv, rows: SkillMatchRow[]) {
     score = clamp(84 + Math.min(surplus, 3) * 4 - overshoot * 5, 40, 100);
     rationale =
       overshoot > 0
-        ? `You have ${rawYears} years against a stated range of ${min}–${max}. Being above the range is rarely disqualifying, but expect questions about level and scope.${relevanceNote}`
-        : `You have ${rawYears} years against ${article(min)} ${min}+ year requirement.${relevanceNote}`;
+        ? `You have ${rawYears} years and the job asks for ${min}–${max}. Having more is rarely a problem, but expect questions about seniority and scope.${relevanceNote}`
+        : `The job asks for ${min}+ years and you have ${rawYears}.${relevanceNote}`;
   } else {
     const shortfall = min - years;
     score = clamp(80 - shortfall * 18, 8, 78);
     rationale = discounted
-      ? `You have ${rawYears} years in total, of which ${years} are weighted as relevant to this listing — against ${article(min)} ${min}+ year requirement.${relevanceNote}`
-      : `You have ${rawYears} years against ${article(min)} ${min}+ year requirement — a ${shortfall.toFixed(1)} year shortfall.`;
+      ? `The job asks for ${min}+ years. You have ${rawYears} in total, but only ${years} of them count toward this job.${relevanceNote}`
+      : `The job asks for ${min}+ years and you have ${rawYears} — ${shortfall.toFixed(1)} short.`;
   }
 
   const detail = [
-    `${cv.roles.length} dated role${cv.roles.length === 1 ? "" : "s"} detected, totalling ${rawYears} years.`,
+    `${cv.roles.length} job${cv.roles.length === 1 ? "" : "s"} with dates in your CV, ${rawYears} years in total.`,
     ...(discounted
-      ? [`Weighted to ${years} years for this listing, on the requirements your CV evidences.`]
+      ? [`${years} of those years count toward this job, based on what it asks for.`]
       : []),
   ];
   if (cv.roles[0]) {
-    detail.push(`Most recent: ${cv.roles[0].title} at ${cv.roles[0].company}.`);
+    detail.push(`Your most recent job: ${cv.roles[0].title} at ${cv.roles[0].company}.`);
   }
   return { score, rationale, detail };
 }
@@ -1266,15 +1383,6 @@ export function scoreApplication(job: ParsedJob, cv: ParsedCv): ScoreBreakdown {
 }
 
 /** Cut on a word boundary so quoted evidence never ends mid-word. */
-/**
- * "a 8+ year requirement" reads as a bug even though the number is right.
- * The article follows how the digit is *spoken*: 8, 11 and 18 begin with a
- * vowel sound, the rest do not.
- */
-function article(n: number): string {
-  return n === 8 || n === 11 || n === 18 ? "an" : "a";
-}
-
 function truncate(value: string, max: number): string {
   const trimmed = value.trim();
   if (trimmed.length <= max) return trimmed;
@@ -1545,7 +1653,7 @@ export function buildImprovements(
        * this product exists to replace.
        */
       action: topPartial
-        ? `${topPartial.skill} appears once in your CV, in “${truncate(topPartial.candidateEvidence[0]?.quote ?? "", 80)}” (${topPartial.candidateEvidence[0]?.locator ?? "your CV"}). Add a second ${topPartial.skill} example from a different role or project — ideally one where you made the design decision rather than executed someone else's. Two independent instances is what separates "has used it" from "knows it".`
+        ? `${topPartial.skill} appears once in your CV, in “${truncate(topPartial.candidateEvidence[0]?.quote ?? "", 80)}” (${topPartial.candidateEvidence[0]?.locator ?? "your CV"}). Add a second example from different work — ideally one where the decision was yours. One mention reads as having been near it; two reads as knowing it.`
         : "Add a second example of this skill from a different role or project, ideally one where you made the design decision rather than executed someone else's.",
       evidence: [
         ...(topPartial ? [topPartial.requirement] : []),
@@ -1559,16 +1667,16 @@ export function buildImprovements(
     {
       dimension: "responsibility",
       title: unmatchedResponsibility
-        ? `Answer the “${truncate(unmatchedResponsibility, 46)}” responsibility`
-        : "Mirror the responsibilities this listing names",
+        ? `Show you have done: “${truncate(unmatchedResponsibility, 46)}”`
+        : "Use this job's own words for the work you have done",
       where: "Experience section",
       current: null,
       why: unmatchedResponsibility
-        ? `The listing lists ${job.responsibilities.length} responsibilities. This one — “${truncate(unmatchedResponsibility, 110)}” — has no comparable work anywhere in your CV bullets. Screening is frequently a literal comparison of these two lists.`
-        : `The listing describes ${job.responsibilities.length} responsibilities and your CV shows comparable work for only some of them.`,
+        ? `This job lists ${job.responsibilities.length} things you would be responsible for. For this one — “${truncate(unmatchedResponsibility, 110)}” — nothing in your CV shows comparable work. Screening is often a literal comparison of those two lists.`
+        : `This job lists ${job.responsibilities.length} things you would be responsible for, and your CV shows comparable work for only some of them.`,
       action: unmatchedResponsibility
-        ? `If you have done work of this shape, re-describe it using the listing's own framing rather than your internal team's vocabulary. If you have not, do not manufacture it — instead make your closest adjacent work more prominent so the gap is visibly the only one.`
-        : "Reframe existing bullets using the listing's own wording. Do not invent work; re-describe what you did in the terms they use.",
+        ? `If you have done this kind of work, describe it in their words rather than your old team's. If you have not, do not invent it — move your closest real work up instead, so this is visibly the only gap.`
+        : "Describe what you already did using this job's own words. Do not invent work — re-describe real work in their terms.",
       evidence: unmatchedResponsibility
         ? [{ source: "listing", quote: unmatchedResponsibility, locator: "Responsibilities" }]
         : [],

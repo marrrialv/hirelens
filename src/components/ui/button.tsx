@@ -7,9 +7,10 @@ import { cn } from "@/lib/utils";
 /**
  * Apple's button, measured rather than remembered.
  *
- * Every primary CTA on apple.com is the same object: **`#0071E3` fill, white
+ * Every primary CTA on apple.com is the same object: **a blue fill, a white
  * label, `border-radius: 980px`, 17px, font-weight 400**. Three of those are
- * the opposite of the usual instinct.
+ * the opposite of the usual instinct. The blue here is the brand blue rather
+ * than Apple's, which is the only part of the recipe this product changes.
  *
  * - **A true pill, not a rounded rectangle.** `980px` is a radius so large it
  *   always resolves to a semicircle at either end whatever the height. This is
@@ -25,11 +26,21 @@ import { cn } from "@/lib/utils";
  *
  * ## The press
  *
- * Apple's buttons do not scale on press — they change opacity, fast. The
- * `active:scale-[0.97]` this used to carry is an iOS *icon* gesture borrowed
- * onto a web control, and next to a real Apple page it reads as imitation. The
- * press here is a 100ms drop to 80% opacity, which is what their own controls
- * do.
+ * Opacity **and** scale, together, at 120ms.
+ *
+ * This carried opacity alone, on the argument that apple.com's buttons do not
+ * scale. They do not — and apple.com is a page you read, not an app you
+ * operate. Every control you actually press on an Apple device gives way under
+ * the finger; that give is the entire acknowledgement that the tap was
+ * received, and on a trackpad, where there is no haptic and no travel, it is
+ * the *only* acknowledgement available.
+ *
+ * A dimmed button is a button telling you it is unavailable. A button that
+ * moves is a button telling you it heard you. Those are different sentences,
+ * and this control had been saying the first one.
+ *
+ * 0.97, and no lower: `scale()` scales children, so a heavier press visibly
+ * shrinks the label and reads as a wobble rather than as depth.
  *
  * ## The rest
  *
@@ -39,7 +50,7 @@ import { cn } from "@/lib/utils";
  * the spinner is inserted and tells a screen reader nothing.
  */
 const buttonVariants = cva(
-  "focus-ring relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill font-normal transition-[background-color,border-color,color,opacity] duration-[var(--dur-react)] ease-[var(--ease-snap)] active:opacity-80 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
+  "focus-ring relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill font-normal transition-[background-color,border-color,color,opacity,transform] duration-[var(--dur-react)] ease-[var(--ease-snap)] active:scale-[0.97] active:opacity-80 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0 motion-reduce:active:scale-100",
   {
     variants: {
       variant: {
@@ -63,7 +74,13 @@ const buttonVariants = cva(
         /* A text link, in link blue, with Apple's chevron affordance left to
            the caller — they never underline until hover. */
         link: "text-accent underline-offset-4 hover:underline active:opacity-60",
-        danger: "bg-negative text-ink-inverted hover:bg-negative/88",
+        /*
+         * Tinted, not filled. White on the system red is 3.3:1, and a
+         * destructive action is the last place to make a label hard to read.
+         * iOS draws its destructive controls as red text on a pale wash; so
+         * does this.
+         */
+        danger: "bg-negative-soft text-negative hover:bg-negative-fill/15",
       },
       size: {
         /*

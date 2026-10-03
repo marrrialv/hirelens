@@ -1,8 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  AnimatePresence,
+  motion,
+  type MotionValue,
+  useMotionValue,
+  useMotionValueEvent,
+} from "motion/react";
 import { useInViewOnce } from "@/components/motion/use-in-view";
+import { useReducedMotionSafe } from "@/components/motion/scene";
 import { Check, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -24,19 +31,19 @@ const BASE = 72;
 const FIXES = [
   {
     id: "quantify",
-    label: "Quantify backend impact",
-    detail: "“Improved backend performance” → the actual latency figure",
+    label: "Put a number on the result",
+    detail: "“Improved performance” → the actual figure, before and after",
     delta: 4,
   },
   {
     id: "aws",
-    label: "Surface AWS experience",
+    label: "Show the AWS work in a role",
     detail: "Move it from the skills list into the role that used it",
     delta: 3,
   },
   {
     id: "design",
-    label: "Add system design evidence",
+    label: "Name a design decision you owned",
     detail: "Name the architecture decision you owned, and the alternative",
     delta: 5,
   },
@@ -44,11 +51,37 @@ const FIXES = [
 
 const TOTAL = FIXES.reduce((sum, fix) => sum + fix.delta, 0);
 
-export function ScoreTransformation() {
-    const reduced = useReducedMotion();
+/*
+ * Where in a scroll-driven scene each fix switches on, and where the reader
+ * takes over. Below HANDOVER the scroll position owns the applied set —
+ * scrolling back unapplies — and above it the toggles are the reader's.
+ */
+const DRIVE_RANGE: [number, number] = [0.15, 0.75];
+const HANDOVER = 0.9;
+
+export function ScoreTransformation({
+  driven,
+}: {
+  /**
+   * A scene's 0→1 progress. When given, scroll plays the sequence instead of
+   * a timer, and the reader can toggle only once they have scrolled through
+   * it. Without it the component plays once on entry as before.
+   */
+  driven?: MotionValue<number>;
+} = {}) {
+  const reduced = useReducedMotionSafe();
   const [ref, inView] = useInViewOnce<HTMLDivElement>();
-  const [applied, setApplied] = React.useState<string[]>(reduced ? FIXES.map((f) => f.id) : []);
-  const [autoplayed, setAutoplayed] = React.useState(Boolean(reduced));
+  /*
+   * State starts empty on server and client alike. Under reduced motion the
+   * resolved set is *shown* instead — derived, not stored — until the reader
+   * touches a toggle, at which point their edits start from the resolved set.
+   * Storing `reduced ? all : []` as the initial state rendered 84 on the
+   * client against the server's 72, and React threw the tree away.
+   */
+  const [applied, setApplied] = React.useState<string[]>([]);
+  const [touched, setTouched] = React.useState(false);
+  const shown = reduced && !touched ? FIXES.map((f) => f.id) : applied;
+  const [autoplayed, setAutoplayed] = React.useState(Boolean(driven));
 
   // Play the sequence once, then hand control over.
   React.useEffect(() => {
@@ -60,7 +93,43 @@ export function ScoreTransformation() {
     return () => timers.forEach(clearTimeout);
   }, [inView, autoplayed, reduced]);
 
-  const score = BASE + FIXES.filter((fix) => applied.includes(fix.id)).reduce(
+  /*
+   * Scroll as the player. The applied set is a pure function of progress until
+   * the handover point, so the chart rewinds when the reader scrolls up and
+   * every state between is reachable. The hook has to be called every render,
+   * hence the idle fallback when nothing drives the component.
+   */
+  const idle = useMotionValue(1);
+  /*
+   * Whether the reader is past the handover point. Crossing into it applies
+   * the whole set once — a reader who lands there in one jump (an anchor
+   * link, a fast flick) never passed through the range that would have
+   * applied them one by one — and after that the toggles are theirs until
+   * they scroll back below it.
+   */
+  const handed = React.useRef(false);
+  useMotionValueEvent(driven ?? idle, "change", (p) => {
+    if (!driven) return;
+    let next: string[];
+    if (p >= HANDOVER) {
+      if (handed.current) return;
+      handed.current = true;
+      next = FIXES.map((f) => f.id);
+    } else {
+      handed.current = false;
+      const n = FIXES.length;
+      const count = Math.max(
+        0,
+        Math.min(n, Math.floor(((p - DRIVE_RANGE[0]) / (DRIVE_RANGE[1] - DRIVE_RANGE[0])) * n + 1e-6)),
+      );
+      next = FIXES.slice(0, count).map((f) => f.id);
+    }
+    setApplied((current) =>
+      current.length === next.length && current.every((id, i) => id === next[i]) ? current : next,
+    );
+  });
+
+  const score = BASE + FIXES.filter((fix) => shown.includes(fix.id)).reduce(
     (sum, fix) => sum + fix.delta,
     0,
   );
@@ -71,10 +140,10 @@ export function ScoreTransformation() {
     const values = [BASE];
     for (const fix of FIXES) {
       const previous = values[values.length - 1];
-      values.push(applied.includes(fix.id) ? previous + fix.delta : previous);
+      values.push(shown.includes(fix.id) ? previous + fix.delta : previous);
     }
     return values;
-  }, [applied]);
+  }, [shown]);
 
   /*
    * Geometry, named once.
@@ -112,12 +181,23 @@ export function ScoreTransformation() {
       <div className="glass glass-deep flex flex-col justify-between rounded-2xl p-8">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="eyebrow">Modelled competitiveness</p>
+            <p className="eyebrow">Estimated score</p>
             {/* The digits swap on a vertical roll, like a departure board. The
                 key on the score is what forces the exit — without it React
                 mutates the text in place and the number just blinks. */}
             <p className="mt-2 flex items-baseline gap-2">
               <span className="relative flex h-[86px] items-baseline overflow-hidden">
+                {/*
+                  This one keeps its fade, and the reason is `initial={false}`.
+
+                  With it, AnimatePresence does not animate the first mount — the
+                  score renders at its resting state on load, visible, whatever
+                  the compositor is doing. Only *subsequent* values roll, and a
+                  new value only exists after the sequence below has run. So the
+                  failure this file was audited for cannot reach the headline
+                  figure: there is no frame in which the score is both changed
+                  and invisible.
+                */}
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.span
                     key={score}
@@ -143,10 +223,10 @@ export function ScoreTransformation() {
             <AnimatePresence>
               {score > BASE ? (
                 <motion.p
-                  initial={reduced ? false : { opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={reduced ? false : { y: -4 }}
+                  animate={{ y: 0 }}
                   exit={{ opacity: 0 }}
-                  className="tabular mt-1 inline-flex items-center gap-1 rounded-full bg-positive/12 px-2.5 py-1 text-caption font-semibold text-positive"
+                  className="tabular mt-1 inline-flex items-center gap-1 rounded-full bg-positive-fill/12 px-2.5 py-1 text-caption font-semibold text-positive"
                 >
                   +{score - BASE} from {BASE}
                 </motion.p>
@@ -189,8 +269,8 @@ export function ScoreTransformation() {
             role="img"
             aria-label={
               score > BASE
-                ? `Modelled competitiveness rising from ${BASE} to ${score} out of 100 as changes are applied.`
-                : `Modelled competitiveness holding at ${BASE} out of 100, with no changes applied.`
+                ? `Estimated score rising from ${BASE} to ${score} out of 100 as changes are applied.`
+                : `Estimated score holding at ${BASE} out of 100, with no changes applied.`
             }
           >
             <defs>
@@ -289,12 +369,12 @@ export function ScoreTransformation() {
       <div>
         <ul className="space-y-3">
           {FIXES.map((fix, index) => {
-            const on = applied.includes(fix.id);
+            const on = shown.includes(fix.id);
             return (
               <motion.li
                 key={fix.id}
-                initial={reduced ? false : { opacity: 0, x: 14 }}
-                animate={inView || reduced ? { opacity: 1, x: 0 } : {}}
+                initial={reduced ? false : { x: 14 }}
+                animate={inView || reduced ? { x: 0 } : {}}
                 transition={{
                   duration: 0.5,
                   delay: reduced ? 0 : 0.2 + index * 0.08,
@@ -303,18 +383,19 @@ export function ScoreTransformation() {
               >
                 <button
                   type="button"
-                  onClick={() =>
-                    setApplied((current) =>
-                      current.includes(fix.id)
-                        ? current.filter((id) => id !== fix.id)
-                        : [...current, fix.id],
-                    )
-                  }
+                  onClick={() => {
+                    setTouched(true);
+                    setApplied(
+                      shown.includes(fix.id)
+                        ? shown.filter((id) => id !== fix.id)
+                        : [...shown, fix.id],
+                    );
+                  }}
                   aria-pressed={on}
                   className={cn(
                     "focus-ring group flex w-full items-start gap-4 rounded-2xl border p-4 text-left transition-all duration-300",
                     on
-                      ? "border-positive/35 bg-positive/[0.07]"
+                      ? "border-positive/35 bg-positive-fill/[0.07]"
                       : "border-line bg-surface/60 hover:border-line-strong hover:bg-surface",
                   )}
                 >
@@ -322,7 +403,7 @@ export function ScoreTransformation() {
                     className={cn(
                       "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border transition-all duration-300",
                       on
-                        ? "border-positive bg-positive text-ink-inverted"
+                        ? "border-positive bg-positive-fill text-ink-inverted"
                         : "border-line-strong text-transparent group-hover:border-ink-subtle",
                     )}
                   >
@@ -333,7 +414,7 @@ export function ScoreTransformation() {
                     <span className="block text-body font-semibold text-ink-strong">
                       {fix.label}
                     </span>
-                    <span className="mt-1 block text-caption leading-relaxed text-ink-muted">
+                    <span className="mt-1 hidden text-caption leading-relaxed text-ink-muted sm:block">
                       {fix.detail}
                     </span>
                   </span>
@@ -354,15 +435,18 @@ export function ScoreTransformation() {
 
         <div className="mt-4 flex items-center justify-between gap-4">
           <p className="text-caption leading-relaxed text-ink-subtle">
-            Toggle any change to see what it is modelled to be worth on its own.
+            Tick any change to see what it is worth on its own.
           </p>
           <AnimatePresence>
-            {applied.length ? (
+            {shown.length ? (
               <motion.button
                 type="button"
-                onClick={() => setApplied([])}
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
+                onClick={() => {
+                  setTouched(true);
+                  setApplied([]);
+                }}
+                initial={{ scale: 0.9 }}
+                animate={{ scale: 1 }}
                 exit={{ opacity: 0, scale: 0.9 }}
                 className="focus-ring flex shrink-0 items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-caption text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
               >

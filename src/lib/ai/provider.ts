@@ -1,4 +1,5 @@
 import "server-only";
+import { reportError } from "@/lib/observability";
 import type Anthropic from "@anthropic-ai/sdk";
 
 /**
@@ -92,8 +93,12 @@ async function generate<T>({
     if (!text || text.type !== "text") return null;
 
     return validate(JSON.parse(text.text));
-  } catch {
-    // Narrative enrichment is never load-bearing — degrade silently.
+  } catch (error) {
+    // Narrative enrichment is never load-bearing — the caller falls back to
+    // deterministic copy. But "silently" was too silent: a key that stopped
+    // working or a provider outage produced a page that was subtly worse and
+    // no record anywhere. It is reported, without the prompt.
+    reportError("ai", error, { model: MODEL, task: schema.title ?? "structured" });
     return null;
   }
 }

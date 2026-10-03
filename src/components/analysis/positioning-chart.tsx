@@ -51,7 +51,7 @@ export function PositioningChart({
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         className="h-auto w-full"
         role="img"
-        aria-label={`Scatter plot of modelled candidate profiles. Your application strength is ${positioning.you.x} out of 100 and your role fit is ${positioning.you.y} out of 100, placing you above approximately ${positioning.percentile} percent of modelled profiles.`}
+        aria-label={`Scatter plot of estimated candidate profiles. Your application strength is ${positioning.you.x} out of 100 and your role fit is ${positioning.you.y} out of 100, placing you above approximately ${positioning.percentile} percent of modelled profiles.`}
       >
         <defs>
           <clipPath id="plot-area">
@@ -184,7 +184,7 @@ export function PositioningChart({
             fill="hsl(var(--accent))"
             fontSize={11.5}
             fontWeight={600}
-            letterSpacing="0.04em"
+            letterSpacing="0.1em"
           >
             YOU
           </text>
@@ -215,6 +215,7 @@ export function PositioningChart({
               y={PADDING.top + PLOT_H + 16}
               textAnchor="middle"
               fontSize={10.5}
+              className="tabular"
               fill="hsl(var(--ink-subtle))"
             >
               {tick}
@@ -224,6 +225,7 @@ export function PositioningChart({
               y={y(tick) + 3.5}
               textAnchor="end"
               fontSize={10.5}
+              className="tabular"
               fill="hsl(var(--ink-subtle))"
             >
               {tick}
@@ -237,7 +239,7 @@ export function PositioningChart({
           textAnchor="middle"
           fontSize={10.5}
           fontWeight={600}
-          letterSpacing="0.08em"
+          letterSpacing="0.1em"
           fill="hsl(var(--ink-muted))"
         >
           APPLICATION STRENGTH
@@ -247,7 +249,7 @@ export function PositioningChart({
           textAnchor="middle"
           fontSize={10.5}
           fontWeight={600}
-          letterSpacing="0.08em"
+          letterSpacing="0.1em"
           fill="hsl(var(--ink-muted))"
         >
           ROLE FIT
@@ -256,9 +258,9 @@ export function PositioningChart({
 
       <figcaption className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 pt-3">
         <LegendDot className="bg-accent" label="You" />
-        <LegendDot className="bg-positive/50" label="Modelled as stronger" />
+        <LegendDot className="bg-positive-fill/50" label="Estimated stronger" />
         <LegendDot className="bg-ink-subtle/40" label="Comparable" />
-        <LegendDot className="bg-negative/30" label="Modelled as weaker" />
+        <LegendDot className="bg-negative-fill/30" label="Estimated weaker" />
       </figcaption>
     </figure>
   );

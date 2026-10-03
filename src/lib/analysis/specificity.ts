@@ -218,7 +218,16 @@ export function enforceSpecificity<T extends {
     .map((violation) => `  · [${violation.kind}] "${violation.subject}" ${violation.reason}`)
     .join("\n");
 
-  const report = `[hirelens] dropped ${violations.length} generic insight(s):\n${detail}`;
+  /*
+   * Requirement rows are flagged, never removed — dropping a row deletes the
+   * requirement the listing stated, which is the exact "silently dropped"
+   * failure the product is not allowed to have. The message says so, because
+   * it used to say "dropped" for all three kinds and the log was read as
+   * evidence that requirements were vanishing.
+   */
+  const removed = violations.filter((violation) => violation.kind !== "requirement").length;
+  const flagged = violations.length - removed;
+  const report = `[hirelens] specificity: ${removed} item(s) dropped, ${flagged} requirement row(s) flagged and kept:\n${detail}`;
   if (process.env.NODE_ENV === "development") {
     console.error(report);
   } else {

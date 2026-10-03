@@ -5,7 +5,6 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { DURATION, EASE_SNAP } from "@/lib/motion";
 import { Badge, FilterPill } from "@/components/ui/primitives";
 import type { CompanyClaim } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 /**
  * What is known about the company, split by how well it is known.
@@ -38,9 +37,9 @@ type Basis = "all" | "observed" | "inferred" | "estimated";
  * evidence is real, the conclusion drawn from it is ours.
  */
 const BASIS_LABEL: Record<"observed" | "inferred" | "estimated", string> = {
-  observed: "Fact",
-  inferred: "Inference",
-  estimated: "Estimate",
+  observed: "Checked",
+  inferred: "Our reading",
+  estimated: "Rough guess",
 };
 
 export interface ClaimGroup {
@@ -76,9 +75,9 @@ export function CompanyClaims({ groups }: { groups: ClaimGroup[] }) {
         {(
           [
             ["all", "Everything"],
-            ["observed", "Facts only"],
-            ["inferred", "Inferences"],
-            ["estimated", "Estimates"],
+            ["observed", "Checked facts"],
+            ["inferred", "Our reading"],
+            ["estimated", "Rough guesses"],
           ] as const
         ).map(([key, label]) => {
           return (
@@ -97,13 +96,13 @@ export function CompanyClaims({ groups }: { groups: ClaimGroup[] }) {
 
       {visible.length === 0 ? (
         <p className="text-body leading-relaxed text-ink-muted">
-          Nothing here is {BASIS_LABEL[basis as "observed" | "inferred" | "estimated"].toLowerCase()}-level. Everything this
-          analysis holds about the employer sits in the other tiers.
+          Nothing here is {BASIS_LABEL[basis as "observed" | "inferred" | "estimated"].toLowerCase()}-level. Everything we
+          know about this employer is under one of the other headings.
         </p>
       ) : (
-        <div className="space-y-10">
+        <div className="grid gap-2">
           {visible.map((group) => (
-            <section key={group.title}>
+            <section key={group.title} className="tile px-5 py-4">
               {/*
                 A heading and a divided list, not a card with a bordered header
                 bar. Six of those stacked down one column was the densest

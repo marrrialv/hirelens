@@ -55,6 +55,8 @@ export interface ExtractedRequirement {
    * requirement. A single-element array for ordinary requirements.
    */
   tokenGroups: string[][];
+  /** The listing's elaboration of this requirement. See `JobRequirement.facets`. */
+  facets?: string[];
   /**
    * Every taxonomy canonical that satisfies this requirement, when the listing
    * offered a choice. See `JobRequirement.alternativeCanonicals`.
@@ -108,12 +110,21 @@ const STOPWORDS = new Set([
  */
 export function stemToken(word: string): string {
   let value = word;
-  if (value.length > 6 && value.endsWith("ling")) return `${value.slice(0, -4)}l`;
-  if (value.length > 5 && /(?:ing|ed)$/.test(value)) value = value.replace(/(?:ing|ed)$/, "");
+  if (value.length > 6 && value.endsWith("ling")) value = `${value.slice(0, -4)}l`;
+  else if (value.length > 5 && /(?:ing|ed)$/.test(value)) value = value.replace(/(?:ing|ed)$/, "");
   if (value.endsWith("ies") && value.length > 4) return `${value.slice(0, -3)}y`;
   if (value.endsWith("ss")) return value;
   if (value.endsWith("es") && value.length > 4) value = value.slice(0, -2);
   else if (value.endsWith("s") && value.length > 3) value = value.slice(0, -1);
+  /*
+   * British spelling doubles the consonant before -ing/-ed: modelling,
+   * labelled, travelling, cancelled. Stripping the suffix left "modell",
+   * which never met the "model" that "data models" reduces to — so a listing
+   * asking for data modelling was told a CV that built data models had no
+   * evidence of it. Collapsing the doubled letter on both sides keeps the
+   * comparison consistent, which is all a stem is for.
+   */
+  if (value.length > 4 && /([b-df-hj-np-tv-z])\1$/.test(value)) value = value.slice(0, -1);
   return value;
 }
 
@@ -392,7 +403,7 @@ const CATEGORY_LABEL =
 
 /** Dispositions. Real requirements, but nothing in a CV can evidence them. */
 const SOFT_TRAIT =
-  /\b(?:motivated|team\s*player|works?\s+well|collaborat|communicat|interpersonal|attention\s+to\s+detail|detail[\s-]orient|self[\s-]start|proactive|passionate|enthusiastic|adaptab|flexib|organis|organiz|time\s+management|work\s+ethic|judgm?ent|excellence|integrity|curious|curiosity|willingness|eager|drive|ambitio|resilien|autonom|independent|pressure|fast[\s-]paced|dynamic\s+environment|multitask|prioriti[sz]|personable|positive\s+attitude|can[\s-]do|confident|on\s+time|to\s+deadlines?|wide\s+range\s+of\s+assignments|multi[\s-]?task|organi[sz]e\s+workload|problem\s+solve|written|verbal|analytical|quantitative\s+skills|work\s+collaboratively|appetite\s+for|commitment\s+to)\w*/i;
+  /\b(?:motivated|comfortable|comfort\s+(?:with|in)|remote[\s-]first|team\s*player|works?\s+well|collaborat|communicat|interpersonal|attention\s+to\s+detail|detail[\s-]orient|self[\s-]start|proactive|passionate|enthusiastic|adaptab|flexib|organis|organiz|time\s+management|work\s+ethic|judgm?ent|excellence|integrity|curious|curiosity|willingness|eager|drive|ambitio|resilien|autonom|independent|pressure|fast[\s-]paced|dynamic\s+environment|multitask|prioriti[sz]|personable|positive\s+attitude|can[\s-]do|confident|on\s+time|to\s+deadlines?|wide\s+range\s+of\s+assignments|multi[\s-]?task|organi[sz]e\s+workload|problem\s+solve|written|verbal|analytical|quantitative\s+skills|work\s+collaboratively|appetite\s+for|commitment\s+to)\w*/i;
 /**
  * Technical head nouns that override the soft-trait test.
  *
@@ -498,6 +509,13 @@ function tidy(fragment: string): string {
       "",
     )
     .replace(/^(?:experience|knowledge|proficiency|understanding|familiarity)\s+(?:of|in|with)\s+/i, "")
+    // "3+ years building production web applications": the years are read
+    // as `minYears` elsewhere, and a requirement is not a duration.
+    .replace(/^\d+\s*\+?\s*(?:[-–—]\s*\d+\s*)?years?(?:'|’s)?\s+(?:of\s+)?/i, "")
+    // A leading duty verb is the sentence's, not the requirement's:
+    // "building production web applications" asks for production web
+    // applications.
+    .replace(/^(?:building|developing|operating|running|delivering|maintaining|creating|implementing|managing|supporting|using|working\s+(?:with|on|in|across))\s+/i, "")
     .replace(/\s+(?:is|are|would\s+be)\s+(?:a\s+)?(?:plus|bonus|required|preferred|desirable)\s*$/i, "")
     .replace(/\s+experience$/i, "")
     .replace(/^[^\w(]+|[^\w)%+#]+$/g, "")
@@ -536,6 +554,15 @@ function isMeaningful(fragment: string): boolean {
   // A bare action verb, or a verb with a single trailing modifier, is the
   // wreckage of a split compound rather than a requirement in its own right.
   if (tokens.every((token) => GENERIC_ACTION.test(token))) return false;
+  // "comfort reading" — from "comfort reading and writing Go" — is an ability
+  // noun with its object cut off by the split. Without the object it names
+  // nothing a CV could evidence.
+  if (
+    /^(?:comfort|comfortable|ability|able|willing|willingness|capable|capability|confidence|confident)\b/i.test(fragment) &&
+    fragment.trim().split(/\s+/).length <= 3
+  ) {
+    return false;
+  }
   const words = fragment.trim().split(/\s+/);
   if (words.length <= 2 && GENERIC_ACTION.test(stemToken(words[0].toLowerCase()))) return false;
 
@@ -747,10 +774,139 @@ export function extractRequirements(
        * BI", "AWS, GCP or Azure". Detecting it here rather than listing the
        * pairs is what stops it recurring in the next industry.
        */
-      const alternation =
-        detected.length > 1 &&
+      /*
+       * Does this line offer a choice at all?
+       *
+       * Split out from `alternation` because the two questions are different,
+       * and conflating them was the bug. `alternation` asks whether the
+       * taxonomy recognised *both* sides of the choice; this asks only whether
+       * the sentence is a disjunction. A line can be a genuine choice with only
+       * one side known — which is the common case, and the one that was
+       * producing phantom requirements.
+       */
+      const disjunctive =
         /\bor\b/i.test(line) &&
         !/\band\b/i.test(line.replace(/\b(?:and|&)\s+(?:a|an|the)?\s*$/i, ""));
+
+      const alternation = detected.length > 1 && disjunctive;
+
+      /*
+       * Elaboration is a facet, not a requirement.
+       *
+       * "Extensive AWS experience: EKS, IAM, VPC networking, and cost
+       * management" is one requirement — AWS — described in four parts. The
+       * extractor read it as five, and a platform engineer who runs AWS for a
+       * living was marked as missing "cost management", "IAM" and "VPC
+       * networking", each a required row costing points. "Deep experience with
+       * Kubernetes in production, including cluster upgrades and multi-tenancy"
+       * did the same. On the evaluation corpus this was the single largest
+       * source of both duplicated findings and under-scored senior candidates.
+       *
+       * The rule: find the requirement's head — the first thing the line names
+       * — and the first elaboration marker after it. What follows the marker
+       * belongs to the head:
+       *
+       *   - when the head is a taxonomy skill, anything after any marker
+       *     (":", "including", "such as", "with", "particularly") is a facet;
+       *   - when the head is a phrase, only *examples* ("such as", "e.g.",
+       *     "like", "for example") are facets, and they widen the head so that
+       *     any one of them proves it — "tooling such as Prometheus, Grafana"
+       *     is met by Prometheus. "Including" after an unknown head keeps its
+       *     items, because "risk management, including Value-at-Risk" really
+       *     does ask for both.
+       *
+       * A generic head ("IT languages like VBA, SQL") never enters facet mode,
+       * because the items *are* the requirements; `isMeaningful` rejects it
+       * and the line falls through to the ordinary path. Alternations are
+       * left alone too: "a cloud provider such as AWS, GCP or Azure" is already
+       * one row satisfied three ways.
+       */
+      const lower = line.toLowerCase();
+      const positionOf = (label: string) => lower.indexOf(label.toLowerCase());
+      /*
+       * A recognised skill may be on the line under an alias — "EKS" is
+       * Kubernetes — so its position is wherever the label *or* an alias
+       * appears. Without this an aliased skill after the marker was invisible
+       * to the facet test and became a requirement of its own.
+       */
+      const skillAt = (skill: { label: string; aliases?: string[] }): number => {
+        const candidates = [skill.label, ...(skill.aliases ?? [])];
+        const hits = candidates.map(positionOf).filter((at) => at >= 0);
+        return hits.length ? Math.min(...hits) : -1;
+      };
+      const groups = phraseGroupsFromLine(line);
+      const firstPhrase = groups
+        .flat()
+        .map((phrase) => ({ phrase, at: positionOf(phrase) }))
+        .filter((entry) => entry.at >= 0)
+        .sort((a, b) => a.at - b.at)[0];
+      const headSkill = detected
+        .map((skill) => ({ skill, at: skillAt(skill) }))
+        .filter((entry) => entry.at >= 0)
+        .sort((a, b) => a.at - b.at)[0];
+      const headKnownAt = headSkill?.at ?? -1;
+      let headAt = -1;
+      let headEnd = -1;
+      let headKnown = false;
+      /*
+       * A known skill *inside* the first phrase is the head: "Extensive AWS
+       * experience: EKS" is a phrase that contains AWS, and the phrase is the
+       * frame around the skill, not a requirement in front of it.
+       */
+      const phraseContainsSkill =
+        firstPhrase !== undefined &&
+        headKnownAt >= firstPhrase.at &&
+        headKnownAt < firstPhrase.at + firstPhrase.phrase.length;
+      if (headKnownAt >= 0 && (!firstPhrase || headKnownAt <= firstPhrase.at || phraseContainsSkill)) {
+        headAt = headKnownAt;
+        const matched = [headSkill!.skill.label, ...(headSkill!.skill.aliases ?? [])]
+          .filter((name) => positionOf(name) === headKnownAt)
+          .sort((a, b) => b.length - a.length)[0];
+        headEnd = headKnownAt + (matched?.length ?? headSkill!.skill.label.length);
+        headKnown = true;
+      } else if (firstPhrase) {
+        headAt = firstPhrase.at;
+        headEnd = firstPhrase.at + firstPhrase.phrase.length;
+      }
+      const ELABORATION =
+        /:\s+|,?\s+\b(?:including|such\s+as|e\.?g\.|for\s+example|like|especially|particularly|namely)\s+|,\s+with\s+/gi;
+      let facetFrom = -1;
+      let facetTo = line.length;
+      let exemplify = false;
+      if (headAt >= 0 && !alternation) {
+        for (const marker of line.matchAll(ELABORATION)) {
+          const at = marker.index ?? -1;
+          if (at < headEnd) continue;
+          /*
+           * The marker has to belong to the head's own clause. "IT languages
+           * like VBA, SQL, and experience with tools like Anaplan, Tableau"
+           * carries two lists; the second "like" elaborates "tools", not VBA,
+           * and the "and" between them says so.
+           */
+          if (/\band\b|;/i.test(line.slice(headEnd, at))) break;
+          facetFrom = at + marker[0].length;
+          exemplify = /such\s+as|e\.?g\.|for\s+example|like/i.test(marker[0]);
+          break;
+        }
+      }
+      const facetMode = facetFrom >= 0 && (headKnown || exemplify);
+      if (facetMode && !headKnown) {
+        /*
+         * After a phrase head, only the examples are facets. A later
+         * "including" opens a list of things the listing asks for in their own
+         * right — "relational databases such as PostgreSQL, including schema
+         * design and query performance" — so the facet zone ends there.
+         */
+        const next = line
+          .slice(facetFrom)
+          .match(/,?\s+\b(?:including|especially|particularly|namely)\s+/i);
+        if (next?.index !== undefined) facetTo = facetFrom + next.index;
+      }
+      const inFacetZone = (at: number) => facetMode && at >= facetFrom && at < facetTo;
+      const isFacet = (label: string) => inFacetZone(positionOf(label));
+      const isFacetSkill = (skill: { label: string; aliases?: string[] }) => inFacetZone(skillAt(skill));
+      const facets: string[] = [];
+      let headKey: string | null = headKnown && headSkill ? headSkill.skill.canonical : null;
 
       if (alternation) {
         // One row, satisfied by any of the alternatives. The first is the label
@@ -775,6 +931,10 @@ export function extractRequirements(
       } else {
         for (const skill of detected) {
           knownLines.add(skill.label.toLowerCase());
+          if (isFacetSkill(skill)) {
+            facets.push(skill.label);
+            continue;
+          }
           const existing = found.get(skill.canonical);
           if (existing && (existing.importance === "required" || importance === "preferred")) {
             continue;
@@ -793,9 +953,15 @@ export function extractRequirements(
         }
       }
 
-      for (const group of phraseGroupsFromLine(line)) {
+      for (const group of groups) {
         // Don't list a phrase the taxonomy already claimed under its own name.
-        const alternatives = group.filter((phrase) => !knownLines.has(phrase.toLowerCase()));
+        const unclaimed = group.filter((phrase) => !knownLines.has(phrase.toLowerCase()));
+        if (!unclaimed.length) continue;
+
+        // Elaboration phrases are recorded on the head and go no further.
+        const facetPhrases = unclaimed.filter((phrase) => isFacet(phrase));
+        facets.push(...facetPhrases);
+        const alternatives = unclaimed.filter((phrase) => !isFacet(phrase));
         if (!alternatives.length) continue;
 
         /*
@@ -819,6 +985,74 @@ export function extractRequirements(
          * "requirement" that filled the width of the page. A choice between
          * more than four things is also not a requirement anyone screens on.
          */
+        /*
+         * The other side of an "or" is an alternative, not a second obligation.
+         *
+         * "Strong experience with Python **or** a comparable backend language"
+         * names one thing the taxonomy knows and one it does not. The
+         * alternation branch above only fires when *both* sides are recognised,
+         * so this line fell through: Python was emitted correctly, and then
+         * "a comparable backend language" was emitted again here as its own
+         * required requirement — which the candidate then failed, for having
+         * Python.
+         *
+         * Measured on the example listing this happened three times, all of
+         * them required, all of them scored as absent for a candidate who has
+         * the primary skill:
+         *
+         *   "Python or a comparable backend language"        → Python ✓
+         *   "AWS or a comparable cloud provider"             → AWS ✓
+         *   "Kafka or comparable event streaming systems"    → Kafka ✓
+         *
+         * Six points of required requirements, failed for meeting them. So
+         * where the line is a disjunction and the taxonomy claimed something on
+         * it, the phrase widens that requirement's token groups instead of
+         * becoming a new one — which is exactly what `tokenGroups` is for, and
+         * what the two-known-skills path already did.
+         */
+        if (disjunctive && detected.length) {
+          const primary = found.get(detected[0].canonical);
+          if (primary) {
+            primary.tokenGroups = [...primary.tokenGroups, ...tokenGroups];
+            continue;
+          }
+        }
+
+        /*
+         * A requirement is satisfied by the example the listing gives for it.
+         *
+         * "Experience with **relational databases such as PostgreSQL**,
+         * including schema design and query performance" states a category and
+         * then names an instance of it. A candidate whose CV evidences
+         * PostgreSQL has met that requirement — but the phrase extractor
+         * produced "relational databases" as its own row with only its own
+         * words as tokens, so PostgreSQL did not satisfy it and the candidate
+         * failed a required requirement for having exactly the thing the
+         * listing offered as proof. Six points, on the example listing.
+         *
+         * This is the same error as the disjunction above wearing a different
+         * connective, and the same remedy: widen the phrase's token groups with
+         * the example's, so either wording proves it.
+         *
+         * The check is positional — phrase, then connective, then skill, in
+         * that order — so it cannot fire on "schema design and query
+         * performance" later in the same sentence, which really are separate
+         * requirements rather than examples of anything.
+         */
+        const EXEMPLIFIES = /\b(?:such as|including|like|e\.?g\.?|especially)\b/i;
+        const lower = line.toLowerCase();
+        for (const skill of detected) {
+          const skillAt = lower.indexOf(skill.label.toLowerCase());
+          if (skillAt === -1) continue;
+          const widens = alternatives.some((phrase) => {
+            const phraseAt = lower.indexOf(phrase.toLowerCase());
+            if (phraseAt === -1 || phraseAt >= skillAt) return false;
+            const between = line.slice(phraseAt + phrase.length, skillAt);
+            return EXEMPLIFIES.test(between);
+          });
+          if (widens) tokenGroups.push(requirementTokens(skill.label));
+        }
+
         if (alternatives.length > 4) continue;
         const phrase =
           alternatives.length > 1
@@ -828,6 +1062,7 @@ export function extractRequirements(
 
         const key = `phrase:${slug(phrase)}`;
         if (key === "phrase:") continue;
+        if (!headKnown && headKey === null && positionOf(alternatives[0]) === headAt) headKey = key;
 
         const existing = found.get(key);
         if (existing && (existing.importance === "required" || importance === "preferred")) {
@@ -845,6 +1080,24 @@ export function extractRequirements(
           tokenGroups,
           evidence: line.slice(0, 240),
         });
+      }
+
+      if (facets.length && headKey) {
+        const head = found.get(headKey);
+        if (head) {
+          const unique = [...new Set([...(head.facets ?? []), ...facets])];
+          head.facets = unique;
+          if (!head.known) {
+            // Any example proves the head: the facets' words are added as
+            // alternative token groups, the same widening the taxonomy path
+            // already did for a recognised example.
+            const extra = facets
+              .flatMap(abbreviationAlternatives)
+              .map(requirementTokens)
+              .filter((set) => set.length);
+            head.tokenGroups = [...head.tokenGroups, ...extra];
+          }
+        }
       }
     }
   };

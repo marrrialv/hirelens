@@ -10,7 +10,7 @@ import {
  */
 export default function Loading() {
   return (
-    <div className="container py-12 sm:py-16">
+    <div className="container py-6 sm:py-12 lg:py-16">
       <PageHeaderSkeleton />
       <div className="mt-8">
         <RowsSkeleton rows={4} />

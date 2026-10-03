@@ -145,7 +145,7 @@ export function buildRewrites(cv: ParsedCv, job: ParsedJob, limit = 5): CvRewrit
       recommended = `${recommended.replace(/[.\s]+$/, "")}${clause}.`;
       why = why
         ? `${why} It also has no measurable outcome, which is what reviewers scan for.`
-        : "This describes an activity rather than a result. Reviewers calibrate scope from numbers.";
+        : "This says what you did, not what came of it. A number is how a reader judges how big it was.";
 
       return {
         original,

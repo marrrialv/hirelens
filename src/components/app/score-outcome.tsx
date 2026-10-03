@@ -3,6 +3,7 @@
 import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { useInViewOnce } from "@/components/motion/use-in-view";
+import { EASE_OUT } from "@/lib/motion";
 import type { Application } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -21,12 +22,12 @@ import { cn } from "@/lib/utils";
  */
 
 const OUTCOME_TIERS = [
-  { label: "Offer", stages: ["offer"], y: 1, tone: "bg-positive" },
-  { label: "Final", stages: ["final"], y: 0.78, tone: "bg-positive/70" },
+  { label: "Offer", stages: ["offer"], y: 1, tone: "bg-positive-fill" },
+  { label: "Final", stages: ["final"], y: 0.78, tone: "bg-positive-fill/70" },
   { label: "Interview", stages: ["interview"], y: 0.56, tone: "bg-accent" },
   { label: "Assessment", stages: ["assessment"], y: 0.34, tone: "bg-ink-muted" },
   { label: "Applied", stages: ["applied"], y: 0.16, tone: "bg-ink-subtle" },
-  { label: "Rejected", stages: ["rejected"], y: 0, tone: "bg-negative/70" },
+  { label: "Rejected", stages: ["rejected"], y: 0, tone: "bg-negative-fill/70" },
 ] as const;
 
 export function ScoreOutcome({ applications }: { applications: Application[] }) {
@@ -118,12 +119,19 @@ export function ScoreOutcome({ applications }: { applications: Application[] }) 
                 x: "-50%",
                 y: "50%",
               }}
-              initial={reduced ? false : { scale: 0, opacity: 0 }}
+              /*
+                0.6, not 0. A dot that grows from nothing reads as being drawn;
+                one that arrives slightly small and settles reads as landing —
+                which is what a plotted measurement should look like. The curve
+                is the house entrance curve rather than a fourth hand-written
+                bezier that was within rounding of it.
+              */
+              initial={reduced ? false : { scale: 0.6, opacity: 0 }}
               animate={inView ? { scale: 1, opacity: 1 } : {}}
               transition={{
                 duration: 0.35,
                 delay: reduced ? 0 : 0.1 + index * 0.045,
-                ease: [0.22, 1, 0.36, 1],
+                ease: EASE_OUT,
               }}
             >
               <span className="sr-only">

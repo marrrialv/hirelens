@@ -4,9 +4,10 @@ import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Check } from "lucide-react";
 import { AnimatedNumber } from "@/components/motion/animated-number";
+import { EASE_IN_OUT, EASE_OUT } from "@/lib/motion";
 import { InsetGroup } from "./inset-list";
 import type { Finding } from "@/lib/analysis/findings";
-import { cn } from "@/lib/utils";
+import { cn, formatPoints } from "@/lib/utils";
 
 /**
  * What you would gain, and what it would cost you to get it.
@@ -61,7 +62,7 @@ export function ImpactPlan({
   if (!findings.length) return null;
 
   const selected = findings.filter((f) => chosen.has(f.id));
-  const gained = selected.reduce((total, f) => total + f.points, 0);
+  const gained = Math.round(selected.reduce((total, f) => total + f.points, 0));
   const minutes = selected.reduce((total, f) => total + (f.minutes ?? 30), 0);
   const projected = Math.min(ceiling, score + gained);
 
@@ -85,10 +86,20 @@ export function ImpactPlan({
       <div className="rounded-xl bg-surface px-5 py-6 sm:px-7 sm:py-7">
         <div className="flex flex-wrap items-end gap-x-10 gap-y-5">
           <div>
-            <p className="text-caption text-ink-subtle">Modelled after these changes</p>
+            <p className="text-caption text-ink-subtle">Estimated after these changes</p>
             <p className="mt-2 flex items-baseline">
+              {/*
+                No `key`.
+
+                It was `key={projected}`, which remounts the counter on every
+                toggle — so the one number on this page whose entire job is to
+                respond to the checkbox beside it went 62 → 0 → 66 each time,
+                and spent most of that showing a figure the product does not
+                believe. `AnimatedNumber` now retargets from whatever is on
+                screen, which is what makes ticking three rows read as one
+                value climbing.
+              */}
               <AnimatedNumber
-                key={projected}
                 value={projected}
                 duration={reduced ? 0 : 0.42}
                 className="tabular display text-figure text-ink-strong"
@@ -124,7 +135,7 @@ export function ImpactPlan({
               className="absolute inset-y-0 left-0 rounded-full bg-ink/[0.16]"
               animate={{ width: `${projected}%` }}
               transition={
-                reduced ? { duration: 0 } : { duration: 0.42, ease: [0.4, 0, 0.6, 1] }
+                reduced ? { duration: 0 } : { duration: 0.42, ease: EASE_IN_OUT }
               }
             />
             <span
@@ -146,7 +157,7 @@ export function ImpactPlan({
 
       <InsetGroup
         label="Ordered by what each is worth per minute"
-        footnote="Every figure is modelled by the scoring engine against this listing. It is an estimate of how competitive the application becomes, never a prediction of the outcome."
+        footnote="Every figure is an estimate from the scoring engine against this job. It is an estimate of how competitive the application becomes, never a prediction of the outcome."
       >
         {findings.map((finding, i) => {
           const on = chosen.has(finding.id);
@@ -180,7 +191,7 @@ export function ImpactPlan({
                     <motion.span
                       initial={reduced ? false : { scale: 0.6, opacity: 0 }}
                       animate={{ scale: 1, opacity: 1 }}
-                      transition={{ duration: 0.16, ease: [0.4, 0, 0.6, 1] }}
+                      transition={{ duration: 0.16, ease: EASE_OUT }}
                       className="flex"
                     >
                       <Check className="size-3 text-ink-inverted" strokeWidth={3} />
@@ -204,7 +215,7 @@ export function ImpactPlan({
 
                 <span className="mt-[1px] shrink-0 text-right">
                   <span className="tabular block text-body text-ink-strong">
-                    +{finding.points}
+                    +{formatPoints(finding.points)}
                   </span>
                   {finding.minutes ? (
                     <span className="tabular mt-0.5 block text-caption text-ink-subtle">

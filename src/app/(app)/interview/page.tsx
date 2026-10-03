@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Mic } from "lucide-react";
+import { ArrowRight, MessageSquareText, Mic } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { listAnalyses, listSimulations } from "@/lib/db/store";
 import { Button } from "@/components/ui/button";
-import { EmptyState, PageHeader, SectionHeading } from "@/components/ui/primitives";
+import { EmptyState, PageHeader } from "@/components/ui/primitives";
+import { AppCard } from "@/components/ui/app-card";
+import { jobHeading } from "@/lib/types";
 import { formatDate, relativeTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Interview prep" };
@@ -17,9 +19,10 @@ export default async function InterviewIndexPage() {
   ]);
 
   return (
-    <div className="container py-12 sm:py-16">
+    <div className="container py-6 sm:py-12 lg:py-16">
       <PageHeader
-        title={<>Interview prep</>}
+        eyebrow="Coach"
+        title={<>Rehearse before it counts.</>}
         description={<>Preparation is per-role. Pick the job you&rsquo;re interviewing for.</>}
       />
 
@@ -35,9 +38,8 @@ export default async function InterviewIndexPage() {
         />
       ) : (
         <div className="space-y-8">
-          <section>
-            <SectionHeading title="Roles you've analysed" />
-            <ul className="mt-5 divide-y divide-line">
+          <AppCard icon={MessageSquareText} title="Roles you've analysed" note={`${analyses.length}`}>
+            <ul className="grid gap-2">
               {analyses.map((analysis) => {
                 const sessions = simulations.filter(
                   (session) => session.analysisId === analysis.id,
@@ -52,7 +54,13 @@ export default async function InterviewIndexPage() {
                 return (
                   <li
                     key={analysis.id}
-                    className="group flex flex-wrap items-center gap-x-6 gap-y-3 py-5 transition-colors"
+                    /*
+                      `min-w-0`: a wrapping flex row inside a grid cell is
+                      sized by Chrome at its unwrapped width, and the row
+                      ran 110px past the card on a phone. Below 640 the
+                      actions drop to their own line and fill it.
+                    */
+                    className="tile group flex min-w-0 flex-col gap-3 px-4 py-4 transition-colors sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:px-5"
                   >
                     {/*
                       The company leads, the role follows it on the same line,
@@ -64,10 +72,10 @@ export default async function InterviewIndexPage() {
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-baseline gap-x-2.5">
                         <span className="text-h3 font-semibold text-ink-strong">
-                          {analysis.job.company}
+                          {jobHeading(analysis.job.company, analysis.job.title).title}
                         </span>
                         <span className="truncate text-body text-ink-muted">
-                          {analysis.job.title}
+                          {jobHeading(analysis.job.company, analysis.job.title).subtitle}
                         </span>
                       </p>
                       <p className="mt-1.5 text-caption text-ink-subtle">
@@ -90,7 +98,7 @@ export default async function InterviewIndexPage() {
                       </div>
                     ) : null}
 
-                    <div className="flex shrink-0 gap-2">
+                    <div className="flex shrink-0 gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
                         <Button asChild size="sm" variant="ghost">
                           <Link href={`/analysis/${analysis.id}/interview`}>
                             Questions
@@ -108,7 +116,7 @@ export default async function InterviewIndexPage() {
                 );
               })}
             </ul>
-          </section>
+          </AppCard>
         </div>
       )}
     </div>

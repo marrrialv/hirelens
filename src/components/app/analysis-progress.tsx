@@ -62,7 +62,15 @@ const LOST_MID_RUN: RunError = {
   action: { label: "Check your dashboard", href: "/dashboard" },
 };
 
-type Body = { jobText: string } | { jobUrl: string };
+/**
+ * What starts a run.
+ *
+ * `leadId` is optional and purely a back-reference: it tells the server which
+ * inbox item produced this analysis so the item can be marked done. It never
+ * *supplies* the job text — that still travels in `jobText`, so a tampered id
+ * cannot make the server analyse somebody else's capture.
+ */
+type Body = ({ jobText: string } | { jobUrl: string }) & { leadId?: string };
 
 export interface AnalysisRun {
   running: boolean;
@@ -314,7 +322,7 @@ export function AnalysisProgress({
                   "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full",
                   "transition-colors duration-[var(--dur-react)] ease-[var(--ease-out)]",
                   isDone
-                    ? "bg-positive text-ink-inverted"
+                    ? "bg-positive-fill text-ink-inverted"
                     : isCurrent
                       ? "bg-accent-soft"
                       : "bg-raised",

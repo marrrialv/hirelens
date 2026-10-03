@@ -224,7 +224,7 @@ function mayReadAs(row: SkillMatchRow): string | null {
   switch (row.match) {
     case "missing":
       return row.importance === "required"
-        ? `${subject} is named in the listing and appears nowhere in the CV, so a reader has nothing to weigh — this is the kind of gap that gets an application filtered before anyone reads the detail.`
+        ? `The job asks for ${subject} and it appears nowhere in the CV, so whoever reads it has nothing to go on — the kind of gap that gets an application rejected before anyone reads the rest.`
         : `A reader looking for ${object} would not find it, though the listing treats it as preferred rather than essential.`;
     case "needs-evidence":
       return `${subject} appears in your skills list but in none of your roles, so it reads as something claimed rather than something done.`;
@@ -423,7 +423,7 @@ export function buildFirstImpression(analysis: AnalysisResult): FirstImpression 
   for (const row of strongRequired.slice(0, 3)) {
     signals.push({
       signal: `${row.skill}, demonstrated in a role`,
-      detail: "Required by the listing, and evidenced by a line in your experience rather than a skills list.",
+      detail: "The job requires it, and a line in one of your jobs proves it — not just an entry in a skills list.",
       tone: "positive",
     });
   }

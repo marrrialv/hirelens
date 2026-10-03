@@ -57,13 +57,25 @@ export function KpiStrip({ items, className }: { items: Kpi[]; className?: strin
   return (
     <dl
       className={cn(
-        "grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-line/60",
-        items.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3",
+        "grid gap-2",
+        /*
+          Columns track the item count exactly.
+
+          This was `>= 4 ? 4 : 3`, which is correct for three or four figures
+          and leaves a dead cell for two — a bare rectangle of the divider
+          colour sitting where a fourth number used to be, which reads as a
+          panel that failed to load rather than as a strip of two. It matters
+          now because the verdict strip is deliberately two: the other two
+          figures moved to the impact plan, where they move.
+        */
+        items.length <= 2 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2",
+        items.length >= 4 && "lg:grid-cols-4",
+        items.length === 3 && "lg:grid-cols-3",
         className,
       )}
     >
-      {items.map((item, i) => (
-        <div key={item.label} className="bg-surface px-5 py-5">
+      {items.map((item) => (
+        <div key={item.label} className="tile px-5 py-5">
           <dt className="text-caption text-ink-subtle">{item.label}</dt>
           <dd
             className={cn(
@@ -99,14 +111,15 @@ export function Panels({
   className,
 }: {
   children: React.ReactNode;
-  cols?: 2 | 3;
+  /** `1` is a full-bleed panel that still sits in the shared hairline grid. */
+  cols?: 1 | 2 | 3;
   className?: string;
 }) {
   return (
     <div
       className={cn(
-        "grid grid-cols-1 gap-px overflow-hidden rounded-xl bg-line/60",
-        cols === 2 ? "md:grid-cols-2" : "md:grid-cols-3",
+        "grid grid-cols-1 gap-2",
+        cols === 1 ? "" : cols === 2 ? "md:grid-cols-2" : "md:grid-cols-3",
         className,
       )}
     >
@@ -129,7 +142,7 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={cn("flex flex-col bg-surface px-5 py-5 sm:px-6 sm:py-6", className)}>
+    <section className={cn("tile flex flex-col px-5 py-5 sm:px-6 sm:py-6", className)}>
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="text-caption text-ink-subtle">{label}</h3>
         {aside ? <span className="text-caption text-ink-subtle">{aside}</span> : null}
@@ -251,8 +264,8 @@ export function RankedBars({
               className={cn(
                 "h-full rounded-full",
                 tone === "neutral" && "bg-ink-strong",
-                tone === "positive" && "bg-positive",
-                tone === "negative" && "bg-negative",
+                tone === "positive" && "bg-positive-fill",
+                tone === "negative" && "bg-negative-fill",
               )}
               initial={reduced ? false : { width: 0 }}
               animate={{ width: `${Math.max(2, item.value)}%` }}
@@ -310,7 +323,7 @@ export function PositionTrack({
         </p>
       </div>
       <p className="mt-1 text-caption text-ink-muted">
-        of modelled profiles for this listing
+        of what this job is asking for
       </p>
 
       <div className="relative mt-5 h-1.5 rounded-full bg-sunken">
@@ -332,19 +345,8 @@ export function PositionTrack({
       {thresholdPercentile !== null ? (
         <p className="mt-3 text-caption leading-relaxed text-ink-muted">
           {clears
-            ? "Above the range this listing's own requirements imply is competitive."
-            : "Below the range this listing's own requirements imply is competitive."}{" "}
-          {/*
-            What the reader is actually looking at.
-
-            The distribution is synthesised from the listing's requirements —
-            there are no real applicants anywhere in this product, and a
-            position against a modelled set has to say so where it is read, not
-            in a disclosure two sections down.
-          */}
-          <span className="text-ink-subtle">
-            Modelled from the listing&rsquo;s requirements, not from real applicants.
-          </span>
+            ? "You are above the bar this job sets."
+            : "You are below the bar this job sets."}
         </p>
       ) : null}
     </div>
@@ -379,13 +381,13 @@ export function ClaimVsShown({
     <div className={className}>
       <div className="flex h-2.5 overflow-hidden rounded-full bg-sunken">
         <motion.div
-          className="h-full bg-positive"
+          className="h-full bg-positive-fill"
           initial={reduced ? false : { width: 0 }}
           animate={{ width: `${(demonstrated / total) * 100}%` }}
           transition={{ duration: 0.55, ease: [0.4, 0, 0.6, 1] }}
         />
         <motion.div
-          className="h-full bg-caution"
+          className="h-full bg-caution-fill"
           initial={reduced ? false : { width: 0 }}
           animate={{ width: `${(claimedOnly / total) * 100}%` }}
           transition={{ duration: 0.55, ease: [0.4, 0, 0.6, 1], delay: 0.08 }}
@@ -395,10 +397,10 @@ export function ClaimVsShown({
       <div className="mt-4 grid grid-cols-2 gap-4">
         <Figure
           value={demonstrated}
-          label="demonstrated in a role"
+          label="proven in a job"
           tone="positive"
         />
-        <Figure value={claimedOnly} label="claimed only" tone="caution" />
+        <Figure value={claimedOnly} label="only in your skills list" tone="caution" />
       </div>
     </div>
   );
@@ -420,7 +422,7 @@ function Figure({
           aria-hidden
           className={cn(
             "size-2 shrink-0 rounded-full",
-            tone === "positive" ? "bg-positive" : "bg-caution",
+            tone === "positive" ? "bg-positive-fill" : "bg-caution-fill",
           )}
         />
         <AnimatedNumber

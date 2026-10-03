@@ -19,22 +19,27 @@ import type { Transition, Variants } from "motion/react";
 
 /*
  * ===================================================================
- * THE CURVE, MEASURED FROM APPLE
+ * THE CURVES — SPLIT BY WHAT KIND OF MOTION IT IS
  * ===================================================================
  *
- * Counted across apple.com, one curve carries almost everything:
- * `cubic-bezier(0.4, 0, 0.6, 1)`, 229 uses, against 171 on plain `ease`.
+ * Both of these used to be `[0.4, 0, 0.6, 1]`, counted off apple.com. See the
+ * long note in `globals.css`: the count was right and the reference was wrong.
+ * apple.com is a brochure whose motion is scroll choreography over content
+ * nobody can touch. This is an app.
  *
- * It is **symmetric**. It eases in as much as it eases out. That is the
- * opposite of what this file had — `[0.16, 1, 0.3, 1]` is an expo curve that
- * dumps ninety per cent of its distance in the first third and then creeps to
- * a stop. Expo reads as eager, almost anxious. Apple's takes a moment to
- * leave and arrives flat, which is what makes their interfaces feel like they
- * were built by someone who was not in a hurry.
+ * A symmetric curve has travelled 2% of its distance at 10% of its duration.
+ * That flat spot is invisible on a parallax band and is the whole impression
+ * on something arriving in front of a reader who is already looking at it.
+ *
+ * So: arrivals and departures are front-loaded, and the symmetric curve keeps
+ * the one job it is genuinely right for — a thing moving from A to B while
+ * staying on screen, which really does want to accelerate and decelerate.
  */
-export const EASE_OUT: Transition["ease"] = [0.4, 0, 0.6, 1];
 
-/** The same curve. Apple does not distinguish; neither should this. */
+/** Something ARRIVES or LEAVES. Front-loaded — 22% of the way in the first 10%. */
+export const EASE_OUT: Transition["ease"] = [0.23, 1, 0.32, 1];
+
+/** Something MOVES on screen, A to B. Apple's symmetric curve, kept. */
 export const EASE_IN_OUT: Transition["ease"] = [0.4, 0, 0.6, 1];
 
 /*
@@ -55,19 +60,48 @@ export const EASE_IN_OUT: Transition["ease"] = [0.4, 0, 0.6, 1];
 export const EASE_SNAP: Transition["ease"] = [0.25, 0.1, 0.25, 1];
 
 /*
- * No springs.
+ * ===================================================================
+ * SPRINGS — FOR ANYTHING THE USER CAN INTERRUPT
+ * ===================================================================
  *
- * There is not a single spring or bounce anywhere on apple.com — every
- * animation is a bezier over a fixed duration. A spring on a score counter is
- * the tell of a product that wants to seem lively rather than one that is
- * confident about its numbers.
+ * These were beziers, on the argument that apple.com contains no springs. It
+ * does not, and that is a fact about a marketing site. Every Apple interface
+ * you can actually put a finger on is spring-driven, for one reason that has
+ * nothing to do with taste: **a spring animates from wherever the value
+ * currently is, at whatever velocity it currently has.** A fixed-duration
+ * bezier has to restart from a known state, so interrupting one either snaps
+ * or replays.
  *
- * These are kept as bezier transitions rather than deleted, so the handful of
- * call sites that import them keep compiling and quietly get the house curve
- * instead of an overshoot.
+ * That is the difference between a projection figure that ticks 62 → 66 when
+ * you tick a box and one that drops to zero and counts back up. The first is
+ * a number changing; the second is a widget resetting.
+ *
+ * Apple's two parameters, and Motion's `bounce`/`duration` spring maps onto
+ * them directly:
+ *
+ *   damping ratio → `bounce`     1.0 critically damped = bounce 0, no overshoot
+ *   response      → `duration`   how fast it reaches target, not how long it runs
+ *
+ * The rule for `bounce`: overshoot is only ever correct when the *gesture*
+ * carried momentum. A flick may overshoot. A checkbox may not. Since nothing
+ * in this product is thrown, the house spring is critically damped, and
+ * `SPRING_MOMENTUM` exists for the one place a value is dragged.
  */
-export const SPRING: Transition = { duration: 0.32, ease: [0.4, 0, 0.6, 1] };
-export const SPRING_SOFT: Transition = { duration: 0.4, ease: [0.4, 0, 0.6, 1] };
+
+/** The default. Critically damped — arrives and stops, no overshoot. */
+export const SPRING: Transition = { type: "spring", bounce: 0, duration: 0.4 };
+
+/** Larger travel: sheets, panels, anything crossing real distance. */
+export const SPRING_SOFT: Transition = { type: "spring", bounce: 0, duration: 0.55 };
+
+/** Answers a press or a toggle. Same shape, less time to settle. */
+export const SPRING_SNAP: Transition = { type: "spring", bounce: 0, duration: 0.3 };
+
+/**
+ * The one that overshoots, and only where a gesture carried momentum into it.
+ * Apple's own drawer value: damping 0.8, response 0.3.
+ */
+export const SPRING_MOMENTUM: Transition = { type: "spring", bounce: 0.2, duration: 0.35 };
 
 /*
  * Durations, and the longest is half a second.

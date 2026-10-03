@@ -78,6 +78,33 @@ export interface Finding {
   reading: string | null;
   /** The concrete fix. */
   fix: string;
+
+  /*
+   * ===================================================================
+   * FOUR THINGS THE ENGINE ALREADY KNEW AND NEVER SAID
+   * ===================================================================
+   *
+   * All four are populated on every `SkillMatchRow` by the scorer, and none of
+   * them reached a screen: `assessment` and `gap` were rendered nowhere at all,
+   * and `strengthNow` was read once, to sort a list. The card below them was
+   * showing a hedged "how this reads" paragraph while the engine's own plain
+   * verdict and the specific absence sat unused one field away.
+   */
+
+  /** The engine's plain verdict — "Partial match", "No evidence found". */
+  assessment: string;
+  /** What is specifically absent, when something is. */
+  gap: string | null;
+  /**
+   * Strength on this requirement now, and after the fix, on 0–10.
+   *
+   * `strengthPotential` is only raised above `strengthNow` where the gain is
+   * truthful — a rewrite that surfaces experience you already have moves it, a
+   * requirement you simply do not meet does not. So the two being equal is
+   * meaningful and the interface must not draw a gain that is not there.
+   */
+  strengthNow: number;
+  strengthPotential: number;
 }
 
 const STATE_OF: Partial<Record<MatchStrength, FindingState>> = {
@@ -98,7 +125,7 @@ const STATE_RANK: Record<FindingState, number> = {
 export const STATE_LABEL: Record<FindingState, string> = {
   missing: "Not in your CV",
   weak: "Adjacent experience only",
-  claimed: "Claimed, not shown",
+  claimed: "Listed, not shown",
   partial: "Evidenced once",
 };
 
@@ -130,7 +157,7 @@ function readingFor(state: FindingState, row: SkillMatchRow): string | null {
   switch (state) {
     case "missing":
       return row.importance === "required"
-        ? `${subject} is named in the listing and appears nowhere in your CV, so a reader has nothing to weigh. This is the kind of gap that filters an application before anyone reads the detail.`
+        ? `The job asks for ${subject} and it appears nowhere in your CV, so whoever reads it has nothing to go on. This is the kind of gap that gets an application rejected before anyone reads the rest.`
         : `A reader looking for ${object} would not find it, though the listing treats it as preferred rather than essential.`;
     case "claimed":
       return `${subject} appears in your skills list but in none of your roles, so it reads as something claimed rather than something done.`;
@@ -291,14 +318,19 @@ export function buildFindings(analysis: AnalysisResult): Finding[] {
       title: row.skill,
       required: row.importance === "required",
       state,
-      points: Math.round(improvement?.delta ?? row.pointsAvailable ?? 0),
-      cost: Math.round(row.pointsLost ?? 0),
+      // Tenths survive to the finding; display rounds (see `formatPoints`).
+      points: improvement?.delta ?? row.pointsAvailable ?? 0,
+      cost: row.pointsLost ?? 0,
       minutes: improvement?.effortMinutes ?? row.effortMinutes ?? null,
       listing: row.requirement,
       cv: direct ?? adjacent,
       cvSummary: direct || adjacent ? null : row.evidence,
       reading: readingFor(state, row),
       fix,
+      assessment: row.assessment,
+      gap: row.gap,
+      strengthNow: row.strengthNow,
+      strengthPotential: row.strengthPotential,
     });
   }
 
@@ -415,7 +447,7 @@ export function headlineFor(
   summary: FindingsSummary,
 ): string {
   if (!findings.length) {
-    return `Your CV evidences all ${summary.requirements} requirements this listing states.`;
+    return `Your CV covers all ${summary.requirements} things this job asks for.`;
   }
 
   const top = findings[0];

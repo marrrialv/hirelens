@@ -34,7 +34,7 @@ export default function AppError({
     <div className="flex min-h-screen flex-col">
       <MinimalHeader />
 
-      <main className="container flex flex-1 items-center py-20">
+      <main id="main" className="container flex flex-1 items-center pb-20 pt-28">
         <div className="max-w-lg">
           <h1 className="display text-section text-ink-strong">
             Something broke on our side.

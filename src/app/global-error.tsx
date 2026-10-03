@@ -111,6 +111,7 @@ export default function GlobalError({
               through the router that has just failed; a full document request
               is the one thing certain to still work.
             */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the root layout is what failed, so next/link and the router are not trusted here */}
             <a
               href="/"
               style={{

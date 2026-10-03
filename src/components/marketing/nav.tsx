@@ -97,15 +97,16 @@ export function MarketingNav() {
             // The blur/saturation are utilities, not part of `.nav-glass` —
             // see the note on that class for why.
             "nav-glass pointer-events-auto relative mx-auto max-w-5xl",
-            "backdrop-blur-[20px] backdrop-saturate-[1.8]",
-            // The glass resolves harder once the page is under it. Utilities,
-            // not a component class — see the note in globals.css.
-            lifted ? "bg-surface/90 shadow-float" : "bg-surface/70",
+            "backdrop-blur-[28px] backdrop-saturate-[1.8]",
+            // Still glass once the page is under it — the blur, not opacity,
+            // keeps the labels legible. Utilities, not a component class —
+            // see the note in globals.css.
+            lifted ? "bg-surface/76 shadow-float" : "bg-surface/66",
           )}
         >
           <div className="flex h-[52px] items-center gap-4 pl-5 pr-3 sm:h-[54px] sm:pl-6 sm:pr-4">
             {/* The mark carries more weight than the links beside it. */}
-            <Wordmark className="text-lead" />
+            <Wordmark name={false} className="text-lead" />
 
             <nav className="ml-3 hidden items-center gap-0.5 md:flex">
               {LINKS.map((link) => (
@@ -159,11 +160,26 @@ export function MarketingNav() {
           {open ? (
             <motion.div
               id="nav-menu"
-              initial={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
+              /*
+                The way in is transform-only; the way out may still fade.
+
+                This is the mobile navigation. If its entrance is owned by an
+                opacity animation and the compositor is not producing frames,
+                tapping the menu button opens a panel nobody can see — the site
+                becomes unnavigable on a phone, with no error and no way back.
+                A stalled *exit*, by contrast, leaves the menu on screen, which
+                is merely untidy.
+
+                So the asymmetry is deliberate: arriving content never depends
+                on a frame, departing content can.
+              */
+              initial={reduced ? false : { y: -6 }}
+              animate={{ y: 0 }}
               exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className="nav-glass pointer-events-auto mx-auto mt-2 max-w-5xl overflow-hidden bg-surface/90 shadow-float backdrop-blur-[20px] backdrop-saturate-[1.8] md:hidden"
+              // `rounded-2xl` overrides the pill the bar itself wears: a 980px radius on
+              // a panel this tall turns its ends into a capsule.
+              className="nav-glass pointer-events-auto mx-auto mt-2 max-w-5xl overflow-hidden rounded-2xl bg-surface/80 shadow-float backdrop-blur-[28px] backdrop-saturate-[1.8] md:hidden"
             >
               <nav className="flex flex-col p-2">
                 {LINKS.map((link) => (

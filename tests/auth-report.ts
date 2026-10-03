@@ -87,6 +87,7 @@ const baseUser: User = {
   plan: "free",
   profile: null,
   cv: null,
+  linkedin: null,
 };
 
 const token = createResetToken(baseUser);

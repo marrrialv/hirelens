@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { ChevronDown, ExternalLink, Info } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { findAnalysis, listAnalyses } from "@/lib/db/store";
-import { Badge, Card, Caveat, Note, SectionHeading } from "@/components/ui/primitives";
-import { Reveal } from "@/components/motion/reveal";
+import { Badge, Caveat, Note } from "@/components/ui/primitives";
+import { AppCard } from "@/components/ui/app-card";
+import { Building2, ListChecks, MessageSquareText, TriangleAlert } from "lucide-react";
 import { CompanyClaims } from "@/components/analysis/company-claims";
 import { hiringProfile } from "@/lib/research/company";
 import {
@@ -28,7 +29,7 @@ function PatternPanel({ patterns }: { patterns: CompanyPatterns }) {
   const lines = describePatterns(patterns);
 
   return (
-    <div className="panel mt-6 divide-y divide-line/60 overflow-hidden">
+    <div className="tile mt-1 divide-y divide-line/60 overflow-hidden">
       <div className="px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-body font-semibold text-ink-strong">
@@ -37,7 +38,7 @@ function PatternPanel({ patterns }: { patterns: CompanyPatterns }) {
               : `Across roles like ${patterns.scopeLabel}`}
           </p>
           <Badge tone="accent">
-            Fact · counted from {patterns.corpus} listings
+            Counted from {patterns.corpus} of your own analyses
           </Badge>
         </div>
         <p className="mt-1 text-caption leading-relaxed text-ink-muted">
@@ -49,7 +50,7 @@ function PatternPanel({ patterns }: { patterns: CompanyPatterns }) {
 
       {patterns.recurring.length ? (
         <div className="px-5 py-4">
-          <p className="microlabel mb-3">What keeps being asked for</p>
+          <p className="microlabel mb-3">What keeps coming up</p>
           <ul className="space-y-2">
             {patterns.recurring.map((entry) => (
               <li key={entry.canonical} className="flex items-center gap-3">
@@ -58,16 +59,14 @@ function PatternPanel({ patterns }: { patterns: CompanyPatterns }) {
                 </span>
                 {entry.requiredIn === entry.count ? (
                   <Badge tone="accent" className="shrink-0">
-                    Required every time
+                    Required by all {entry.count}
                   </Badge>
                 ) : (
                   <span className="shrink-0 text-caption text-ink-subtle">
-                    mandatory in {entry.requiredIn} of them
+                    In {entry.count} of {entry.of}
+                    {entry.requiredIn > 0 ? `, required by ${entry.requiredIn}` : ", never required"}
                   </span>
                 )}
-                <span className="tabular w-12 shrink-0 text-right text-caption font-semibold text-ink">
-                  {entry.count}/{entry.of}
-                </span>
               </li>
             ))}
           </ul>
@@ -112,8 +111,14 @@ export default async function CompanyPage({
   const patterns = buildPatterns(analysis.job, await listAnalyses(user.id));
 
   return (
-    <div className="space-y-20">
-      <section>
+    <div className="space-y-5">
+      <AppCard
+        tint="lavender"
+        icon={Building2}
+        level={1}
+        title="Inside the company"
+        description="Things that could change how you apply, or what you say in the interview. Each one shows where it came from, so you know what is a real fact and what is only our guess."
+      >
         {/*
           The heading says what this section is for, not what the company does.
 
@@ -124,11 +129,6 @@ export default async function CompanyPage({
           arrived as unlabelled prose on the one screen whose entire premise is
           that every claim carries its evidence tier.
         */}
-        <SectionHeading
-          title="Inside the company"
-          description="What could change how you apply or what you say in the room. Every claim below is labelled with what backs it."
-        />
-
         {patterns ? (
           <PatternPanel patterns={patterns} />
         ) : (
@@ -157,10 +157,11 @@ export default async function CompanyPage({
             it as such.
           </Note>
         ) : null}
-      </section>
+      </AppCard>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)] lg:items-start">
-        <div className="space-y-16">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)] lg:items-start">
+        <div className="space-y-5">
+          <AppCard icon={Building2} title="What backs each claim">
           <CompanyClaims
             groups={[
               {
@@ -181,46 +182,37 @@ export default async function CompanyPage({
             ]}
           />
 
+          </AppCard>
+
           {intel.conversationTopics.length ? (
-            <Reveal>
-              <h3 className="text-body font-semibold text-ink-strong">
-                Potential conversation topics
-              </h3>
-              <p className="mt-0.5 text-body text-ink-muted">
-                Things worth raising that show you have thought about their
-                actual problems.
-              </p>
-              <ul className="mt-3 divide-y divide-line/70">
+            <AppCard
+              tint="peach"
+              icon={MessageSquareText}
+              title="Potential conversation topics"
+              description="Things worth raising that show you have thought about their actual problems."
+            >
+              <ul className="grid gap-2">
                 {intel.conversationTopics.map((topic) => (
-                  <li
-                    key={topic}
-                    className="py-3 text-body leading-relaxed text-ink-muted"
-                  >
+                  <li key={topic} className="tile px-4 py-3 text-body leading-relaxed text-ink">
                     {topic}
                   </li>
                 ))}
               </ul>
-            </Reveal>
+            </AppCard>
           ) : null}
 
-          <Reveal>
-            <h3 className="text-body font-semibold text-ink-strong">
-              Worth being aware of
-            </h3>
-            <ul className="mt-3 divide-y divide-line/70">
+          <AppCard tint="pink" icon={TriangleAlert} title="Worth being aware of">
+            <ul className="grid gap-2">
               {intel.watchOuts.map((watchOut) => (
-                <li
-                  key={watchOut}
-                  className="py-3 text-body leading-relaxed text-ink-muted"
-                >
+                <li key={watchOut} className="tile px-4 py-3 text-body leading-relaxed text-ink">
                   {watchOut}
                 </li>
               ))}
             </ul>
-          </Reveal>
+          </AppCard>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/*
             One card system.
 
@@ -229,23 +221,19 @@ export default async function CompanyPage({
             single page rendered surfaces two different ways. The heading now
             sits in the padding like everywhere else in the product.
 
-            The content is built from `job.requirements` — the listing's own
+            The content is built from `job.requirements` — the job's own
             stated requirements. It was headed "What successful candidates tend
             to have", which is an empirical claim about people who were actually
             hired, made over data that contains nothing about them. The product
             refuses to invent applicant statistics everywhere else; this heading
             quietly did it.
           */}
-          <Card className="overflow-hidden">
-            <div className="px-5 pb-1 pt-5">
-              <p className="text-body font-semibold text-ink-strong">
-                What this listing asks for
-              </p>
-              <p className="mt-0.5 text-caption text-ink-subtle">
-                Stated by the employer, not observed from hires
-              </p>
-            </div>
-            <div className="space-y-4 px-5 pb-5 pt-4">
+          <AppCard
+            icon={ListChecks}
+            title="What this job asks for"
+            description="Stated by the employer, not observed from hires."
+          >
+            <div className="space-y-4">
               <ProfileBlock title="Skills">
                 {profile.skills.length ? (
                   <div className="flex flex-wrap gap-1.5">
@@ -284,7 +272,7 @@ export default async function CompanyPage({
                 </p>
               </ProfileBlock>
             </div>
-          </Card>
+          </AppCard>
 
           {/*
             Sources are reference, so they fold away.
@@ -331,7 +319,7 @@ export default async function CompanyPage({
 
           <Caveat>
             Observed claims come from public material we can link. Inferred
-            claims are our reading of the listing and public positioning — they
+            claims are our reading of the job and public positioning — they
             are labelled as such and should be treated as hypotheses, not facts.
           </Caveat>
         </div>

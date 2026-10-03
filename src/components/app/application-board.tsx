@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ArrowRight, GripVertical } from "lucide-react";
-import { STAGES, STAGE_LABEL, type Application, type Stage } from "@/lib/types";
+import { STAGES, STAGE_LABEL, jobHeading, type Application, type Stage } from "@/lib/types";
 import { useToast } from "@/components/ui/toast";
 import { DURATION, EASE_OUT } from "@/lib/motion";
 import { scoreTextClass } from "@/lib/scoring/tone";
@@ -30,8 +30,8 @@ const STAGE_ACCENT: Record<Stage, string> = {
   assessment: "bg-accent",
   interview: "bg-accent",
   final: "bg-accent",
-  offer: "bg-positive",
-  rejected: "bg-negative",
+  offer: "bg-positive-fill",
+  rejected: "bg-negative-fill",
 };
 
 export function ApplicationBoard({
@@ -219,10 +219,10 @@ function BoardCard({
               href={`/applications/${application.id}`}
               className="focus-ring block rounded text-body font-semibold text-ink-strong hover:underline"
             >
-              {application.company}
+              {jobHeading(application.company, application.role).title}
             </Link>
             <p className="mt-0.5 truncate text-caption text-ink-muted">
-              {application.role}
+              {jobHeading(application.company, application.role).subtitle}
             </p>
           </div>
           {application.score !== null ? (
@@ -255,7 +255,7 @@ function BoardCard({
               onClick={() => onMove(-1)}
               disabled={index === 0}
               aria-label={`Move ${application.company} to ${STAGE_LABEL[STAGES[index - 1] ?? application.stage]}`}
-              className="focus-ring rounded p-1 text-ink-subtle transition-colors hover:bg-raised hover:text-ink-strong disabled:opacity-30"
+              className="focus-ring flex size-7 items-center justify-center rounded text-ink-subtle transition-colors hover:bg-raised hover:text-ink-strong disabled:opacity-30"
             >
               <ArrowLeft className="size-3" />
             </button>
@@ -264,7 +264,7 @@ function BoardCard({
               onClick={() => onMove(1)}
               disabled={index === STAGES.length - 1}
               aria-label={`Move ${application.company} to ${STAGE_LABEL[STAGES[index + 1] ?? application.stage]}`}
-              className="focus-ring rounded p-1 text-ink-subtle transition-colors hover:bg-raised hover:text-ink-strong disabled:opacity-30"
+              className="focus-ring flex size-7 items-center justify-center rounded text-ink-subtle transition-colors hover:bg-raised hover:text-ink-strong disabled:opacity-30"
             >
               <ArrowRight className="size-3" />
             </button>

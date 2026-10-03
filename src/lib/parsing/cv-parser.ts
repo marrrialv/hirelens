@@ -269,6 +269,7 @@ function parseRoles(lines: string[]): CvRole[] {
     pending = {
       title: titlePart || "Role",
       company: companyPart || "—",
+      heading: nextDateMatch ? `${trimmed} ${nextLine}` : trimmed,
       start: effectiveDate[1].trim(),
       end: effectiveDate[2].trim(),
       current,
@@ -305,6 +306,7 @@ function parseEducation(lines: string[]): CvEducation[] {
       credential: credentialMatch?.[0].trim() ?? "Degree",
       field: fieldMatch?.[1]?.trim() ?? null,
       year: yearMatch?.[0] ?? null,
+      line,
     });
   }
   return out;
@@ -453,9 +455,23 @@ export function parseCv(text: string, fileName: string | null = null): ParsedCv 
   });
 
   const totalMonths = totalExperienceMonths(roles);
+  /*
+   * Industry is read from the work, not the whole document.
+   *
+   * Read from the full text, every CV with a degree carried "Education" as an
+   * industry — "University of Edinburgh" in the credentials section was
+   * enough — and the industry dimension then told a platform engineer their
+   * background was "fintech / payments, education". The roles, the headline
+   * and the summary are what say which sectors someone has worked in.
+   */
+  const workText = [
+    headline ?? "",
+    ...sections.summary,
+    ...roles.flatMap((role) => [role.heading ?? `${role.title} ${role.company}`, ...role.bullets]),
+  ].join("\n");
   const industries = [
     ...new Set(
-      INDUSTRY_HINTS.filter((hint) => hint.re.test(normalised)).map((hint) => hint.label),
+      INDUSTRY_HINTS.filter((hint) => hint.re.test(workText || normalised)).map((hint) => hint.label),
     ),
   ];
 

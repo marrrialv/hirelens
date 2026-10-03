@@ -7,7 +7,7 @@ import {
   type InterviewQuestion,
   type QuestionCategory,
 } from "@/lib/types";
-import { Badge, Card, FilterPill, Note } from "@/components/ui/primitives";
+import { Badge, FilterPill, Note } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
 const RELEVANCE_TONE = {
@@ -59,7 +59,7 @@ export function QuestionBrowser({
           count={questions.length}
           onClick={() => setFilter("all")}
         >
-          Everything they&rsquo;ll ask
+          All questions
         </FilterPill>
         {categories.map((category) => (
           <FilterPill
@@ -82,14 +82,14 @@ export function QuestionBrowser({
       </div>
 
       {filter === "ask-them" ? (
-        <Card>
+        <div className="tile overflow-hidden">
           <div className="px-5 pb-1 pt-5">
             <p className="text-body font-semibold text-ink-strong">
               Questions to ask them
             </p>
             <p className="mt-0.5 text-body text-ink-muted">
-              Grounded in this listing rather than generic — they signal you read
-              it properly.
+              Taken from this specific job, not generic ones — asking them shows
+              you read the listing properly.
             </p>
           </div>
           <ul className="divide-y divide-line">
@@ -102,9 +102,9 @@ export function QuestionBrowser({
               </li>
             ))}
           </ul>
-        </Card>
+        </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-2">
           {visible.map((question) => (
             <QuestionCard key={question.id} question={question} />
           ))}
@@ -119,7 +119,7 @@ function QuestionCard({ question }: { question: InterviewQuestion }) {
 
   return (
     <li>
-      <Card className="overflow-hidden">
+      <div className="tile overflow-hidden">
         <button
           type="button"
           onClick={() => setOpen(!open)}
@@ -199,7 +199,7 @@ function QuestionCard({ question }: { question: InterviewQuestion }) {
             ) : null}
           </div>
         ) : null}
-      </Card>
+      </div>
     </li>
   );
 }

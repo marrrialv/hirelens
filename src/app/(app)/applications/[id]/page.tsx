@@ -3,13 +3,18 @@ import { NextActionPanel } from "@/components/app/next-action";
 import { applicationAction } from "@/lib/next-action";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, FileText, Mic, Target } from "lucide-react";
+import { ArrowLeft, ExternalLink, FileText, History, ListChecks, Mic, SlidersHorizontal, Sparkles, Target } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
-import { findAnalysis, findApplication } from "@/lib/db/store";
+import { findAnalysis, findApplication, listSimulations } from "@/lib/db/store";
+import { readinessFor } from "@/lib/readiness";
+import { ReadinessList } from "@/components/app/readiness";
+import { ScoreRing } from "@/components/ui/score-ring";
+import { PLAN_LIMITS } from "@/lib/pricing";
 import { Button } from "@/components/ui/button";
-import { Badge, Card, SectionHeading } from "@/components/ui/primitives";
+import { Badge } from "@/components/ui/primitives";
+import { AppCard } from "@/components/ui/app-card";
 import { ApplicationControls } from "@/components/app/application-controls";
-import { STAGE_LABEL } from "@/lib/types";
+import { STAGE_LABEL, jobHeading } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { updateApplicationAction, deleteApplicationAction } from "../actions";
 
@@ -22,7 +27,7 @@ export async function generateMetadata({
   const user = await requireUser();
   const application = await findApplication(id, user.id);
   return {
-    title: application ? `${application.company} · ${application.role}` : "Application",
+    title: application ? (jobHeading(application.company, application.role).named ? `${application.company} · ${application.role}` : application.role) : "Application",
   };
 }
 
@@ -36,26 +41,29 @@ export default async function ApplicationDetailPage({
   const application = await findApplication(id, user.id);
   if (!application) notFound();
 
-  const analysis = application.analysisId
-    ? await findAnalysis(application.analysisId, user.id)
-    : null;
+  const [analysis, simulations] = await Promise.all([
+    application.analysisId ? findAnalysis(application.analysisId, user.id) : Promise.resolve(null),
+    listSimulations(user.id),
+  ]);
+  const readiness = readinessFor(application, analysis ?? null, simulations, PLAN_LIMITS[user.plan]);
+  const heading = jobHeading(application.company, application.role);
 
   return (
-    <div className="container max-w-5xl py-12 sm:py-16">
+    <div className="container max-w-5xl py-6 sm:py-12 lg:py-16">
       <Link
         href="/applications"
-        className="focus-ring mb-6 inline-flex items-center gap-1.5 rounded text-body text-ink-muted transition-colors hover:text-ink"
+        className="focus-ring mb-4 inline-flex items-center gap-1.5 rounded text-body text-ink-muted transition-colors hover:text-ink sm:mb-6"
       >
         <ArrowLeft className="size-3.5" />
         All applications
       </Link>
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="display text-h1 text-ink-strong">
-            {application.company}
+          <h1 className="display-lg text-balance text-[2.125rem] leading-[1.1] tracking-[-0.022em] text-ink-strong sm:text-section">
+            {heading.title}
           </h1>
-          <p className="mt-1 text-lead text-ink-muted">{application.role}</p>
+          <p className={heading.named ? "mt-1 text-lead text-ink-muted" : "mt-1 text-body text-ink-subtle"}>{heading.subtitle}</p>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-ink-subtle">
             {application.location ? <span>{application.location}</span> : null}
             {application.appliedAt ? (
@@ -75,14 +83,9 @@ export default async function ApplicationDetailPage({
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 flex-col items-end gap-2">
           {application.score !== null ? (
-            <div className="text-right">
-              <p className="eyebrow">Score</p>
-              <p className="tabular display text-h1 text-ink-strong">
-                {application.score}
-              </p>
-            </div>
+            <ScoreRing score={application.score} size={56} stroke={5} label="Match score" />
           ) : null}
           <Badge tone="neutral">{STAGE_LABEL[application.stage]}</Badge>
         </div>
@@ -96,25 +99,49 @@ export default async function ApplicationDetailPage({
         of them mattered. A saved application and one at final stage need
         completely different things, and the page knew the stage all along.
       */}
-      <div className="mt-8">
-        <NextActionPanel action={applicationAction(application, analysis ?? null)} />
-      </div>
+      <AppCard tint="lime" icon={Sparkles} title="What to do now" className="mt-6 sm:mt-8">
+        <div className="tile px-4 py-4 sm:px-5 sm:py-5">
+          <NextActionPanel action={applicationAction(application, analysis ?? null)} eyebrow="" />
+        </div>
+      </AppCard>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)] lg:items-start">
-        <div className="space-y-6">
-          <ApplicationControls
-            application={application}
-            updateAction={updateApplicationAction}
-            deleteAction={deleteApplicationAction}
-          />
+      {/*
+        The four steps between "saved a listing" and "walked into the room
+        ready". Each row is a link to the step; a locked one names its plan.
+        This is the thread the product was missing — see lib/readiness.ts.
+      */}
+      <AppCard
+        icon={ListChecks}
+        title="Ready to apply?"
+        note={`${readiness.done} of ${readiness.total}`}
+        className="mt-4 sm:mt-5"
+        description={
+          readiness.next
+            ? `${readiness.total - readiness.done} ${readiness.total - readiness.done === 1 ? "step" : "steps"} left before this one is as strong as it can be.`
+            : "Every step is done. Nothing here is left to chance."
+        }
+      >
+        <ReadinessList readiness={readiness} />
+      </AppCard>
+
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:mt-5 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)] lg:items-start">
+        <div className="space-y-4 sm:space-y-5">
+          <AppCard icon={SlidersHorizontal} title="Stage and notes">
+            <ApplicationControls
+              application={application}
+              updateAction={updateApplicationAction}
+              deleteAction={deleteApplicationAction}
+            />
+          </AppCard>
 
           {analysis ? (
-            <section>
-              <SectionHeading
-                title="What this application is built on"
-                description="Everything from the analysis stays attached, so picking this up in three weeks costs you nothing."
-              />
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <AppCard
+              tint="sky"
+              icon={Target}
+              title="What this application is built on"
+              description="Everything from the analysis stays attached, so picking this up in three weeks costs you nothing."
+            >
+              <div className="grid gap-2 sm:grid-cols-2">
                 <LinkCard
                   href={`/analysis/${analysis.id}`}
                   icon={<Target className="size-4" />}
@@ -128,7 +155,7 @@ export default async function ApplicationDetailPage({
                   detail={
                     analysis.company.hasDeepResearch
                       ? `${analysis.company.sources.length} sources`
-                      : "Derived from the listing"
+                      : "Taken from the job ad"
                   }
                 />
                 <LinkCard
@@ -144,11 +171,12 @@ export default async function ApplicationDetailPage({
                   detail="Practise with scored feedback"
                 />
               </div>
-            </section>
+            </AppCard>
           ) : (
-            <Card className="p-6">
+            <AppCard tint="sky" icon={Target} title="No analysis attached">
+              <div className="tile p-4 sm:p-6">
               <p className="text-body font-semibold text-ink">
-                No analysis attached
+                Nothing to build on yet
               </p>
               <p className="mt-1.5 max-w-2xl text-body leading-relaxed text-ink-muted">
                 This application was tracked without a full analysis. Analyse the
@@ -157,15 +185,13 @@ export default async function ApplicationDetailPage({
               <Button asChild size="sm" variant="secondary" className="mt-4">
                 <Link href="/analyze">Analyze this job</Link>
               </Button>
-            </Card>
+              </div>
+            </AppCard>
           )}
         </div>
 
-        <Card>
-          <div className="px-5 pb-1 pt-5">
-            <p className="text-body font-semibold text-ink-strong">Timeline</p>
-          </div>
-          <ol className="px-5 pb-5 pt-3">
+        <AppCard icon={History} title="Timeline" note={`${application.timeline.length}`}>
+          <ol className="tile px-4 py-4 sm:px-5">
             {[...application.timeline]
               .sort((a, b) => b.at.localeCompare(a.at))
               .map((entry, index, all) => (
@@ -186,7 +212,7 @@ export default async function ApplicationDetailPage({
                 </li>
               ))}
           </ol>
-        </Card>
+        </AppCard>
       </div>
     </div>
   );
@@ -208,13 +234,13 @@ function LinkCard({
     // same object as the analysis page's "what to do next" cards and should lift
     // the same way. The icon leans toward the destination on hover.
     <Link href={href} className="focus-ring group rounded-xl">
-      <Card className="panel-interactive h-full p-4">
+      <div className="tile panel-interactive h-full p-4">
         <div className="text-ink-muted transition-transform duration-200 group-hover:-translate-y-0.5">
           {icon}
         </div>
         <p className="mt-2 text-body font-semibold text-ink">{title}</p>
         <p className="mt-0.5 text-caption text-ink-muted">{detail}</p>
-      </Card>
+      </div>
     </Link>
   );
 }

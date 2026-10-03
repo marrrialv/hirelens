@@ -1,10 +1,22 @@
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
-import { Button } from "@/components/ui/button";
-import { ThemeToggleCompact } from "@/components/theme/theme-toggle";
+import { LogoMark } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
 
-export function Wordmark({ className }: { className?: string }) {
+export function Wordmark({
+  className,
+  name = true,
+}: {
+  className?: string;
+  /**
+   * Print the name beside the mark. The bars do not: the mark is
+   * distinctive enough to stand alone, and a bar that repeats the name on
+   * every screen is spending its most valuable space on something the
+   * reader learned once. The footer still says it, because a colophon is
+   * exactly where a name belongs.
+   */
+  name?: boolean;
+}) {
   return (
     <Link
       href="/"
@@ -12,12 +24,15 @@ export function Wordmark({ className }: { className?: string }) {
         // The mark and the word stay their size; the row they sit in is 44px
         // on a phone, because this is the only way back to the home page from
         // most screens.
-        "focus-ring inline-flex min-h-11 items-center gap-2 rounded text-lead font-semibold text-ink-strong sm:min-h-0",
+        "focus-ring relative inline-flex min-h-11 items-center gap-2 rounded text-lead font-semibold text-ink-strong sm:min-h-0",
+        // Alone, the mark is 24px of tappable width. The pseudo-element
+        // widens the hit area to a thumb without moving the glyph.
+        !name && "before:absolute before:-inset-x-3 before:-inset-y-2 before:content-['']",
         className,
       )}
     >
-      <LensMark />
-      {BRAND.name}
+      <LensMark className={name ? undefined : "size-6"} />
+      {name ? BRAND.name : <span className="sr-only">{BRAND.name}</span>}
     </Link>
   );
 }
@@ -40,9 +55,11 @@ export function Wordmark({ className }: { className?: string }) {
  */
 export function MinimalHeader({ action }: { action?: React.ReactNode }) {
   return (
-    <header className="nav-glass sticky top-0 z-40 backdrop-blur-[16px] backdrop-saturate-[1.7]">
-      <div className="container flex h-14 items-center justify-between gap-4">
-        <Wordmark />
+    /* The same floating pill as the marketing and app bars, so the sign-in
+       screen is not the one page with a different top edge. */
+    <header className="pointer-events-none fixed inset-x-0 top-3 z-40 px-4 sm:top-4">
+      <div className="nav-glass pointer-events-auto mx-auto flex h-[52px] max-w-5xl items-center justify-between gap-4 bg-surface/66 px-4 backdrop-blur-[28px] backdrop-saturate-[1.8] sm:px-5">
+        <Wordmark name={false} />
         {action}
       </div>
     </header>
@@ -50,34 +67,29 @@ export function MinimalHeader({ action }: { action?: React.ReactNode }) {
 }
 
 /**
- * The mark: an aperture reduced to three strokes. Geometric, not illustrative —
- * it should sit quietly next to the wordmark at 20px.
+ * The mark, kept under its old name so every caller stays put.
+ *
+ * It was a drawn placeholder — a ring with a clock hand — standing in until
+ * there was a real one. There is: see `components/brand/logo`. It paints in
+ * the brand blue here rather than `currentColor`, because beside the
+ * wordmark the mark is the one thing on the bar that should not take the
+ * page.s ink colour.
  */
 export function LensMark({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      className={cn("size-5", className)}
-      aria-hidden="true"
-      fill="none"
-    >
-      <circle cx="10" cy="10" r="8.25" stroke="hsl(var(--ink))" strokeWidth="1.5" />
-      <path
-        d="M10 1.75v8.5l7.4 4.1"
-        stroke="hsl(var(--accent))"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+  return <LogoMark className={cn("size-5 text-brand-mark", className)} />;
 }
 
 // MarketingNav lives in ./nav — it is a client component, and re-exporting it
 // through here would make chrome.tsx import its own importer.
 
-export function MarketingFooter() {
+/**
+ * `ground`: "mesh" (the default, now that every route sits on the fixed
+ * field of colour) stays transparent; "surface" blends into off-white for a
+ * page that opts out of the field.
+ */
+export function MarketingFooter({ ground = "mesh" }: { ground?: "surface" | "mesh" }) {
   return (
-    <footer className="border-t border-line bg-surface">
+    <footer className={ground === "mesh" ? "border-t border-ink/[0.06]" : "footer-blend"}>
       <div className="container flex flex-col gap-8 py-12 md:flex-row md:items-start md:justify-between">
         <div className="max-w-xs">
           <Wordmark />
@@ -103,7 +115,7 @@ export function MarketingFooter() {
             title="Method"
             links={[
               { label: "How scoring works", href: "/#how-it-works" },
-              { label: "Where you stand", href: "/#positioning" },
+              { label: "How you compare", href: "/#positioning" },
             ]}
           />
           <FooterColumn

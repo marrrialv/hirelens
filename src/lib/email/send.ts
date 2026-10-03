@@ -1,5 +1,6 @@
 import "server-only";
 import { BRAND } from "@/lib/brand";
+import { reportError } from "@/lib/observability";
 
 /**
  * Sending email.
@@ -47,6 +48,21 @@ export interface SendResult {
  */
 export async function sendMail(mail: Mail): Promise<SendResult> {
   if (!deliverable()) {
+    /*
+     * In production the body is never logged.
+     *
+     * The reset mail *is* a credential — its link signs the bearer in as the
+     * account holder — and a log line is retained, searched and shared in ways
+     * a mailbox is not. Locally the printed body is how the flow is tested;
+     * in production an unconfigured provider is an incident to report, and
+     * the reset page already tells the person the mail could not be sent.
+     */
+    if (process.env.NODE_ENV === "production") {
+      reportError("email", new Error("Email provider not configured; message not sent"), {
+        subject: mail.subject,
+      });
+      return { delivered: false };
+    }
     console.info(
       [
         "",
@@ -83,22 +99,15 @@ export async function sendMail(mail: Mail): Promise<SendResult> {
 
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
-      console.error(`[hirelens] email provider returned ${response.status}: ${detail.slice(0, 300)}`);
+      reportError("email", new Error(`email provider returned ${response.status}`), { status: response.status, detail: detail.slice(0, 200) });
       return { delivered: false, error: `provider returned ${response.status}` };
     }
     return { delivered: true };
   } catch (error) {
-    console.error("[hirelens] could not reach the email provider:", error);
+    reportError("email", error, { where: "send" });
     return { delivered: false, error: "provider unreachable" };
   }
 }
 
-/** The absolute origin, for links that have to work in an email client. */
-export function siteOrigin(): string {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL;
-  if (configured) return configured.replace(/\/$/, "");
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
-  }
-  return "http://localhost:3000";
-}
+/** Re-exported so existing callers keep working; the resolver lives in `lib/site`. */
+export { siteOrigin } from "@/lib/site";

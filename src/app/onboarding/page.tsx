@@ -14,7 +14,7 @@ export default async function OnboardingPage() {
     <div className="flex min-h-screen flex-col">
       <MinimalHeader />
 
-      <main className="flex flex-1 justify-center px-6 py-12">
+      <main className="flex flex-1 justify-center px-6 pb-12 pt-24 sm:pt-28">
         <OnboardingFlow name={user.name} cv={toPublicUser(user).cv} />
       </main>
     </div>

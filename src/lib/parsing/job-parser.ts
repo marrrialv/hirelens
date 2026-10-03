@@ -7,7 +7,7 @@ import {
   type ExtractedRequirement,
 } from "./requirements";
 import { joinWrappedLines } from "./lines";
-import { INDUSTRY_HINTS } from "./industries";
+import { rankIndustries } from "./industries";
 
 /**
  * Structured job-listing extraction.
@@ -35,7 +35,7 @@ import { INDUSTRY_HINTS } from "./industries";
 const HEADING_QUALIFIER = String.raw`(?:essential|key|core|main|minimum|basic|general|primary|specific|technical|your|our|the|required|role)?\s*`;
 
 const REQUIRED_HEADINGS = new RegExp(
-  String.raw`^${HEADING_QUALIFIER}(requirements?|qualifications?|experience (?:required|needed)|skills?(?:\s*(?:and|&)\s*experience)?|what (?:you|we)('|’)?ll need|what (?:you|we) will need|you (?:should |must )?have|must[- ]haves?|about you|who you are|what we(?:'|’)?re looking for|we(?:'|’)?re looking for|the ideal candidate|ideal candidate|candidate profile|person specification|essential criteria|essential)\b`,
+  String.raw`^${HEADING_QUALIFIER}(requirements?|qualifications?|experience (?:required|needed)|skills?(?:\s*(?:and|&)\s*experience)?|what (?:you|we)('|’)?ll need|what (?:you|we) will need|you (?:should |must )?have|must[- ]haves?|about you|who you are|what we(?:'|’)?re looking for|we(?:'|’)?re looking for|the ideal candidate|ideal candidate|candidate profile|person specification|essential criteria|essential|you are|you bring|what you bring|your (?:profile|background|experience|skills|qualifications)|we need|what we need|about the person|the person|key (?:skills|requirements)|skills required)\b`,
   "i",
 );
 
@@ -43,7 +43,7 @@ const PREFERRED_HEADINGS =
   /^(?:it would be |it'?s )?(nice[- ]to[- ]have|preferred|preferable|bonus|plus(es)?|preferred qualifications|great to have|good to have|additionally|desirable|desired|advantageous|beneficial|extra credit|added bonus|even better|also nice)\b/i;
 
 const RESPONSIBILITY_HEADINGS =
-  /^(?:key |main |core |your |primary )?(responsibilities|what you('|’)?ll do|what you will do|what you(?:'|’)?ll be doing|the role|about the role|role overview|role summary|day[- ]to[- ]day|in this role|your impact|the impact|what the (?:job|role) (?:involves|entails)|duties|the opportunity|the job|the team|purpose of the role|scope of the role|about this role)\b/i;
+  /^(?:key |main |core |your |primary )?(responsibilities|what you('|’)?ll do|what you will do|what you(?:'|’)?ll be doing|you will|you(?:'|’)ll(?: be)?|what you(?:'|’)?ll own|the role|about the role|role overview|role summary|day[- ]to[- ]day|in this role|your impact|the impact|what the (?:job|role) (?:involves|entails)|duties|the opportunity|the job|the team|purpose of the role|scope of the role|about this role)\b/i;
 
 /**
  * Sections that are not about the candidate at all.
@@ -80,7 +80,7 @@ export function isSectionHeading(line: string): boolean {
 }
 
 const EXCLUDED_HEADINGS =
-  /^(?:our |the |a )?(what we offer|what you(?:'|’)?ll get|what(?:'|’)?s in it for you|benefits?|perks?|compensation|salary|pay|package|remuneration|rewards?|why (?:join|work|us)|about (?:us|the company|our company|the team|the organisation|the organization)|who we are|our (?:mission|values|story|culture|commitment)|company (?:overview|profile|background)|equal opportunit\w*|diversity|inclusion|accessibility|how to apply|application process|apply now|to apply|next steps|interview process|hiring process|note to (?:agencies|recruiters)|agencies|recruiters|legal|disclaimer|privacy|contact)\b/i;
+  /^(?:our |the |a )?(what we offer|we offer|our offer|what(?:'|’)?s on offer|in return|the package|the benefits|what you(?:'|’)?ll get|what(?:'|’)?s in it for you|benefits?|perks?|compensation|salary|pay|package|remuneration|rewards?|why (?:join|work|us)|about (?:us|the company|our company|the team|the organisation|the organization)|who we are|our (?:mission|values|story|culture|commitment)|company (?:overview|profile|background)|equal opportunit\w*|diversity|inclusion|accessibility|how to apply|application process|apply now|to apply|next steps|interview process|hiring process|note to (?:agencies|recruiters)|agencies|recruiters|legal|disclaimer|privacy|contact)\b/i;
 
 const COMPENSATION_RE =
   /(\$\s?\d{2,3}[,\d]*\s*(?:-|–|to)\s*\$?\s?\d{2,3}[,\d]*|\b\d{2,3}k\s*(?:-|–|to)\s*\d{2,3}k\b)/i;
@@ -166,14 +166,10 @@ function detectIndustry(
   text: string,
   lines: string[],
 ): { industry: string | null; industryEvidence: string | null } {
-  const hint = INDUSTRY_HINTS.find((entry) => entry.re.test(text));
-  if (!hint) return { industry: null, industryEvidence: null };
-
-  const line = lines
-    .map((entry) => entry.trim())
-    .find((entry) => entry.length > 20 && entry.length < 240 && hint.re.test(entry));
-
-  return { industry: hint.label, industryEvidence: line ?? null };
+  // Ranked by where the words sit, not by list order — see `rankIndustries`.
+  const best = rankIndustries(text, lines)[0];
+  if (!best) return { industry: null, industryEvidence: null };
+  return { industry: best.label, industryEvidence: best.evidence };
 }
 
 function isBullet(line: string) {
@@ -350,8 +346,17 @@ const TITLE_WORDS =
 function detectTitle(lines: string[], text: string): string {
   const trimmed = lines.map((line) => line.trim()).filter(Boolean);
 
+  /*
+   * A sentence is not a title. "Brightwave is looking for a rockstar
+   * engineer!" contains a title word and is under eighty characters, and it
+   * was returned whole — the result page then read "This Brightwave is
+   * looking for a rockstar engineer! role". The prose form below reads the
+   * title out of exactly this kind of line.
+   */
+  const sentenceShaped = (line: string) =>
+    /[.!?]$/.test(line) || /\b(?:is|are|we|we're|our|you|you'll|looking|seeking|hiring|join|wanted)\b/i.test(line);
   const byVocabulary = trimmed.find(
-    (line) => line.length > 4 && line.length < 80 && TITLE_WORDS.test(line),
+    (line) => line.length > 4 && line.length < 80 && TITLE_WORDS.test(line) && !sentenceShaped(line),
   );
   if (byVocabulary) {
     return stripCompanySuffix(
@@ -372,10 +377,12 @@ function detectTitle(lines: string[], text: string): string {
    * compliance:".
    */
   const inProse = text.match(
-    /\b(?:recruit|hiring|hire|seeking|looking (?:to recruit|for)|searching for)\s+(?:an?\s+)?([A-Z][A-Za-z]*(?:[\s/-][A-Za-z]+){0,4}?)\s+(?:to join|who|that|for|in|with)\b/,
+    /\b(?:recruit|hiring|hire|seeking|looking (?:to recruit|for)|searching for)\s+(?:an?\s+)?([A-Za-z][A-Za-z]*(?:[\s/-][A-Za-z]+){0,4}?)\s*(?:to join|who|that|for|in|with|[.!?]|$)/im,
   );
   if (inProse?.[1] && TITLE_WORDS.test(inProse[1])) {
-    return stripCompanySuffix(inProse[1].trim());
+    const title = inProse[1].trim();
+    // Title case, since the listing wrote it mid-sentence.
+    return stripCompanySuffix(title.replace(/\b[a-z]/g, (c) => c.toUpperCase()));
   }
 
   const byPosition = trimmed
@@ -702,6 +709,31 @@ function detectCompany(
   }
 
   /*
+   * 4b. A comma-composite header: "Harbour Analytics, Manchester (hybrid)".
+   *
+   * The comma is not in HEADER_SEPARATOR — company names contain commas
+   * ("Smith, Jones & Co") and a general split would cut them — so it is tried
+   * only on lines the other separators left whole, and only a segment that
+   * both looks like an employer and carries employer evidence is accepted.
+   * A title-led line ("Registered Nurse, Cardiology") is a title with a
+   * subtitle and is skipped, as it is above.
+   */
+  for (const line of head) {
+    if (HEADER_SEPARATOR.test(line) || !/,\s+/.test(line)) continue;
+    if (/^[A-Za-z ]{3,20}:\s/.test(line)) continue;
+    const segments = line.split(/,\s+/).map((part) => part.trim());
+    const first = segments[0] ?? "";
+    if (first.toLowerCase() === title.toLowerCase() || TITLE_WORDS.test(first) || ROLE_WORDS.test(first)) {
+      continue;
+    }
+    // "Join Ashcombe Legal, a commercial practice" is an introduction, and the
+    // strategy below reads the name out of it without the verb.
+    if (/^(?:about|join|why|welcome|meet)\b/i.test(first)) continue;
+    const named = segments.find((part) => looksLikeCompany(part, title) && namesAnEmployer(part, text));
+    if (named) return { company: clean(named), confidence: "named" };
+  }
+
+  /*
    * 4. Headings that introduce the employer by name: "About Kestrel Studio",
    * "Join Ashcombe Legal", "Why work at Vantage".
    *
@@ -830,6 +862,7 @@ function buildRequirements(
     ...(item.alternativeCanonicals?.length
       ? { alternativeCanonicals: item.alternativeCanonicals }
       : {}),
+    ...(item.facets?.length ? { facets: item.facets } : {}),
     evidence: item.evidence,
   });
 

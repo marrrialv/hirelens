@@ -112,9 +112,32 @@ function ToastViewport({
             <motion.div
               key={entry.id}
               layout={!reduced}
+              /*
+                In and out along the same path.
+
+                It entered rising from below and left sideways to the right —
+                two different doors for one object. Spatial consistency is the
+                cheapest legibility there is: a thing that leaves the way it
+                arrived tells you where it went, and it is what makes
+                swipe-to-dismiss feel obvious the first time someone tries it.
+
+                The exit is also faster than the entrance. An arrival is the
+                product asking for attention and can afford to take its time;
+                a dismissal is the product getting out of the way, and any
+                lingering there is felt as lag.
+              */
               initial={reduced ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={reduced ? { opacity: 0 } : { opacity: 0, x: 24, scale: 0.98 }}
+              exit={
+                reduced
+                  ? { opacity: 0 }
+                  : {
+                      opacity: 0,
+                      y: 16,
+                      scale: 0.97,
+                      transition: { duration: DURATION.fast, ease: EASE_OUT },
+                    }
+              }
               transition={{ duration: DURATION.base, ease: EASE_OUT }}
               className="pointer-events-auto flex items-start gap-3 panel bg-surface p-4 shadow-pop"
               role="status"

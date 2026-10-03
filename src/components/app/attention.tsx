@@ -104,7 +104,7 @@ function findingLabel(item: AttentionItem): string {
     case "missing":
       return item.required ? "Missing requirement" : "Missing, preferred";
     case "needs-evidence":
-      return "Claimed, not shown";
+      return "Listed, not shown";
     case "weak":
       return "Adjacent experience";
     case "partial":
@@ -174,11 +174,11 @@ export function Attention({ item }: { item: AttentionItem }) {
     ? leadSentence(item.requirement.quote, item.title)
     : item.title;
   const provenance = item.requirement
-    ? `Quoted from the listing · ${item.requirement.locator}`
+    ? `Taken word for word from the job ad · ${item.requirement.locator}`
     : "Taken from the listing's stated requirements";
 
   return (
-    <article className="panel panel-interactive stack-in overflow-hidden">
+    <article className="tile panel-interactive stack-in overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 px-6 pt-5 sm:px-8">
         <p className="text-caption text-ink-muted">{identity}</p>
         <p className="text-caption text-ink-subtle">{IMPACT_LABEL[item.impact]}</p>
@@ -302,7 +302,7 @@ export function Attention({ item }: { item: AttentionItem }) {
           </Button>
           {item.delta ? (
             <p className="text-caption leading-relaxed text-ink-subtle">
-              Modelled at{" "}
+              Estimated at{" "}
               <span className="tabular font-semibold text-positive">
                 +{item.delta}
               </span>{" "}

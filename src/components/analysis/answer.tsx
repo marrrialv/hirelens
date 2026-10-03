@@ -6,6 +6,8 @@ import { DURATION, EASE_OUT } from "@/lib/motion";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import type { DimensionScore } from "@/lib/types";
 import { BAND_LABEL, type ScoreBand } from "@/lib/types";
+import { ArrowRight, Building2, Check, FileText, ListChecks, MessageSquareText, PenLine, Sigma, Sparkles, TrendingDown, UserRound } from "lucide-react";
+import { AppCard, type Tint } from "@/components/ui/app-card";
 import { cn } from "@/lib/utils";
 
 /**
@@ -63,7 +65,7 @@ export function Answer({
           <AnimatedNumber
             value={score}
             duration={reduced ? 0 : 0.9}
-            className="tabular display text-[clamp(5rem,15vw,8.5rem)] leading-[0.82] tracking-[-0.03em] text-ink-strong"
+            className="tabular display text-figure-xl text-ink-strong"
           />
           <span className="tabular ml-1.5 text-h2 font-normal text-ink-subtle">/100</span>
         </p>
@@ -119,9 +121,9 @@ function Contribution({
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <span className="text-caption text-ink-subtle">Where the points went</span>
         <span className="text-caption text-ink-subtle">
-          Stronger than{" "}
-          <span className="tabular text-ink-strong">{percentile}%</span> of modelled
-          candidates
+          You meet{" "}
+          <span className="tabular text-ink-strong">{percentile}%</span> of what
+          this job asks for
         </span>
       </figcaption>
 
@@ -160,10 +162,9 @@ function Contribution({
       </div>
 
       <p className="mt-5 max-w-[52ch] text-caption leading-relaxed text-ink-subtle">
-        Each dimension is scored out of 100 before weighting, and the overall
-        score weights them by how heavily this listing leans on each. The
-        comparison is a modelled distribution, not a measurement of real
-        applicants.
+        Each part is scored out of 100 on its own, then counted according to
+        how much this job leans on it. All of it is worked out from the job
+        itself — we have no information about anyone else who applied.
       </p>
     </figure>
   );
@@ -176,24 +177,59 @@ function Contribution({
  * separates them — a heading with 96px above it is unambiguously a new section,
  * and it costs no ink.
  */
+/**
+ * A section of the report is a card now — see `AppCard`. Tinted when it
+ * answers a question, white when it lists things; the rows inside are tiles
+ * either way. `mt-5` between cards rather than the 96px of air that used
+ * to separate headings, because the cards separate themselves.
+ */
 export function Section({
   title,
   aside,
+  tint,
+  icon,
+  description,
   children,
   className,
 }: {
   title: string;
   aside?: React.ReactNode;
+  tint?: Tint;
+  /**
+   * A name, not a component: this module is a client component and its
+   * callers are server components, and a component is a function, which
+   * cannot cross that boundary as a prop.
+   */
+  icon?: SectionIcon;
+  description?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
-    <section className={cn("mt-24", className)}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h2 className="display text-h3 text-ink-strong">{title}</h2>
-        {aside ? <span className="text-caption text-ink-subtle">{aside}</span> : null}
-      </div>
-      <div className="mt-6">{children}</div>
-    </section>
+    <AppCard
+      tint={tint}
+      icon={icon ? SECTION_ICONS[icon] : undefined}
+      title={title}
+      note={aside}
+      description={description}
+      className={cn("mt-5", className)}
+    >
+      {children}
+    </AppCard>
   );
 }
+
+const SECTION_ICONS = {
+  sigma: Sigma,
+  list: ListChecks,
+  check: Check,
+  down: TrendingDown,
+  next: ArrowRight,
+  pen: PenLine,
+  chat: MessageSquareText,
+  building: Building2,
+  sparkles: Sparkles,
+  user: UserRound,
+  file: FileText,
+} as const;
+export type SectionIcon = keyof typeof SECTION_ICONS;

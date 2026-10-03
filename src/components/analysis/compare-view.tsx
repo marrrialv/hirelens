@@ -3,11 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowRight, Check, Info } from "lucide-react";
+import { ArrowRight, ChartNoAxesColumn, Check, Columns2, Sparkles } from "lucide-react";
 import type { AnalysisResult, DimensionKey } from "@/lib/types";
-import { BAND_LABEL } from "@/lib/types";
+import { BAND_LABEL, jobHeading } from "@/lib/types";
 import { DIMENSIONS } from "@/lib/scoring/weights";
-import { Badge, Caveat, Card } from "@/components/ui/primitives";
+import { Badge, Caveat } from "@/components/ui/primitives";
+import { AppCard } from "@/components/ui/app-card";
 import { Button } from "@/components/ui/button";
 import { ComparisonChart } from "./comparison-chart";
 import { AnimatedNumber } from "@/components/motion/animated-number";
@@ -53,12 +54,10 @@ export function CompareView({ analyses }: { analyses: AnalysisResult[] }) {
   }
 
   return (
-    <div className="space-y-8">
-      {/* Picker */}
+    <div className="space-y-5">
+      {/* Picker, and the headline cards it drives, on one white card. */}
+      <AppCard icon={Columns2} title="Side by side" note={`Choose up to ${MAX_SELECTED}`}>
       <div>
-        <p className="eyebrow mb-3">
-          Choose up to {MAX_SELECTED} to compare
-        </p>
         <div className="flex flex-wrap gap-2">
           {analyses.map((analysis) => {
             const active = selected.includes(analysis.id);
@@ -79,16 +78,23 @@ export function CompareView({ analyses }: { analyses: AnalysisResult[] }) {
                   {active ? (
                     <motion.span
                       key="check"
-                      initial={reduced ? false : { scale: 0, opacity: 0 }}
+                      /*
+                        0.7, not 0. Nothing in the physical world arrives from
+                        no size at all, and a tick that inflates from a point
+                        reads as a sticker being applied rather than as a state
+                        that just became true. Starting near full size makes it
+                        an appearance instead of a growth.
+                      */
+                      initial={reduced ? false : { scale: 0.7, opacity: 0 }}
                       animate={{ scale: 1, opacity: 1 }}
-                      exit={reduced ? { opacity: 0 } : { scale: 0, opacity: 0 }}
-                      transition={{ duration: DURATION.instant }}
+                      exit={reduced ? { opacity: 0 } : { scale: 0.7, opacity: 0 }}
+                      transition={{ duration: DURATION.instant, ease: EASE_OUT }}
                     >
                       <Check className="size-3.5" strokeWidth={2.5} />
                     </motion.span>
                   ) : null}
                 </AnimatePresence>
-                <span className="font-semibold">{analysis.job.company}</span>
+                <span className="font-semibold">{jobHeading(analysis.job.company, analysis.job.title).title}</span>
                 <span className={cn("tabular", active ? "text-ink-inverted/70" : "text-ink-subtle")}>
                   {analysis.score}
                 </span>
@@ -99,7 +105,7 @@ export function CompareView({ analyses }: { analyses: AnalysisResult[] }) {
       </div>
 
       {/* Headline cards */}
-      <motion.div layout={!reduced} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <motion.div layout={!reduced} className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         <AnimatePresence mode="popLayout" initial={false}>
           {chosen.map((analysis, index) => {
             const headroom = analysis.improvements.reduce(
@@ -109,20 +115,23 @@ export function CompareView({ analyses }: { analyses: AnalysisResult[] }) {
             return (
               <motion.div
                 key={analysis.id}
+                /* A grid item with a truncating line inside must be allowed
+                   to shrink below that line, or it widens the phone. */
+                className="min-w-0"
                 layout={!reduced}
                 initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
                 transition={{ duration: DURATION.base, ease: EASE_OUT, delay: index * 0.04 }}
               >
-                <Card className="h-full p-6">
+                <div className="tile h-full p-6">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="display text-h3 text-ink-strong">
-                        {analysis.job.company}
+                        {jobHeading(analysis.job.company, analysis.job.title).title}
                       </p>
                       <p className="mt-0.5 truncate text-body text-ink-muted">
-                        {analysis.job.title}
+                        {jobHeading(analysis.job.company, analysis.job.title).subtitle}
                       </p>
                     </div>
                     <Badge tone={SCORE_BADGE[toneForScore(analysis.score)]}>
@@ -140,7 +149,7 @@ export function CompareView({ analyses }: { analyses: AnalysisResult[] }) {
 
                   <dl className="mt-5 space-y-2 pt-4 text-body">
                     <Row
-                      label="Modelled position"
+                      label="Estimated position"
                       value={positionLabel(analysis.positioning.percentile)}
                     />
                     <Row
@@ -148,7 +157,7 @@ export function CompareView({ analyses }: { analyses: AnalysisResult[] }) {
                       value={`${analysis.skillRows.filter((row) => row.match === "strong").length}/${analysis.skillRows.length}`}
                     />
                     <Row
-                      label="Headroom"
+                      label="Room to gain"
                       value={headroom > 0 ? `+${headroom} available` : "Already maxed"}
                       emphasis={headroom >= 8}
                     />
@@ -160,25 +169,28 @@ export function CompareView({ analyses }: { analyses: AnalysisResult[] }) {
                       <ArrowRight />
                     </Link>
                   </Button>
-                </Card>
+                </div>
               </motion.div>
             );
           })}
         </AnimatePresence>
       </motion.div>
+      </AppCard>
 
       {/* Verdict */}
       {chosen.length > 1 ? <Verdict analyses={chosen} /> : null}
 
       {/* Dimension chart */}
-      <Card className="p-6">
-        <p className="display text-h3 text-ink-strong">Where they differ</p>
-        <p className="mt-1 text-body text-ink-muted">
-          The same seven dimensions, scored against each listing&rsquo;s own
-          requirements.
-        </p>
-        <ComparisonChart analyses={chosen} className="mt-6" />
-      </Card>
+      <AppCard
+        tint="lavender"
+        icon={ChartNoAxesColumn}
+        title="Where they differ"
+        description="The same seven parts of the score, each one measured against what that job asks for."
+      >
+        <div className="tile p-6">
+          <ComparisonChart analyses={chosen} />
+        </div>
+      </AppCard>
     </div>
   );
 }
@@ -241,15 +253,14 @@ function Verdict({ analyses }: { analyses: AnalysisResult[] }) {
   }).sort((a, b) => b.spread * b.weight - a.spread * a.weight)[0];
 
   return (
-    <Card tone="filled" className="p-6">
-      <div className="flex items-start gap-2.5">
-        <Info className="mt-0.5 size-4 shrink-0 text-accent" />
+    <AppCard tint="lime" icon={Sparkles} title="The verdict">
+      <div className="tile p-5">
         <div className="space-y-2">
           <p className="text-lead leading-relaxed text-ink">
             {best.analysis.id === strongestNow.id ? (
               <>
                 <span className="font-semibold text-ink-strong">
-                  {best.analysis.job.company}
+                  {jobHeading(best.analysis.job.company, best.analysis.job.title).title}
                 </span>{" "}
                 is both your strongest application today and the one with the
                 most headroom — that is where your next hour goes.
@@ -263,7 +274,7 @@ function Verdict({ analyses }: { analyses: AnalysisResult[] }) {
                 <span className="font-semibold text-ink-strong">
                   {best.analysis.job.company}
                 </span>{" "}
-                has more room to move — {best.headroom} modelled points against{" "}
+                has more room to move — {best.headroom} estimated points against{" "}
                 {best.analysis.score} today. If you only have time for one, the
                 second is the better investment.
               </>
@@ -280,12 +291,12 @@ function Verdict({ analyses }: { analyses: AnalysisResult[] }) {
           ) : null}
 
           <Caveat>
-            Headroom is the sum of modelled improvements, not a guarantee. It
+Room to gain is the sum of the estimated improvements, not a guarantee. It
             describes what the scoring model thinks is reachable, not what a
             hiring team will decide.
           </Caveat>
         </div>
       </div>
-    </Card>
+    </AppCard>
   );
 }

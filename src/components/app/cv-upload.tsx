@@ -167,6 +167,7 @@ export function CvUpload({
         <input
           ref={inputRef}
           type="file"
+          aria-label="Choose a CV file"
           accept=".pdf,.docx,.txt,.md"
           className="hidden"
           onChange={(event) => handleFile(event.target.files?.[0])}
@@ -301,6 +302,7 @@ export function CvUpload({
           <input
             ref={inputRef}
             type="file"
+            aria-label="Choose a CV file"
             accept=".pdf,.docx,.txt,.md"
             className="hidden"
             onChange={(event) => handleFile(event.target.files?.[0])}

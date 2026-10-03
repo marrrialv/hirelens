@@ -5,8 +5,10 @@
  * anchors. The yearly discount is a real discount and is stated plainly.
  */
 
+import type { PlanId } from "@/lib/types";
+
 export interface PricingPlan {
-  id: "free" | "pro";
+  id: PlanId;
   name: string;
   tagline: string;
   monthly: number;
@@ -28,21 +30,42 @@ export const PRICING_PLANS: PricingPlan[] = [
   {
     id: "free",
     name: "Free",
-    tagline: "Enough to find out whether this is useful to you.",
+    tagline: "Everything you need to see how well you match, for free.",
     monthly: 0,
     yearlyMonthly: 0,
     highlight: {
       value: "1",
       unit: "analysis / month",
-      note: "Enough to see where you stand",
+      note: "The full score, every requirement",
     },
     features: [
-      "1 job analysis per month",
-      "Skill-by-skill CV match",
-      "Basic company research",
+      "1 job analysis a month",
+      "Score, every requirement, and ranked improvements",
+      "Company research with sources",
       "5 likely interview questions",
+      "Application tracker",
     ],
-    cta: "Start free",
+    cta: "Get started",
+    featured: false,
+  },
+  {
+    id: "plus",
+    name: "Plus",
+    tagline: "For an active job search, with a job or two a week.",
+    monthly: 8,
+    yearlyMonthly: 6,
+    highlight: {
+      value: "10",
+      unit: "analyses / month",
+      note: "Plus the rewrite, per listing",
+    },
+    features: [
+      "10 job analyses a month",
+      "Job-specific CV optimisation",
+      "Every likely interview question",
+      "Your strongest evidence per question",
+    ],
+    cta: "Upgrade to Plus",
     featured: false,
   },
   {
@@ -58,18 +81,46 @@ export const PRICING_PLANS: PricingPlan[] = [
     },
     features: [
       "Unlimited job analyses",
-      "Full company intelligence with sources",
-      "Job-specific CV optimisation",
       "Interview simulator with scored feedback",
-      "Application tracking and timeline",
       "Personalised interview preparation",
+      "Search-level insights across every role",
     ],
-    cta: "Go Pro",
+    cta: "Upgrade to Pro",
     featured: true,
   },
 ];
 
-export const FREE_ANALYSES_PER_MONTH = 1;
+/**
+ * What each plan unlocks — the single source every gate reads.
+ *
+ * `null` means no cap. Three gates exist in the product: analyses per
+ * month (checked in /api/analyze and shown on /analyze), the CV rewrite
+ * (the analysis CV tab), and the interview simulator (the simulator page
+ * and /api/interview). Add a gate here and add the row to the table below;
+ * add a row and add the gate. Never one without the other.
+ */
+export const PLAN_LIMITS: Record<
+  PlanId,
+  { analysesPerMonth: number | null; questions: number | null; cvRewrite: boolean; simulator: boolean }
+> = {
+  free: { analysesPerMonth: 1, questions: 5, cvRewrite: false, simulator: false },
+  plus: { analysesPerMonth: 10, questions: null, cvRewrite: true, simulator: false },
+  pro: { analysesPerMonth: null, questions: null, cvRewrite: true, simulator: true },
+};
+
+export const PLAN_ORDER: PlanId[] = ["free", "plus", "pro"];
+
+export function planFor(id: PlanId): PricingPlan {
+  return PRICING_PLANS.find((plan) => plan.id === id) ?? PRICING_PLANS[0];
+}
+
+/** Analyses left this month, or null when the plan has no cap. */
+export function analysesRemaining(plan: PlanId, usedThisMonth: number): number | null {
+  const cap = PLAN_LIMITS[plan].analysesPerMonth;
+  return cap === null ? null : Math.max(0, cap - usedThisMonth);
+}
+
+export const FREE_ANALYSES_PER_MONTH = PLAN_LIMITS.free.analysesPerMonth as number;
 
 /**
  * Feature comparison for the pricing page table.
@@ -92,43 +143,43 @@ export const FREE_ANALYSES_PER_MONTH = 1;
  */
 export const PLAN_COMPARISON: {
   group: string;
-  rows: { label: string; free: string | boolean; pro: string | boolean }[];
+  rows: { label: string; free: string | boolean; plus: string | boolean; pro: string | boolean }[];
 }[] = [
   {
     group: "Analysis",
     rows: [
-      { label: "Job analyses", free: "1 / month", pro: "Unlimited" },
-      { label: "Competitiveness score", free: true, pro: true },
-      { label: "Skill-by-skill match", free: true, pro: true },
-      { label: "Candidate positioning", free: true, pro: true },
-      { label: "Ranked improvements", free: true, pro: true },
-      { label: "Score breakdown by dimension", free: true, pro: true },
+      { label: "Job analyses", free: "1 a month", plus: "10 a month", pro: "Unlimited" },
+      { label: "Competitiveness score", free: true, plus: true, pro: true },
+      { label: "Skill-by-skill match", free: true, plus: true, pro: true },
+      { label: "Candidate positioning", free: true, plus: true, pro: true },
+      { label: "Ranked improvements", free: true, plus: true, pro: true },
+      { label: "Score breakdown by dimension", free: true, plus: true, pro: true },
     ],
   },
   {
     group: "Company research",
     rows: [
-      { label: "Company overview", free: true, pro: true },
-      { label: "Sourced hiring signals", free: true, pro: true },
-      { label: "Interview themes", free: true, pro: true },
-      { label: "Conversation topics", free: true, pro: true },
+      { label: "Company overview", free: true, plus: true, pro: true },
+      { label: "Sourced hiring signals", free: true, plus: true, pro: true },
+      { label: "Interview themes", free: true, plus: true, pro: true },
+      { label: "Conversation topics", free: true, plus: true, pro: true },
     ],
   },
   {
     group: "Preparation",
     rows: [
-      { label: "Likely interview questions", free: "5", pro: "Unlimited" },
-      { label: "Your strongest evidence per question", free: false, pro: true },
-      { label: "Interview simulator", free: false, pro: true },
-      { label: "Scored answer feedback", free: false, pro: true },
+      { label: "Likely interview questions", free: "5", plus: "All", pro: "All" },
+      { label: "Your strongest evidence per question", free: false, plus: true, pro: true },
+      { label: "Interview simulator", free: false, plus: false, pro: true },
+      { label: "Scored answer feedback", free: false, plus: false, pro: true },
     ],
   },
   {
     group: "Applications",
     rows: [
-      { label: "Application tracker", free: true, pro: true },
-      { label: "CV optimisation per job", free: false, pro: true },
-      { label: "Search-level insights", free: false, pro: true },
+      { label: "Application tracker", free: true, plus: true, pro: true },
+      { label: "CV optimisation per job", free: false, plus: true, pro: true },
+      { label: "Search-level insights", free: false, plus: false, pro: true },
     ],
   },
 ];

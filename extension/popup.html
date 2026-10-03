@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>HireLens</title>
+    <style>
+      /*
+        The product's own palette, inlined.
+        A popup cannot reach the site's stylesheet, and pulling a font over the
+        network would make the panel flash unstyled every time it opens — so the
+        system stack, and the two greys that matter.
+      */
+      :root {
+        --canvas: #f5f5f7;
+        --surface: #ffffff;
+        --ink-strong: #17181c;
+        --ink: #2e3038;
+        --ink-muted: #55575f;
+        --ink-subtle: #83858e;
+        --line: #e4e4ea;
+        --accent: #0b5fd0;
+        --negative: #a8412c;
+        --positive: #256b4d;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --canvas: #0f1116;
+          --surface: #171a21;
+          --ink-strong: #e9eaef;
+          --ink: #d2d4dc;
+          --ink-muted: #a4a7b2;
+          --ink-subtle: #767a86;
+          --line: #272b35;
+          --accent: #6aa5f0;
+          --negative: #e9917c;
+          --positive: #6fc4a0;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        width: 320px;
+        margin: 0;
+        padding: 16px;
+        background: var(--canvas);
+        color: var(--ink);
+        font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .brand {
+        display: flex; align-items: center; gap: 8px;
+        font-weight: 600; color: var(--ink-strong); font-size: 13px;
+        letter-spacing: -0.01em;
+      }
+      .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+      h1 {
+        margin: 14px 0 4px;
+        font-size: 17px; font-weight: 600; letter-spacing: -0.015em;
+        color: var(--ink-strong);
+      }
+      p { margin: 0; color: var(--ink-muted); font-size: 13px; }
+      p.tight { margin-top: 4px; }
+      button {
+        width: 100%; margin-top: 14px; padding: 10px 14px;
+        border: none; border-radius: 999px;
+        background: var(--accent); color: #fff;
+        font: inherit; font-weight: 500; cursor: pointer;
+        transition: opacity 120ms ease, transform 120ms ease;
+      }
+      button:hover:not(:disabled) { opacity: .92; }
+      button:active:not(:disabled) { transform: scale(.985); }
+      button:disabled { opacity: .55; cursor: default; }
+      button.quiet {
+        background: transparent; color: var(--ink-muted);
+        border: 1px solid var(--line); margin-top: 8px;
+      }
+      button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .msg {
+        margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+        background: var(--surface); border: 1px solid var(--line);
+        font-size: 13px; line-height: 1.45;
+      }
+      .msg.bad { color: var(--negative); }
+      .msg.good { color: var(--positive); }
+      a { color: var(--accent); }
+      .account {
+        margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line);
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        font-size: 12px; color: var(--ink-subtle);
+      }
+      .account button {
+        width: auto; margin: 0; padding: 4px 8px; font-size: 12px;
+        background: transparent; color: var(--ink-subtle); border: none;
+        text-decoration: underline; text-underline-offset: 2px;
+      }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="brand"><span class="dot"></span> HireLens</div>
+
+    <div id="loading">
+      <h1>Checking…</h1>
+    </div>
+
+    <div id="disconnected" hidden>
+      <h1>Connect your browser</h1>
+      <p class="tight">
+        Send the job page you&rsquo;re reading straight to your HireLens inbox.
+      </p>
+      <button id="connect">Connect to HireLens</button>
+    </div>
+
+    <div id="offline" hidden>
+      <h1>Can&rsquo;t reach HireLens</h1>
+      <p class="tight">Check your connection and open this again.</p>
+    </div>
+
+    <div id="connected" hidden>
+      <h1>Send this job</h1>
+      <p class="tight" id="page-hint">The page you&rsquo;re on will be added to your inbox.</p>
+      <button id="send">Send to inbox</button>
+      <div class="account">
+        <span id="email"></span>
+        <button id="disconnect">Disconnect</button>
+      </div>
+    </div>
+
+    <div id="message" class="msg" hidden></div>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

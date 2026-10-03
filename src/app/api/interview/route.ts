@@ -5,6 +5,7 @@ import { evaluateAnswer } from "@/lib/interview/evaluate";
 import { buildDebrief, type SessionDebrief } from "@/lib/interview/debrief";
 import { coachAnswer } from "@/lib/ai/provider";
 import type { AnswerEvaluation, SimulationSession } from "@/lib/types";
+import { PLAN_LIMITS } from "@/lib/pricing";
 import { consume, retryMessage } from "@/lib/auth/rate-limit";
 
 export const runtime = "nodejs";
@@ -30,7 +31,7 @@ function fail(error: string, status = 400) {
 export async function POST(request: Request) {
   const user = await currentUser();
   if (!user) return fail("You need to be signed in.", 401);
-  if (user.plan !== "pro") {
+  if (!PLAN_LIMITS[user.plan].simulator) {
     return fail("The interview simulator is a Pro feature.", 402);
   }
 

@@ -12,7 +12,7 @@ import { currentUser } from "@/lib/auth/session";
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Start free with one analysis a month. Pro removes the limit and adds CV optimisation, the interview simulator and application tracking.",
+    "Start free with one analysis a month. Plus adds ten a month and the CV rewrite; Pro removes the limit and adds the interview simulator.",
 };
 
 const FAQS = [
@@ -25,24 +25,24 @@ const FAQS = [
     // This used to describe paying for a period and keeping Pro until it ran
     // out. Nothing charges anyone yet, so that answer described an arrangement
     // that does not exist.
-    question: "How do I get Pro?",
+    question: "How do I get Plus or Pro?",
     answer:
-      "By asking us. We're still connecting a payment provider, so Pro accounts are set up by hand for now — write to us from Settings and we'll sort it. Nothing in the product will charge you, and no card details are collected anywhere yet. You can drop back to Free from Settings whenever you like, and your analyses stay readable either way.",
+      "Just ask us. We are still setting up payments, so for now we turn paid plans on by hand. Write to us from Settings and we will do it. Nothing here will charge you, and we do not collect card details anywhere yet. You can go back to Free from Settings at any time, and everything you have checked stays readable either way.",
   },
   {
     question: "Do you sell or share my CV?",
     answer:
-      "No. Your CV is used to analyse the jobs you choose and nothing else. It is never sent to an employer, never sold, and you can delete it — and your whole account — from Settings.",
+      "No. We use your CV to check the jobs you choose, and nothing else. We never send it to an employer and never sell it. You can delete it, and your whole account, from Settings.",
   },
   {
     question: "Is the score a prediction of whether I'll get hired?",
     answer:
-      "No, and we won't claim otherwise. It measures how competitive your application is against that specific listing's stated requirements. Hiring decisions involve timing, headcount, internal candidates and interview performance that no external tool can see.",
+      "No, and we will never claim it does. It measures how strong your application is against what this one job asks for. Who gets hired also depends on timing, how many people they need, people already inside the company, and how the interview goes. No outside tool can see any of that.",
   },
   {
     question: "Where do the candidate profiles in the chart come from?",
     answer:
-      "They are modelled from the listing's own requirements — synthesised profiles that give your position a frame of reference. They are not real applicants. No product has access to a company's applicant pool.",
+      "We work them out from what the job asks for. They are made-up people, there to give you something to compare against. They are not real applicants. No product can see who really applied to a company.",
   },
 ];
 
@@ -55,17 +55,17 @@ export default async function PricingPage() {
 
       {/* The nav floats with a top gap, so pages without a hero reserve its
           full height plus that gap. */}
-      <main className="flex-1 pt-24">
+      <main id="main" className="flex-1 pt-24">
         <section className="py-16">
           <div className="container">
-            <div className="max-w-2xl">
-              <p className="eyebrow">Pricing</p>
-              <h1 className="mt-4 display text-section text-ink-strong">
-                Start free. Upgrade when it&rsquo;s earning its keep.
+            <div className="mx-auto max-w-2xl text-center">
+              <p className="eyebrow text-accent">Pricing</p>
+              <h1 className="display-lg mt-4 text-balance text-section text-ink-strong">
+                Simple pricing that scales with{" "}
+                <span className="rounded-lg px-2 outline-dashed outline-1 outline-offset-2 outline-accent/60">you</span>
               </h1>
-              <p className="mt-4 text-lead leading-relaxed text-ink-muted">
-                One analysis costs you nothing. If it changes how you apply, the
-                rest is worth paying for.
+              <p className="mx-auto mt-5 max-w-xl text-lead leading-relaxed text-ink-muted">
+                Start free. Upgrade when every application matters. Cancel any time.
               </p>
             </div>
 
@@ -75,7 +75,7 @@ export default async function PricingPage() {
           </div>
         </section>
 
-        <section className="bg-raised py-16">
+        <section className="py-16">
           <div className="container">
             <SectionHeading
               title="What's in each plan"
@@ -91,10 +91,10 @@ export default async function PricingPage() {
               off the right edge and could not be scrolled to. Not squeezed:
               gone.
 
-              A three-column comparison does not survive being narrowed, because
+              A four-column comparison does not survive being narrowed, because
               the feature labels are sentences. So the phone gets the same
-              information transposed: one card per feature, the two plans side
-              by side underneath it. Every value is reachable and nothing is
+              information transposed: one card per feature, the three plans
+              side by side underneath it. Every value is reachable and nothing is
               abbreviated.
             */}
             <div className="mt-8 space-y-6 sm:hidden">
@@ -107,16 +107,17 @@ export default async function PricingPage() {
                     {group.rows.map((row) => (
                       <li key={`${group.group}-${row.label}`} className="px-4 py-3">
                         <p className="text-body text-ink">{row.label}</p>
-                        <dl className="mt-2 grid grid-cols-2 gap-3">
+                        <dl className="mt-2 grid grid-cols-3 gap-2">
                           {(
                             [
                               ["Free", row.free],
+                              ["Plus", row.plus],
                               ["Pro", row.pro],
                             ] as const
                           ).map(([plan, value]) => (
                             <div
                               key={plan}
-                              className="flex items-center gap-2 rounded-lg bg-raised px-3 py-2"
+                              className="flex items-center gap-2 rounded-lg bg-raised px-2.5 py-2"
                             >
                               <dt className="text-caption text-ink-muted">{plan}</dt>
                               <dd className="ml-auto flex items-center">
@@ -143,6 +144,9 @@ export default async function PricingPage() {
                       Free
                     </th>
                     <th className="w-32 px-5 py-3 text-center text-caption font-normal text-ink-muted">
+                      Plus
+                    </th>
+                    <th className="w-32 px-5 py-3 text-center text-caption font-normal text-accent">
                       Pro
                     </th>
                   </tr>
@@ -152,7 +156,7 @@ export default async function PricingPage() {
                     <React.Fragment key={group.group}>
                       <tr className="border-b border-line bg-raised/60">
                         <td
-                          colSpan={3}
+                          colSpan={4}
                           className="px-5 py-2 text-caption font-semibold text-ink"
                         >
                           {group.group}
@@ -166,6 +170,9 @@ export default async function PricingPage() {
                           <td className="px-5 py-3 text-ink-muted">{row.label}</td>
                           <td className="px-5 py-3 text-center [&_svg]:mx-auto">
                             <PlanCell value={row.free} />
+                          </td>
+                          <td className="px-5 py-3 text-center [&_svg]:mx-auto">
+                            <PlanCell value={row.plus} />
                           </td>
                           <td className="px-5 py-3 text-center [&_svg]:mx-auto">
                             <PlanCell value={row.pro} />

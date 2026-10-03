@@ -372,7 +372,7 @@ export function InterviewSimulator({
             <div className="text-caption text-ink-subtle">
               {speech.listening ? (
                 <span className="inline-flex items-center gap-1.5 text-negative">
-                  <span className="size-1.5 animate-pulse rounded-full bg-negative" />
+                  <span className="size-1.5 animate-pulse rounded-full bg-negative-fill" />
                   Listening…
                 </span>
               ) : (
@@ -512,10 +512,10 @@ function SessionDebriefPanel({
                     value: dimension.score,
                     className:
                       dimension.score >= 70
-                        ? "bg-positive"
+                        ? "bg-positive-fill"
                         : dimension.score >= 55
-                          ? "bg-caution"
-                          : "bg-negative",
+                          ? "bg-caution-fill"
+                          : "bg-negative-fill",
                   },
                 ]}
               />
@@ -694,10 +694,10 @@ function ResultPanel({
                         value,
                         className:
                           value >= 70
-                            ? "bg-positive"
+                            ? "bg-positive-fill"
                             : value >= 55
-                              ? "bg-caution"
-                              : "bg-negative",
+                              ? "bg-caution-fill"
+                              : "bg-negative-fill",
                       },
                     ]}
                   />

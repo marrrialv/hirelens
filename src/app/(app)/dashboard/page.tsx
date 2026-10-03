@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import {
   findAnalysis,
   listAnalyses,
   listApplications,
+  listSimulations,
+  listUpcomingInterviews,
   recurringGaps,
   searchStats,
 } from "@/lib/db/store";
 import { NextActionPanel } from "@/components/app/next-action";
+import { UpcomingInterviews } from "@/components/app/upcoming-interviews";
 import { ProgressBand } from "@/components/app/progress-band";
 import { AttentionList } from "@/components/app/attention-list";
 import {
@@ -21,21 +24,23 @@ import {
 import { dashboardAction } from "@/lib/next-action";
 import { buildDiagnostic } from "@/lib/analysis/diagnostic";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  Caveat,
-  EmptyState,
-  PageHeader,
-  SectionHeading,
-} from "@/components/ui/primitives";
+import { Caveat, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { SearchOverview } from "@/components/app/search-overview";
 import { Reveal } from "@/components/motion/reveal";
-import { ApplicationsList } from "@/components/app/applications-list";
+import { AppCard } from "@/components/ui/app-card";
+import { Briefcase, ChartNoAxesColumn, LayoutGrid, Sparkles, Target, TrendingUp } from "lucide-react";
+import { ScoreRing } from "@/components/ui/score-ring";
+import { ReadinessDots } from "@/components/app/readiness";
+import { readinessFor } from "@/lib/readiness";
+import { triage } from "@/lib/analysis/triage";
+import { PLAN_LIMITS } from "@/lib/pricing";
+import { STAGE_LABEL, jobHeading } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { Attention, type AttentionItem } from "@/components/app/attention";
 import { PipelineFunnel } from "@/components/app/pipeline-funnel";
 import { ScoreOutcome } from "@/components/app/score-outcome";
 import { RecurringGaps } from "@/components/app/recurring-gaps";
-import { hasNamedCompany, type Application } from "@/lib/types";
+import type { Application } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -124,11 +129,13 @@ async function attentionItem(
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  const [applications, stats, gaps, analyses] = await Promise.all([
+  const [applications, stats, gaps, analyses, interviews, simulations] = await Promise.all([
     listApplications(user.id),
     searchStats(user.id),
     recurringGaps(user.id),
     listAnalyses(user.id),
+    listUpcomingInterviews(user.id),
+    listSimulations(user.id),
   ]);
 
   const firstName = user.name.split(/\s+/)[0];
@@ -136,289 +143,305 @@ export default async function DashboardPage() {
   const needsAttention = attentionRows(applications, analyses);
 
   /*
-   * One sentence, and it says the most useful true thing available.
+   * The queue, with its head pulled out — not the same application three times.
    *
-   * It used to count applications with a `nextAction` string — a number the user
-   * cannot act on and did not ask for. The order below is the order of urgency:
-   * a real finding beats a stage update, which beats a bare count.
+   * `attention` is the deepest finding on the weakest live application.
+   * `needsAttention` is the ranked list of what needs doing. On almost every
+   * real account the first row of the second **is** the first, so the dashboard
+   * ran a full finding card headed "The finding costing you most" directly
+   * under a ranked list whose top row was the same company, the same role and
+   * the same recommendation — and both sat under a next-action panel that had
+   * already named it, under a greeting that had named it again.
+   *
+   * Four statements of one fact before the reader scrolled. They are one
+   * section now: the head of the queue, opened, then the rest of the queue.
    */
-  const contextLine = attention
-    ? `The weakest of your live applications is ${
-        // Never the sentinel. "The weakest of your live applications is Unknown
-        // company" reads as a bug in a sentence that is supposed to orient the
-        // reader; the role identifies it perfectly well when the listing named
-        // no employer.
-        hasNamedCompany(attention.company) ? attention.company : attention.role
-      }. One change is worth more than the rest.`
+  const queue = attention
+    ? needsAttention.filter((row) => row.applicationId !== attention.applicationId)
+    : needsAttention;
+
+  /*
+   * One sentence, and it says something no section below it says.
+   *
+   * It used to read "The weakest of your live applications is Meridian
+   * Robotics. One change is worth more than the rest." — which is the exact
+   * claim of the section heading, the next-action panel and the finding card
+   * beneath it. A page header that pre-announces its own first section is
+   * spending the most valuable line on the screen on a duplicate.
+   *
+   * A count is the one orientation the sections cannot give, because each of
+   * them shows only its own part of it.
+   */
+  const pending = needsAttention.length;
+  const contextLine = pending
+    ? `${pending === 1 ? "One application needs" : `${pending} applications need`} your attention today.`
     : applications.length
-      ? "Nothing is flagged on your live applications right now."
-      : "Let's find out where you stand.";
+      ? "Nothing needs your attention right now."
+      : "Let's see how well you match.";
+
+  /*
+   * The numbers that answer "how is it going?" in one glance, computed
+   * here from the same lists the sections below use — not a second query.
+   */
+  const live = applications.filter((a) => a.stage !== "rejected");
+  const inConversation = live.filter((a) => ["interview", "assessment", "final", "offer"].includes(a.stage)).length;
+  const scored = live.filter((a) => typeof a.score === "number") as (Application & { score: number })[];
+  const best = scored.reduce<(Application & { score: number }) | null>((top, a) => (top && top.score >= a.score ? top : a), null);
+  const recoverable = analyses.reduce((sum, a) => sum + Math.max(0, triage(a).recoverable), 0);
+  const plan = PLAN_LIMITS[user.plan];
+  const byId = new Map(analyses.map((a) => [a.id, a]));
+  const readiness = (a: Application) => readinessFor(a, a.analysisId ? (byId.get(a.analysisId) ?? null) : null, simulations, plan);
+  const action = dashboardAction(user, analyses, applications);
 
   return (
-    <div className="container py-12 sm:py-16">
+    <div className="container py-6 sm:py-12 lg:py-16">
       <PageHeader
+        eyebrow="Today"
         title={
           <>
             {greeting()}, {firstName}
           </>
         }
         description={contextLine}
-        action={
-          <Button asChild>
-            <Link href="/analyze">
-              <Plus />
-              Analyze a job
-            </Link>
-          </Button>
-        }
       />
 
-      {/*
-        The state of the search, up top and answering a direction.
-
-        This was four bare figures with a hairline between them: honest, and
-        answering none of the questions someone opens a dashboard holding. The
-        trend is the same average drawn over the sequence it came from, which is
-        the difference between a number and a bearing.
-      */}
-      {/*
-        The recommendation, before the numbers.
-
-        The dashboard opened with four figures and a "Analyze a job" button in
-        the corner — the same button on every visit, regardless of whether the
-        user had an unfinished application worth thirty points. A dashboard
-        should answer "what should I do now?" before it answers "how am I
-        doing?", because the second question is only interesting if the first
-        one has an answer.
-      */}
-      <section className="mt-8">
-        <NextActionPanel action={dashboardAction(user, analyses, applications)} />
-      </section>
+      {/* An interview on the calendar outranks everything else on this page. */}
+      {interviews.length ? (
+        <div className="mb-5">
+          <UpcomingInterviews events={interviews} applications={applications} />
+        </div>
+      ) : null}
 
       {/*
-        Where you are and what has improved — not four numerals.
-
-        SearchOverview put Applications / Interviews / Offers / Avg. strength in
-        a band at the top. None of the four changes what the reader does next,
-        and the average was taken across listings that were never the same
-        question. The counts survive inside a sentence that says what they mean
-        together; the trend survives with its caveat attached.
+        THE ONE THING. A tinted card with a single sentence and a single
+        button. This is the answer to "what should I do now?", and it is the
+        only thing on the page allowed a filled button besides the bar.
       */}
-      <section className="mt-10">
+      <AppCard tint="lime" icon={Sparkles} title="Your next move">
+        <div className="tile px-5 py-5">
+          <NextActionPanel action={action} eyebrow="" />
+        </div>
+      </AppCard>
+
+      {/*
+        AT A GLANCE. Four tiles a thumb can read without scrolling: how many
+        are live, how many are talking to you, your strongest, and what is
+        still on the table. Each one is a number the reader can act on.
+      */}
+      <div className="mt-5 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <Glance label="Live applications" value={String(live.length)} note="still open" href="/applications" />
+        <Glance label="At interview" value={String(inConversation)} note={inConversation ? "or further along" : "none yet"} href="/applications?stage=interviewing" />
+        <Glance
+          label="Strongest"
+          value={best ? <ScoreRing score={best.score} size={44} /> : "—"}
+          note={best ? best.company : "analyse a job"}
+          href={best?.analysisId ? `/analysis/${best.analysisId}` : "/analyze"}
+        />
+        <Glance label="Points to gain" value={recoverable ? `+${recoverable}` : "0"} note={recoverable ? "by rewriting" : "nothing left to rewrite"} href="/applications" tone={recoverable ? "positive" : undefined} />
+      </div>
+
+      {/* The queue: what needs you, ranked, with the head opened. */}
+      {attention || queue.length ? (
+        <AppCard
+          tint="pink"
+          icon={LayoutGrid}
+          title="What to do first"
+          description="The ones where you can still gain the most, or where someone else is now waiting on you."
+          note={`${(attention ? 1 : 0) + queue.length} ${(attention ? 1 : 0) + queue.length === 1 ? "application" : "applications"}`}
+          className="mt-5"
+        >
+          <div className="space-y-2">
+            {attention ? <Attention item={attention} /> : null}
+            {queue.length ? <AttentionList rows={queue} /> : null}
+          </div>
+        </AppCard>
+      ) : null}
+
+      {/*
+        YOUR APPLICATIONS — rings and readiness. A ring per row so the eight
+        scores are shapes to compare rather than a column to read; four dots
+        under each so "what is left to do on this one" needs no click.
+      */}
+      <AppCard
+        icon={Briefcase}
+        title="Your applications"
+        note={applications.length > 6 ? `${applications.length} tracked` : undefined}
+        className="mt-5"
+        action={
+          applications.length > 6 ? (
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/applications">
+                View all
+                <ArrowRight />
+              </Link>
+            </Button>
+          ) : null
+        }
+      >
+        {live.length ? (
+          <ul className="grid gap-2">
+            {[...live]
+              .sort((a, b) => (b.score ?? -1) - (a.score ?? -1))
+              .slice(0, 6)
+              .map((application) => {
+                const r = readiness(application);
+                return (
+                  <li key={application.id} className="min-w-0">
+                    <Link
+                      href={`/applications/${application.id}`}
+                      className="tile focus-ring flex items-center gap-3 px-4 py-3 transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] hover:-translate-y-0.5"
+                    >
+                      {typeof application.score === "number" ? (
+                        <ScoreRing score={application.score} size={44} />
+                      ) : (
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-raised text-caption text-ink-subtle">—</span>
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-body font-semibold text-ink-strong">{jobHeading(application.company, application.role).title}</span>
+                        <span className="block truncate text-caption text-ink-muted">{jobHeading(application.company, application.role).subtitle}</span>
+                        <ReadinessDots readiness={r} className="mt-1.5" />
+                      </span>
+                      <span className="shrink-0 rounded-pill bg-raised px-2.5 py-0.5 text-caption font-medium text-ink">
+                        {STAGE_LABEL[application.stage]}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+          </ul>
+        ) : (
+          <EmptyState
+            title="No applications yet."
+            description="Check your first job to see how well you match."
+            action={
+              <Button asChild>
+                <Link href="/analyze">Analyze a job</Link>
+              </Button>
+            }
+          />
+        )}
+        {live.length ? (
+          <Caveat>
+            <span className="mt-4 block">
+              A score says how well your CV matches that one job. It does not
+              predict whether you will be hired.
+            </span>
+          </Caveat>
+        ) : null}
+      </AppCard>
+
+      {/* Where you are and what has improved. */}
+      <AppCard icon={TrendingUp} title="Where you are" className="mt-5">
         <ProgressBand
           where={whereYouAre(applications, analyses)}
           trend={trendStatement(stats.trend.map((point) => point.value))}
           improvements={improvementSignals(analyses)}
         />
-      </section>
+      </AppCard>
 
-      {/*
-        THE PRIMARY BLOCK.
-
-        Everything above is orientation; this is the dashboard's actual job. It
-        gets the most space, the only accent-coloured call to action above the
-        fold, and the only surface on the page that lifts on hover — so the
-        hierarchy is carried by weight rather than by all six sections shouting
-        at the same volume, which is what they used to do.
-      */}
-      {/*
-        Three, ranked, each with its own action — then the single deepest
-        finding underneath.
-
-        This was one card. One application is too few to plan an evening
-        around, and the six below it were in creation order, which is the one
-        ordering guaranteed to carry no information about urgency.
-      */}
-      {needsAttention.length ? (
-        <section className="mt-16">
-          <SectionHeading
-            title="What needs you today"
-            description="Ranked by what is actually at stake — points still recoverable, or a stage with someone else's deadline on it."
-          />
-          <div className="mt-6">
-            <AttentionList rows={needsAttention} />
-          </div>
-        </section>
-      ) : null}
-
-      {attention ? (
-        <section className="mt-16">
-          <SectionHeading
-            title="The finding costing you most"
-            description="Quoted from the listing and your CV."
-          />
-          <div className="mt-6">
-            <Attention item={attention} />
-          </div>
-        </section>
-      ) : null}
-
-      {/*
-        Promoted out of the analytics block at the bottom of the page.
-
-        "Gaps that keep coming back" answers "what should I work on today?" —
-        the one item on this page whose payoff is not confined to a single
-        application — and it was sitting below two charts under a heading that
-        began "How your search is going". Ranked by leverage, it belongs above
-        the list of individual applications, not beneath the reporting.
-      */}
+      {/* Gaps that keep coming back — the one thing worth an evening. */}
       {gaps.length ? (
-        <section className="mt-16">
-          <SectionHeading
-            title="Worth an evening, across every application"
-            description="Requirements more than one of your target roles asked for and your CV did not evidence. Closing one of these pays on all of them at once."
-          />
-          <div className="mt-6">
-            <Card className="p-6">
-              <RecurringGaps gaps={gaps} />
-            </Card>
+        <AppCard
+          tint="peach"
+          icon={Target}
+          title="What one evening of editing is worth, across everything"
+          description="Things that more than one of your jobs asked for, and your CV does not show. Fix one of these and it helps every one of them at once."
+          className="mt-5"
+        >
+          <div className="tile p-5">
+            <RecurringGaps gaps={gaps} />
           </div>
-        </section>
+        </AppCard>
       ) : null}
 
-      <section className="mt-16">
-        <SectionHeading
-          title="Your applications"
-          action={
-            applications.length > 6 ? (
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/applications">
-                  View all
-                  <ArrowRight />
-                </Link>
-              </Button>
-            ) : null
-          }
-        />
-        <div className="mt-6">
-          {applications.length ? (
-            <ApplicationsList applications={applications.slice(0, 6)} />
-          ) : (
-            <EmptyState
-              title="No applications yet."
-              description="Analyze your first job to see where you stand."
-              action={
-                <Button asChild>
-                  <Link href="/analyze">Analyze a job</Link>
-                </Button>
-              }
-            />
-          )}
-        </div>
-        {applications.length ? (
-          <Caveat>
-            <span className="mt-4 block">
-              Scores describe how competitive an application is against that
-              specific listing. They are not predictions of a hiring decision.
-            </span>
-          </Caveat>
-        ) : null}
-      </section>
-
       {/*
-        THE ANALYTICS, DEMOTED AND GROUPED.
-
-        Pipeline, score validity, recurring gaps and patterns were four separate
-        top-level sections, each with its own `h2` and the same 64px above it as
-        every other section — so a chart about conversion rates arrived with the
-        same authority as the one thing the user needed to do today.
-        They are one section now, under one heading, with `h3` subheadings
-        inside. Same information, correctly ranked.
+        THE ANALYTICS, folded. Charts are for a second visit; on a phone
+        they are also the heaviest thing on the page. A native disclosure,
+        closed by default, with the section inside it unchanged.
       */}
-      {applications.length >= 3 || gaps.length || stats.hasEnoughData ? (
-        <section className="mt-24">
-          <SectionHeading
-            title="How your search is going"
-            description="Measured across your own applications, and shown only once there is enough history for it to mean anything."
-          />
-
-          <div className="mt-8 space-y-12">
-            {/*
-              The counts and the trend line, kept — moved rather than deleted.
-
-              They were the top of the page, which gave four status figures the
-              authority of the first thing read. As reporting they are fine, and
-              a chart of application strength over time genuinely belongs in a
-              section headed "how your search is going". What it does not belong
-              at is the top, above the one thing the reader has to do today.
-            */}
-            <SearchOverview stats={stats} />
-
-            {applications.length >= 3 ? (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
-                <Card className="p-6">
-                  <h3 className="text-body font-semibold text-ink-strong">
-                    Where your applications stop
-                  </h3>
-                  <p className="mt-1 text-caption leading-relaxed text-ink-muted">
-                    Counted cumulatively — an offer also passed through every
-                    stage before it.
-                  </p>
-                  <div className="mt-5">
-                    <PipelineFunnel applications={applications} />
+      {applications.length >= 3 || stats.hasEnoughData ? (
+        <details className="group mt-5">
+          <summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl bg-surface/70 px-5 py-4 ring-1 ring-ink/[0.05] [&::-webkit-details-marker]:hidden">
+            <span>
+              <span className="block text-body font-semibold text-ink-strong">How your search is going</span>
+              <span className="block text-caption text-ink-muted">Strength over time, where applications stop, score against outcome.</span>
+            </span>
+            <ChevronDown className="size-4 shrink-0 text-ink-subtle transition-transform duration-200 group-open:rotate-180" aria-hidden />
+          </summary>
+          <AppCard tint="lavender" icon={ChartNoAxesColumn} title="How your search is going" className="mt-2">
+            <div className="space-y-4">
+              <SearchOverview stats={stats} />
+              {applications.length >= 3 ? (
+                <div className="grid grid-cols-1 gap-2 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+                  <div className="tile p-6">
+                    <h3 className="text-body font-semibold text-ink-strong">Where your applications stop</h3>
+                    <p className="mt-1 text-caption leading-relaxed text-ink-muted">Counted cumulatively — an offer also passed through every stage before it.</p>
+                    <div className="mt-5">
+                      <PipelineFunnel applications={applications} />
+                    </div>
                   </div>
-                </Card>
-                <Card className="p-6">
-                  <h3 className="text-body font-semibold text-ink-strong">
-                    Score against outcome
-                  </h3>
-                  <p className="mt-1 text-caption leading-relaxed text-ink-muted">
-                    Every scored application, plotted against how far it got —
-                    how you check whether the score has been worth anything.
-                  </p>
-                  <div className="mt-5">
-                    <ScoreOutcome applications={applications} />
+                  <div className="tile p-6">
+                    <h3 className="text-body font-semibold text-ink-strong">Score against outcome</h3>
+                    <p className="mt-1 text-caption leading-relaxed text-ink-muted">Every scored application, plotted against how far it got — how you check whether the score has been worth anything.</p>
+                    <div className="mt-5">
+                      <ScoreOutcome applications={applications} />
+                    </div>
                   </div>
-                </Card>
-              </div>
-            ) : null}
-
-            <div>
-              <h3 className="text-body font-semibold text-ink-strong">
-                Patterns in your search
-              </h3>
-              {/*
-                A lightbulb icon beside a generated sentence in a rounded card is
-                the single most recognisable "AI insights" cliché. These are
-                measured statements about the user's own history — they read as
-                findings when they are set as findings, not decorated as tips.
-              */}
-              <div className="mt-4">
-                {stats.hasEnoughData && stats.insights.length ? (
-                  <ul className="divide-y divide-line">
-                    {stats.insights.map((insight, index) => (
-                      <li key={insight}>
-                        <Reveal
-                          delay={Math.min(index * 0.06, 0.24)}
-                          className="max-w-3xl py-4 text-body leading-relaxed text-ink"
-                        >
-                          {insight}
-                        </Reveal>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="max-w-2xl py-4 text-body text-ink-muted">
-                    {/*
-                      The real threshold, and where the reader actually stands
-                      against it. This used to name one number and count a
-                      different one — "six scored applications. You have 3",
-                      where the 3 was every application, scored or not, and the
-                      gate is in fact two separate counts.
-                    */}
-                    Not enough history yet. Patterns need{" "}
-                    <span className="tabular text-ink">6</span> applications with{" "}
-                    <span className="tabular text-ink">4</span> of them scored — you
-                    have <span className="tabular text-ink">{stats.applications}</span>{" "}
-                    {stats.applications === 1 ? "application" : "applications"},{" "}
-                    <span className="tabular text-ink">{stats.scored}</span> scored.
-                  </p>
-                )}
+                </div>
+              ) : null}
+              <div className="tile px-6 py-5">
+                <h3 className="text-body font-semibold text-ink-strong">Patterns in your search</h3>
+                <div className="mt-4">
+                  {stats.hasEnoughData && stats.insights.length ? (
+                    <ul className="divide-y divide-line">
+                      {stats.insights.map((insight, index) => (
+                        <li key={insight}>
+                          <Reveal delay={Math.min(index * 0.06, 0.24)} className="max-w-3xl py-4 text-body leading-relaxed text-ink">
+                            {insight}
+                          </Reveal>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="max-w-2xl py-4 text-body text-ink-muted">
+                      Not enough history yet. Patterns need <span className="tabular text-ink">6</span> applications with{" "}
+                      <span className="tabular text-ink">4</span> of them scored — you have{" "}
+                      <span className="tabular text-ink">{stats.applications}</span> {stats.applications === 1 ? "application" : "applications"},{" "}
+                      <span className="tabular text-ink">{stats.scored}</span> scored.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        </section>
+          </AppCard>
+        </details>
       ) : null}
     </div>
+  );
+}
+
+/** One at-a-glance tile: a label, a figure, a note, and a place to go. */
+function Glance({
+  label,
+  value,
+  note,
+  href,
+  tone,
+}: {
+  label: string;
+  value: React.ReactNode;
+  note: string;
+  href: string;
+  tone?: "positive";
+}) {
+  return (
+    <Link
+      href={href}
+      className="panel focus-ring flex min-h-[7rem] flex-col justify-between p-4 transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] hover:-translate-y-0.5"
+    >
+      <span className="text-caption text-ink-subtle">{label}</span>
+      <span className={cn("tabular display mt-2 text-h1 leading-none text-ink-strong", tone === "positive" && "text-positive")}>{value}</span>
+      <span className="mt-1.5 truncate text-caption text-ink-muted">{note}</span>
+    </Link>
   );
 }

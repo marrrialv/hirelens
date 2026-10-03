@@ -4,9 +4,10 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { findAnalysis } from "@/lib/db/store";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/primitives";
+
+import { UpgradePanel } from "@/components/app/upgrade-panel";
 import { InterviewSimulator } from "@/components/interview/simulator";
+import { PLAN_LIMITS } from "@/lib/pricing";
 
 export const metadata: Metadata = { title: "Interview simulator" };
 
@@ -24,7 +25,7 @@ export default async function SimulatorPage({
   const questions = analysis.interview.questions.slice(0, 8);
 
   return (
-    <div className="container max-w-5xl py-12 sm:py-16">
+    <div className="container max-w-5xl py-6 sm:py-12 lg:py-16">
       <Link
         href={`/analysis/${analysis.id}/interview`}
         className="focus-ring mb-6 inline-flex items-center gap-1.5 rounded text-body text-ink-muted transition-colors hover:text-ink"
@@ -33,20 +34,13 @@ export default async function SimulatorPage({
         Interview prep
       </Link>
 
-      {user.plan !== "pro" ? (
-        <Card className="p-6">
-          <p className="display text-h3 text-ink-strong">
-            The interview simulator is a Pro feature
-          </p>
-          <p className="mt-1.5 max-w-lg text-body leading-relaxed text-ink-muted">
-            Practise against the questions this specific role is likely to ask,
-            with scored feedback on depth, specificity, structure, impact and
-            communication.
-          </p>
-          <Button asChild className="mt-5">
-            <Link href="/settings#plan">Activate Pro</Link>
-          </Button>
-        </Card>
+      {!PLAN_LIMITS[user.plan].simulator ? (
+        <UpgradePanel
+          plan={user.plan}
+          needs="pro"
+          title="Rehearse this interview out loud"
+          description="Answer the questions this job is likely to ask. Speak them or type them. We score each answer on five things, and quote back the sentence that let you down."
+        />
       ) : (
         <InterviewSimulator
           analysisId={analysis.id}

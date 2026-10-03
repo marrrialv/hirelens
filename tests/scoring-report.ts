@@ -128,7 +128,9 @@ for (const listing of LISTINGS) {
        */
       if (improvement.requirement) {
         const row = rowsByCanonical.get(improvement.requirement);
-        if (row && improvement.delta > row.pointsAvailable) {
+        // Rows carry tenths and the plan moves the headline in whole points,
+        // so the comparison is between the two figures as the reader sees them.
+        if (row && improvement.delta > Math.round(row.pointsAvailable)) {
           check(
             `${label}: "${improvement.title}" claims no more than its row can recover`,
             false,

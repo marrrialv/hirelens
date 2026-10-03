@@ -548,7 +548,10 @@ export function Columns({
         {columns.map((column) => (
           <p
             key={column.label}
-            className="min-w-0 flex-1 truncate text-center text-meta text-ink-subtle"
+            /* `tabular`: these labels are mostly numeric ("30%", "88+") and sit
+               in a row of equal-width columns, so proportional figures make the
+               row read ragged against the bars above it. */
+            className="tabular min-w-0 flex-1 truncate text-center text-meta text-ink-subtle"
             title={column.label}
           >
             {column.short}

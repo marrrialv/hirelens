@@ -30,11 +30,11 @@ import { cn } from "@/lib/utils";
  */
 
 const STATE_STYLE = {
-  strong: { chip: "bg-positive-soft text-positive", dot: "bg-positive", label: "Evidenced in a role" },
-  partial: { chip: "bg-caution-soft text-caution", dot: "bg-caution", label: "Evidenced once" },
-  "needs-evidence": { chip: "bg-caution-soft text-caution", dot: "bg-caution/70", label: "Claimed, not shown" },
-  weak: { chip: "bg-caution-soft text-caution", dot: "bg-caution/70", label: "Adjacent only" },
-  missing: { chip: "bg-negative-soft text-negative", dot: "bg-negative", label: "Not found" },
+  strong: { chip: "bg-positive-soft text-positive", dot: "bg-positive-fill", label: "Evidenced in a role" },
+  partial: { chip: "bg-caution-soft text-caution", dot: "bg-caution-fill", label: "Evidenced once" },
+  "needs-evidence": { chip: "bg-caution-soft text-caution", dot: "bg-caution-fill/70", label: "Listed, not shown" },
+  weak: { chip: "bg-caution-soft text-caution", dot: "bg-caution-fill/70", label: "Something similar" },
+  missing: { chip: "bg-negative-soft text-negative", dot: "bg-negative-fill", label: "Not in your CV" },
 } as const;
 
 export function StrengthsAndMap({ analysis }: { analysis: AnalysisResult }) {
@@ -97,7 +97,7 @@ export function StrengthsAndMap({ analysis }: { analysis: AnalysisResult }) {
           </ul>
         ) : (
           <p className="max-w-[46ch] text-body leading-relaxed text-ink-muted">
-            No requirement on this listing is evidenced by a line inside one of
+            No requirement on this job is evidenced by a line inside one of
             your roles yet. That is what the changes below are for — most of them
             move something you have already done into a place a screener reads.
           </p>
@@ -105,9 +105,9 @@ export function StrengthsAndMap({ analysis }: { analysis: AnalysisResult }) {
       </Panel>
 
       <Panel
-        label="Every requirement, as scanned"
-        aside={`${mapped.length} in this listing`}
-        footnote="Required requirements first. Hover any one for what was found."
+        label="Every requirement, checked"
+        aside={`${mapped.length} of what this job asks for`}
+        footnote="Must-haves first. Hover any one for what was found."
       >
         <div className="flex flex-wrap gap-1.5">
           {mapped.map((row, i) => {
@@ -139,10 +139,10 @@ export function StrengthsAndMap({ analysis }: { analysis: AnalysisResult }) {
         <dl className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
           {(
             [
-              ["strong", "evidenced"],
-              ["partial", "partial"],
-              ["needs-evidence", "claimed only"],
-              ["missing", "not found"],
+              ["strong", "proven"],
+              ["partial", "mentioned once"],
+              ["needs-evidence", "listed only"],
+              ["missing", "not in your CV"],
             ] as const
           )
             .filter(([key]) => counts[key])

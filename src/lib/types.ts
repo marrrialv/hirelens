@@ -23,6 +23,28 @@ export function hasNamedCompany(company: string | null | undefined): boolean {
   return Boolean(company) && company !== UNKNOWN_COMPANY;
 }
 
+/**
+ * How to head anything about one job. The employer leads when the listing
+ * named one; otherwise the role leads and the line beneath says, plainly,
+ * that no employer was named — "Unknown company" as a title read like the
+ * product had lost the name, when the listing never had it.
+ */
+export function jobHeading(company: string | null | undefined, role: string): {
+  title: string;
+  subtitle: string;
+  named: boolean;
+} {
+  const named = hasNamedCompany(company);
+  return named
+    ? { title: company as string, subtitle: role, named }
+    : { title: role, subtitle: "Employer not named in the listing", named };
+}
+
+/** The employer inside a sentence: its name, or a phrase that admits there is none. */
+export function employerName(company: string | null | undefined, fallback = "this employer"): string {
+  return hasNamedCompany(company) ? (company as string) : fallback;
+}
+
 export type SkillCategory =
   | "language"
   | "framework"
@@ -71,6 +93,13 @@ export interface CvSkill {
 export interface CvRole {
   company: string;
   title: string;
+  /**
+   * The header line as written in the CV — "Senior Backend Engineer, Northwind
+   * Systems — Jan 2019 to Present" — so that evidence found in a role's title
+   * can be quoted verbatim rather than reassembled from the parsed parts.
+   * Optional because analyses stored before it existed have no such line.
+   */
+  heading?: string;
   start: string | null;
   end: string | null;
   current: boolean;
@@ -83,6 +112,8 @@ export interface CvRole {
 export interface CvEducation {
   institution: string;
   credential: string;
+  /** The line as written in the CV, so a credential can be quoted verbatim. */
+  line?: string;
   field: string | null;
   year: string | null;
 }
@@ -157,6 +188,12 @@ export interface JobRequirement {
    * and guessing would be exactly the invented judgement this product refuses.
    */
   kind: "hard" | "soft";
+  /**
+   * What the listing said *about* this requirement after naming it — "AWS
+   * experience: EKS, IAM, VPC networking" carries three facets of AWS. Shown
+   * beside the requirement, never scored as requirements of their own.
+   */
+  facets?: string[];
   /** Stemmed content tokens, used to match requirements the taxonomy doesn't know. */
   tokens: string[];
   /**
@@ -197,11 +234,11 @@ export type ScoreBand =
   | "significant-gaps";
 
 export const BAND_LABEL: Record<ScoreBand, string> = {
-  exceptional: "Exceptional match",
-  strong: "Strong candidate",
-  competitive: "Competitive",
-  stretch: "Possible stretch",
-  "significant-gaps": "Significant gaps",
+  exceptional: "Very strong match",
+  strong: "Strong match",
+  competitive: "Good match",
+  stretch: "Probably too big a jump",
+  "significant-gaps": "Not a good match yet",
 };
 
 /**
@@ -220,15 +257,15 @@ export const BAND_LABEL: Record<ScoreBand, string> = {
  */
 export const BAND_SENTENCE: Record<ScoreBand, string> = {
   exceptional:
-    "Your CV evidences nearly everything this role is asking for, in its own terms.",
+    "Your CV shows nearly everything this job asks for.",
   strong:
-    "Your CV evidences most of what this role is asking for, with a few gaps worth closing.",
+    "Your CV shows most of what this job asks for, with a few gaps worth closing.",
   competitive:
-    "Your CV evidences a solid share of what this role is asking for, and several things it does not.",
+    "Your CV shows a good share of what this job asks for — and several things it does not.",
   stretch:
-    "Your CV currently demonstrates only part of what this role is asking for.",
+    "Your CV shows only part of what this job asks for.",
   "significant-gaps":
-    "Your CV leaves most of what this role is asking for unevidenced.",
+    "Your CV does not show most of what this job asks for.",
 };
 
 export type DimensionKey =
@@ -277,6 +314,7 @@ export type MatchStrength =
   | "needs-evidence"
   | "missing";
 
+
 /**
  * Where a claim came from.
  *
@@ -310,6 +348,8 @@ export interface SkillMatchRow {
   skill: string;
   canonical: string;
   importance: RequirementImportance;
+  /** The listing's own elaboration of this requirement, if any. */
+  facets?: string[];
   match: MatchStrength;
   /** One-line summary of the evidence, for the collapsed table row. */
   evidence: string;
@@ -695,6 +735,13 @@ export interface StoredCv {
   parsed: ParsedCv;
 }
 
+/**
+ * The three plans. Free is the way in, Plus is a monthly allowance, Pro is
+ * everything. What each one unlocks is stated once, in `PLAN_LIMITS`
+ * (lib/pricing.ts), and every gate reads it from there.
+ */
+export type PlanId = "free" | "plus" | "pro";
+
 export interface User {
   id: string;
   email: string;
@@ -703,9 +750,20 @@ export interface User {
   provider: "password" | "google";
   createdAt: string;
   onboarded: boolean;
-  plan: "free" | "pro";
+  plan: PlanId;
   profile: OnboardingProfile | null;
   cv: StoredCv | null;
+  /**
+   * The last LinkedIn export that was imported, if any.
+   *
+   * Kept beside the CV rather than folded into it, for the same reason the CV
+   * keeps its raw text: it records where something came from. It is what lets
+   * the profile page say when the import happened, lets a second import diff
+   * against the first, and gives the person one thing to delete if they change
+   * their mind. The merged *content* lives in `cv`, because that is what every
+   * analysis reads.
+   */
+  linkedin: LinkedInProfile | null;
 }
 
 export interface PublicUser {
@@ -713,7 +771,7 @@ export interface PublicUser {
   email: string;
   name: string;
   onboarded: boolean;
-  plan: "free" | "pro";
+  plan: PlanId;
   profile: OnboardingProfile | null;
   cv: { fileName: string; uploadedAt: string; totalYears: number; skills: string[] } | null;
 }
@@ -748,4 +806,327 @@ export interface SimulationSession {
   turns: SimulationTurn[];
   startedAt: string;
   completedAt: string | null;
+}
+
+/* ------------------------------------------------------- Integrations --- */
+
+/**
+ * A third-party account the user has connected.
+ *
+ * Tokens never appear on this type. They live encrypted in storage and are
+ * decrypted by `store.ts` only at the moment a worker needs to call the
+ * provider — so a `Connection` can be handed to a page, logged, or serialised
+ * without leaking a credential. `ConnectionSecrets` is the separate, explicitly
+ * named shape that carries them.
+ */
+export const CONNECTION_PROVIDERS = ["google", "linkedin"] as const;
+export type ConnectionProvider = (typeof CONNECTION_PROVIDERS)[number];
+
+export type ConnectionStatus = "active" | "needs_reauth" | "revoked";
+
+export interface Connection {
+  id: string;
+  userId: string;
+  provider: ConnectionProvider;
+  /** The provider's own account identifier — OIDC `sub`. Used to spot a re-auth
+   *  that silently switched accounts. */
+  providerAccountId: string | null;
+  scopes: string[];
+  status: ConnectionStatus;
+  expiresAt: string | null;
+  connectedAt: string;
+  lastSyncAt: string | null;
+  /** Provider-specific incremental sync cursor — Google's `syncToken`. */
+  syncCursor: string | null;
+  /** Non-secret provider metadata: the account email we connected, and so on. */
+  data: Record<string, unknown>;
+}
+
+/** The credential half, kept apart from `Connection` so it is never passed by accident. */
+export interface ConnectionSecrets {
+  accessToken: string | null;
+  refreshToken: string | null;
+}
+
+/**
+ * A browser the user has authorised to send job pages.
+ *
+ * The bearer token itself is never stored — only its SHA-256 digest, so a
+ * database disclosure does not hand over working credentials.
+ *
+ * A row starts life holding a short-lived exchange code instead of a token
+ * digest: consent creates the row, and the extension trades the code for the
+ * real token over a POST. That is the authorization-code shape, and it exists
+ * so the token never travels in a URL where it could land in history or a log.
+ */
+export interface DeviceToken {
+  id: string;
+  userId: string;
+  label: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  /** Set until the one-time code is exchanged, then cleared. */
+  exchangeExpiresAt: string | null;
+}
+
+/* -------------------------------------------------------------- Leads --- */
+
+export const LEAD_ORIGINS = ["extension", "discovery", "url"] as const;
+export type LeadOrigin = (typeof LEAD_ORIGINS)[number];
+
+export const LEAD_STATUSES = ["new", "analysed", "dismissed"] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+
+/**
+ * A job that has arrived but has not been analysed.
+ *
+ * The holding place between DISCOVER and ANALYZE. Before this existed a job
+ * went straight from the paste box into an analysis, which meant every way of
+ * getting a job into HireLens had to end in a model call — fine for one job the
+ * user typed in, wrong for twenty a saved search found overnight.
+ *
+ * Analysis stays an explicit act: it costs a model call and a plan quota, so
+ * nothing here is analysed without the user asking for it.
+ */
+export interface JobLead {
+  id: string;
+  userId: string;
+  origin: LeadOrigin;
+  /** `greenhouse`, `lever`, or the hostname the extension captured from. */
+  source: string | null;
+  /** The provider's identifier for the posting, or a normalised URL. Half of
+   *  the uniqueness constraint that stops the same job arriving twice. */
+  externalId: string | null;
+  url: string | null;
+  company: string | null;
+  role: string | null;
+  location: string | null;
+  postedAt: string | null;
+  capturedAt: string;
+  status: LeadStatus;
+  analysisId: string | null;
+  /** Fingerprint of the description, so the same posting reached through two
+   *  boards collapses into one lead. */
+  contentHash: string | null;
+  /** The captured description, plus whatever the source knew. */
+  data: {
+    text: string;
+    title?: string;
+    salary?: string | null;
+    tags?: string[];
+  };
+}
+
+/* ------------------------------------------------------------- Queue --- */
+
+export const JOB_STATUSES = ["pending", "running", "done", "failed"] as const;
+export type QueuedJobStatus = (typeof JOB_STATUSES)[number];
+
+/** A unit of work that outlives the request that asked for it. */
+export interface QueuedJob {
+  id: string;
+  kind: string;
+  userId: string | null;
+  runAfter: string;
+  attempts: number;
+  status: QueuedJobStatus;
+  lockedAt: string | null;
+  lastError: string | null;
+  payload: Record<string, unknown>;
+  createdAt: string;
+}
+
+/* ----------------------------------------------------------- LinkedIn --- */
+
+/**
+ * A position as LinkedIn records it.
+ *
+ * Dates arrive as written — "Jan 2021", or sometimes just "2021" — because
+ * LinkedIn does not commit to a format and normalising them here would throw
+ * away the distinction between "March" and "sometime in 2021". An empty
+ * `finishedOn` means the role is current, which is LinkedIn's own convention.
+ */
+export interface LinkedInPosition {
+  company: string;
+  title: string;
+  description: string | null;
+  location: string | null;
+  startedOn: string | null;
+  finishedOn: string | null;
+}
+
+export interface LinkedInEducation {
+  school: string;
+  degree: string | null;
+  startYear: string | null;
+  endYear: string | null;
+}
+
+/**
+ * What was read out of a member's own LinkedIn data export.
+ *
+ * The export is a member-initiated download: LinkedIn hands the person a ZIP of
+ * their own data and they hand it to us. No API terms attach to it, which
+ * matters — LinkedIn's API caps storage of most member profile data at 24
+ * hours, so a product that needs a profile to persist cannot be built on the
+ * API at any price. See `docs/linkedin-import.md`.
+ */
+export interface LinkedInProfile {
+  importedAt: string;
+  fileName: string;
+  firstName: string | null;
+  lastName: string | null;
+  headline: string | null;
+  summary: string | null;
+  industry: string | null;
+  location: string | null;
+  positions: LinkedInPosition[];
+  skills: string[];
+  education: LinkedInEducation[];
+  /**
+   * Files in the archive that were deliberately not opened.
+   *
+   * Recorded and shown to the user, because "we ignored your messages and your
+   * connections" is a claim they should be able to check rather than take on
+   * trust.
+   */
+  skipped: string[];
+  warnings: string[];
+}
+
+/**
+ * What LinkedIn knows that the CV does not, and the other way round.
+ *
+ * The point of the import. A role with dates the CV omitted, or a skill claimed
+ * on one and not the other, is exactly the kind of gap the analysis engine
+ * scores — so surfacing it is worth more than silently merging everything.
+ */
+export interface ProfileDiff {
+  /** Roles on LinkedIn with no counterpart in the CV. The main find. */
+  newRoles: LinkedInPosition[];
+  /** Roles in the CV that LinkedIn does not list. Shown, never merged away. */
+  cvOnlyRoles: { company: string; title: string }[];
+  /** Roles present in both, with the months each source implies. */
+  matched: {
+    company: string;
+    title: string;
+    cvMonths: number;
+    linkedInMonths: number;
+  }[];
+  newSkills: string[];
+  cvOnlySkills: string[];
+  cvYears: number;
+  linkedInYears: number;
+}
+
+/* ---------------------------------------------------------- Discovery --- */
+
+/**
+ * The applicant tracking systems whose job boards are public.
+ *
+ * Only sources whose live response shape has actually been read are listed
+ * here. Greenhouse, Lever and Ashby all publish their customers' boards as
+ * unauthenticated JSON — that is what the endpoints are *for*, so job boards
+ * can list the roles.
+ *
+ * Workable, Recruitee and Personio are documented as having public endpoints
+ * too and are deliberately absent: their shapes could not be confirmed against
+ * a live board, and an adapter written against a guessed shape is a parser that
+ * fails silently on real data. See `docs/job-discovery.md`.
+ */
+export const DISCOVERY_SOURCES = ["greenhouse", "lever", "ashby"] as const;
+export type DiscoverySource = (typeof DISCOVERY_SOURCES)[number];
+
+export type SearchCadence = "daily" | "weekly" | "paused";
+
+/**
+ * A company whose board is watched on a schedule.
+ *
+ * Company-first rather than keyword-first, because onboarding already asks
+ * which employers someone is aiming at — so the first useful version of
+ * discovery needs no new input from anyone. A general search box can follow
+ * once the adapters and the deduplication are proven against real feeds.
+ */
+export interface JobSearch {
+  id: string;
+  userId: string;
+  /** The company as the person wrote it. */
+  label: string;
+  query: {
+    kind: "company";
+    company: string;
+    /** The ATS this company's board was found on, once probing succeeded. */
+    source: DiscoverySource | null;
+    /** The slug that board answers to. */
+    boardToken: string | null;
+    /** When resolution last ran — so a failure is retried, not hammered. */
+    resolvedAt: string | null;
+    /**
+     * A posting is only captured if its title contains one of these.
+     *
+     * Without it a company with four hundred open roles fills the inbox with
+     * warehouse and sales vacancies. Seeded from the target role in onboarding.
+     */
+    titleKeywords: string[];
+  };
+  cadence: SearchCadence;
+  lastRunAt: string | null;
+  /** What the last run did, so the UI can be honest about silence. */
+  lastResult: {
+    at: string;
+    found: number;
+    added: number;
+    error: string | null;
+  } | null;
+  createdAt: string;
+}
+
+/* ----------------------------------------------------------- Calendar --- */
+
+export const MATCH_STATES = ["suggested", "confirmed", "ignored"] as const;
+export type MatchState = (typeof MATCH_STATES)[number];
+
+/**
+ * An interview found on a connected calendar.
+ *
+ * ## Only interviews are stored
+ *
+ * The sync reads the calendar and keeps **only** the events that look like an
+ * interview. Everything else — the dentist, the standup, the birthday — is
+ * classified in memory and dropped without ever being written.
+ *
+ * That is the single most important decision in this feature. A product that
+ * mirrors somebody's whole calendar into its own database has taken custody of
+ * their entire life for the sake of finding four events a month, and no amount
+ * of encryption makes that a reasonable trade.
+ *
+ * Attendees are reduced to **domains** for the same reason. `acme.com` is what
+ * matching needs; `alex.rivera@acme.com` is a person's contact details, and
+ * storing it would buy nothing.
+ */
+export interface CalendarEvent {
+  id: string;
+  userId: string;
+  connectionId: string;
+  /** Google's event id — the other half of the key that stops duplicates. */
+  providerEventId: string;
+  startsAt: string;
+  endsAt: string | null;
+  summary: string | null;
+  /** Meet, Zoom or Teams link, so the prep brief can offer the join button. */
+  conferencingUrl: string | null;
+  /** The application this belongs to, once a person has confirmed it. */
+  applicationId: string | null;
+  matchState: MatchState;
+  /** 0–1. Shown as reasoning, never used to skip the confirmation. */
+  matchConfidence: number | null;
+  updatedAt: string;
+  data: {
+    /** Attendee domains only. Never addresses. */
+    domains: string[];
+    location: string | null;
+    /** Why this was thought to be an interview, in the user's language. */
+    reasons: string[];
+  };
 }

@@ -25,14 +25,16 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
     <div className="flex min-h-screen flex-col">
       <MarketingNav />
 
-      <main className="flex-1 pt-24">
+      <main id="main" className="flex-1 pt-24">
         <div className="container py-16 sm:py-20">
           {/*
             A measure of about 68 characters. Policy text is read in long
             paragraphs by someone who is usually hunting for one specific
             sentence, and a full-width column is where that reader gives up.
           */}
-          <div className="mx-auto w-full max-w-[68ch]">{children}</div>
+          {/* The policy on a card, like every other reading surface now that
+              the ground carries colour. */}
+          <div className="panel mx-auto w-full max-w-[min(100%,68ch+6rem)] px-6 py-10 sm:px-12 sm:py-14">{children}</div>
         </div>
       </main>
 

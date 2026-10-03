@@ -34,7 +34,7 @@ export function Card({
     <div
       className={cn(
         tone === "filled"
-          ? "rounded-xl border border-line bg-raised"
+          ? "rounded-2xl bg-raised"
           : "panel",
         className,
       )}
@@ -295,6 +295,7 @@ export function SectionHeading({
   action,
   className,
   animate = true,
+  level = 2,
 }: {
   title: string;
   description?: string;
@@ -302,11 +303,18 @@ export function SectionHeading({
   className?: string;
   /** Off for headings inside already-animating containers, to avoid stacking. */
   animate?: boolean;
+  /**
+   * `1` when this heading is the page's title. The analysis sub-pages (CV,
+   * company, interview) open with one of these and had no h1 at all, so a
+   * screen reader's page outline began at the second level.
+   */
+  level?: 1 | 2;
 }) {
+  const Heading = level === 1 ? "h1" : "h2";
   const content = (
     <>
       <div className="min-w-0">
-        <h2 className="display text-h2 text-ink-strong">{title}</h2>
+        <Heading className="display text-h2 text-ink-strong">{title}</Heading>
         {description ? (
           <p className="mt-3 max-w-2xl text-lead leading-relaxed text-ink-muted">
             {description}
@@ -340,11 +348,19 @@ export function SectionHeading({
  * level up in the hierarchy. A page has one of these; a section has the other.
  */
 export function PageHeader({
+  eyebrow,
   title,
   description,
   action,
   className,
 }: {
+  /**
+   * One small coloured line above the title — "Today", "Your search",
+   * "Coach". The product pages this shell now matches open every section
+   * with one, and a page has exactly one, so it stays a signpost rather than
+   * the cadence it became when every section carried it.
+   */
+  eyebrow?: React.ReactNode;
   title: React.ReactNode;
   description?: React.ReactNode;
   action?: React.ReactNode;
@@ -363,11 +379,14 @@ export function PageHeader({
       the dashboard added up to 152px of nothing between the greeting and any
       content. The header owns a smaller share of that gap now.
     */
-    <div className={cn("mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-4", className)}>
+    <div className={cn("mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 sm:mb-6", className)}>
       <div className="min-w-0 max-w-2xl">
-        <h1 className="display text-h1 text-ink-strong">{title}</h1>
+        {eyebrow ? <p className="eyebrow mb-2 text-accent sm:mb-3">{eyebrow}</p> : null}
+        {/* The iOS large title: 34px, tight, on a phone; the section scale
+            from `sm`. */}
+        <h1 className="display-lg text-balance text-[2.125rem] leading-[1.1] tracking-[-0.022em] text-ink-strong sm:text-section">{title}</h1>
         {description ? (
-          <p className="mt-2 text-lead leading-relaxed text-ink-muted">{description}</p>
+          <p className="mt-2 text-body leading-relaxed text-ink-muted sm:mt-3 sm:text-lead">{description}</p>
         ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
@@ -540,9 +559,9 @@ type NoteTone = "neutral" | "accent" | "caution" | "negative" | "positive";
 const NOTE_TONE: Record<NoteTone, { icon: string; wash: string }> = {
   neutral: { icon: "text-ink-muted", wash: "bg-raised/60" },
   accent: { icon: "text-accent", wash: "bg-accent/[0.055]" },
-  caution: { icon: "text-caution", wash: "bg-caution/[0.07]" },
-  negative: { icon: "text-negative", wash: "bg-negative/[0.07]" },
-  positive: { icon: "text-positive", wash: "bg-positive/[0.06]" },
+  caution: { icon: "text-caution", wash: "bg-caution-fill/[0.07]" },
+  negative: { icon: "text-negative", wash: "bg-negative-fill/[0.07]" },
+  positive: { icon: "text-positive", wash: "bg-positive-fill/[0.06]" },
 };
 
 export function Note({

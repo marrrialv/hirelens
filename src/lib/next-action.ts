@@ -5,8 +5,11 @@ import type {
   Stage,
   User,
 } from "@/lib/types";
+import { employerName, hasNamedCompany } from "@/lib/types";
 import { countOf } from "@/lib/utils";
+import { triage } from "@/lib/analysis/triage";
 import { buildFindings, summarise } from "@/lib/analysis/findings";
+import { PLAN_LIMITS } from "@/lib/pricing";
 
 /*
  * One source for "what can I recover here".
@@ -35,6 +38,17 @@ function recoverableFor(analysis: AnalysisResult): number {
       (total, improvement) => total + improvement.delta,
       0,
     );
+  }
+}
+
+/** The best-value rewrite, or null — with the same old-schema guard as above. */
+function firstRewrite(analysis: AnalysisResult): { title: string; points: number; minutes: number } | null {
+  try {
+    const top = triage(analysis).rewrites[0];
+    return top ? { title: top.title, points: top.points, minutes: top.minutes ?? 15 } : null;
+  } catch {
+    const top = (analysis.improvements ?? [])[0];
+    return top ? { title: top.title, points: top.delta, minutes: top.effortMinutes ?? 15 } : null;
   }
 }
 
@@ -102,7 +116,8 @@ export function dashboardAction(
   analyses: AnalysisResult[],
   applications: Application[],
 ): NextAction {
-  const isPro = user.plan === "pro";
+  // "Pro" here means "can open the rewrite": the one door this recommends.
+  const isPro = PLAN_LIMITS[user.plan].cvRewrite;
   if (!user.cv) {
     return {
       label: "Add your CV",
@@ -158,12 +173,18 @@ export function dashboardAction(
      */
     return {
       label: isPro
-        ? `Improve your ${best.analysis.job.company} application`
-        : `See what is costing your ${best.analysis.job.company} application`,
+        ? `Improve your ${employerName(best.analysis.job.company, best.analysis.job.title)} application`
+        : `See what is costing your ${employerName(best.analysis.job.company, best.analysis.job.title)} application`,
       href: isPro
         ? `/analysis/${best.analysis.id}/cv`
         : `/analysis/${best.analysis.id}`,
-      because: `${countOf(best.recoverable, "point")} are recoverable there — more than on anything else you are tracking.`,
+      because: (() => {
+        const first = firstRewrite(best.analysis);
+        const where = hasNamedCompany(best.analysis.job.company) ? `${best.analysis.job.title} at ${best.analysis.job.company}` : `the ${best.analysis.job.title} listing`;
+        return first
+          ? `You can win back ${countOf(best.recoverable, "point")} on ${where}. Start with “${first.title.replace(/[.:]+$/, "")}” — about ${first.minutes} minutes for +${first.points.toFixed(1)} points.`
+          : `${countOf(best.recoverable, "point")} are yours to win back on ${where} — more than on anything else you are tracking.`;
+      })(),
       alternatives: [
         { label: "Analyse another job", href: "/analyze" },
         { label: "See everything you are tracking", href: "/applications" },
@@ -175,10 +196,19 @@ export function dashboardAction(
     ["interview", "assessment", "final"].includes(application.stage),
   );
   if (interviewing) {
+    /*
+     * The sentence names what is ready and how long it takes, not the stage
+     * — "it is at interview stage" told the reader something they knew.
+     */
+    const analysis = analyses.find((entry) => entry.id === interviewing.analysisId);
+    const questions = analysis?.interview.questions.length ?? 0;
+    const stage = interviewing.stage === "final" ? "final round" : interviewing.stage === "assessment" ? "assessment" : "interview";
     return {
-      label: `Prepare for ${interviewing.company}`,
-      href: `/analysis/${interviewing.analysisId}/interview`,
-      because: `It is at ${interviewing.stage} stage — the closest thing you have to a decision.`,
+      label: `Practise for ${employerName(interviewing.company, interviewing.role)}`,
+      href: interviewing.analysisId ? `/analysis/${interviewing.analysisId}/interview` : "/interview",
+      because: questions
+        ? `Your ${employerName(interviewing.company, interviewing.role)} ${stage} is the closest you are to an offer. ${questions} likely questions are ready. Practising the top three takes about fifteen minutes.`
+        : `Your ${employerName(interviewing.company, interviewing.role)} ${stage} is the closest you are to an offer. Read the questions this job is likely to ask before the day.`,
       alternatives: [{ label: "Analyse another job", href: "/analyze" }],
     };
   }
@@ -187,7 +217,7 @@ export function dashboardAction(
     label: "Analyse another job",
     href: "/analyze",
     because: candidates.length
-      ? "Nothing you are tracking has meaningful points left to recover. More listings is the better use of the next hour."
+      ? `Every one of your ${live.length} live ${live.length === 1 ? "application is" : "applications are"} written as well as they can be. The next hour is worth more on a new listing than on another edit.`
       : "You have no live applications. A new listing is the only thing that moves this forward.",
     alternatives: [{ label: "Review what you are tracking", href: "/applications" }],
   };
@@ -206,7 +236,7 @@ export function analysisAction(
   analysis: AnalysisResult,
   isPro = true,
 ): NextAction {
-  const top = analysis.improvements[0];
+  const top = firstRewrite(analysis);
   const recoverable = recoverableFor(analysis);
 
   /*
@@ -228,8 +258,8 @@ export function analysisAction(
       label: "Prepare for the interview",
       href: `/analysis/${analysis.id}/interview`,
       because: top
-        ? `The fix worth most here — ${top.title.charAt(0).toLowerCase()}${top.title.slice(1)} — is written out in full further down this page. The interview questions are the other half, and they are ready now.`
-        : "The interview questions for this listing are ready, drawn from its own requirements.",
+        ? `The change worth most here — “${top.title.replace(/[.:]+$/, "")}” — is written out in full further down this page. The interview questions are the other half, and they are ready now.`
+        : "The interview questions for this job are ready, taken from what it asks for.",
       alternatives: [
         { label: "Line-by-line CV rewrites (Pro)", href: `/analysis/${analysis.id}/cv` },
         { label: "What we know about them", href: `/analysis/${analysis.id}/company` },
@@ -237,11 +267,11 @@ export function analysisAction(
     };
   }
 
-  if (top && top.delta > 0) {
+  if (top && top.points > 0) {
     return {
-      label: "Fix your highest-impact gap",
+      label: "Make the change worth the most",
       href: `/analysis/${analysis.id}/cv`,
-      because: `${top.title} — worth ${countOf(top.delta, "point")}, about ${saidAloud(top.effortMinutes)} of work. It is the best return available on this application.`,
+      because: `“${top.title.replace(/[.:]+$/, "")}” is worth ${countOf(Math.round(top.points), "point")} for about ${saidAloud(top.minutes)} of work. Nothing else on this application pays back faster.`,
       alternatives: [
         { label: "Prepare for the interview", href: `/analysis/${analysis.id}/interview` },
         { label: "What we know about them", href: `/analysis/${analysis.id}/company` },
@@ -310,7 +340,7 @@ export function interviewPrepAction(
   return {
     label: "Start a mock interview",
     href: `/interview/${analysis.id}`,
-    because: `${countOf(count, "question")} drawn from this listing and your CV, scored as you answer. Around fifteen minutes.`,
+    because: `${countOf(count, "question")} taken from this job and your CV. We score each answer as you give it. About fifteen minutes.`,
     alternatives: [
       { label: "Read the questions first", href: `/analysis/${analysis.id}/interview#questions` },
       { label: "What we know about them", href: `/analysis/${analysis.id}/company` },

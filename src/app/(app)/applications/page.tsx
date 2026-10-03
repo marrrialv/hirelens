@@ -2,9 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LayoutGrid, Plus } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
-import { listApplications } from "@/lib/db/store";
+import { listAnalyses, listApplications, listSimulations } from "@/lib/db/store";
+import { readinessFor } from "@/lib/readiness";
+import { PLAN_LIMITS } from "@/lib/pricing";
 import { Button } from "@/components/ui/button";
 import { Caveat, EmptyState, FilterPill, PageHeader } from "@/components/ui/primitives";
+import { AppCard } from "@/components/ui/app-card";
+import { Briefcase, ChartNoAxesColumn } from "lucide-react";
 import { ApplicationsList } from "@/components/app/applications-list";
 import { PortfolioOverview } from "@/components/app/portfolio-overview";
 import { type Stage } from "@/lib/types";
@@ -18,7 +22,16 @@ export default async function ApplicationsPage({
 }) {
   const user = await requireUser();
   const { stage } = await searchParams;
-  const applications = await listApplications(user.id);
+  const [applications, analyses, simulations] = await Promise.all([
+    listApplications(user.id),
+    listAnalyses(user.id),
+    listSimulations(user.id),
+  ]);
+  const byId = new Map(analyses.map((a) => [a.id, a]));
+  const plan = PLAN_LIMITS[user.plan];
+  const readiness = new Map(
+    applications.map((a) => [a.id, readinessFor(a, a.analysisId ? (byId.get(a.analysisId) ?? null) : null, simulations, plan)]),
+  );
 
   /*
    * Filters are groups, not raw stages.
@@ -58,8 +71,9 @@ export default async function ApplicationsPage({
   const activeCount = applications.filter((a) => a.stage !== "rejected").length;
 
   return (
-    <div className="container py-12 sm:py-16">
+    <div className="container py-6 sm:py-12 lg:py-16">
       <PageHeader
+        eyebrow="Your search"
         title={<>Applications</>}
         description={
           <>
@@ -93,7 +107,7 @@ export default async function ApplicationsPage({
       {applications.length === 0 ? (
         <EmptyState
           title="No applications yet."
-          description="Analyze your first job to see where you stand."
+          description="Check your first job to see how well you match."
           action={
             <Button asChild>
               <Link href="/analyze">Analyze a job</Link>
@@ -110,9 +124,16 @@ export default async function ApplicationsPage({
             second question is the one that changes what someone does next,
             because an individual analysis only ever sees itself.
           */}
-          <PortfolioOverview applications={applications} />
+          <AppCard tint="sky" icon={ChartNoAxesColumn} title="The shape of your search">
+            <PortfolioOverview applications={applications} />
+          </AppCard>
 
-          <nav className="flex flex-wrap gap-1.5 pt-1">
+          <AppCard
+            icon={Briefcase}
+            title="Every application"
+            note={`${visible.length} of ${applications.length}`}
+          >
+          <nav className="flex flex-wrap gap-1.5">
             <FilterPill href="/applications" active={!activeGroup} count={applications.length}>
               All
             </FilterPill>
@@ -128,8 +149,9 @@ export default async function ApplicationsPage({
             ))}
           </nav>
 
+          <div className="mt-5">
           {visible.length ? (
-            <ApplicationsList applications={visible} showNextAction />
+            <ApplicationsList applications={visible} readiness={readiness} />
           ) : (
             <EmptyState
               title="Nothing at this stage."
@@ -141,6 +163,8 @@ export default async function ApplicationsPage({
               }
             />
           )}
+          </div>
+          </AppCard>
 
           <Caveat>
             Scores describe how competitive an application is against that

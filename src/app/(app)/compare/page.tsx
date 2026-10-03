@@ -13,11 +13,12 @@ export default async function ComparePage() {
   const analyses = await listAnalyses(user.id);
 
   return (
-    <div className="container py-12 sm:py-16">
+    <div className="container py-6 sm:py-12 lg:py-16">
       <PageHeader
-        title={<>Compare applications</>}
-        description={<>Where your effort is actually worth spending — the same seven
-          dimensions across every role you&rsquo;ve analysed.</>}
+        eyebrow="Side by side"
+        title={<>Where is your next hour worth most?</>}
+        description={<>The same seven parts of the score across every job you&rsquo;ve analysed,
+          so your effort goes where it counts.</>}
       />
 
       {analyses.length < 2 ? (

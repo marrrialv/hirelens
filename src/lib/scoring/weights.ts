@@ -21,48 +21,48 @@ export const DIMENSIONS: DimensionConfig[] = [
     label: "Skills",
     weight: 0.3,
     description:
-      "How many of the listing's required and preferred skills are evidenced in your CV, weighted by how strongly each one is demonstrated.",
+      "How many of the skills this job asks for appear in your CV, and how strongly each one is backed up.",
   },
   {
     key: "experience",
     label: "Relevant experience",
     weight: 0.25,
     description:
-      "Years of relevant experience measured against the range the listing asks for.",
+      "Your years of relevant experience, against the range this job asks for.",
   },
   {
     key: "responsibility",
-    label: "Responsibility match",
+    label: "The work itself",
     weight: 0.15,
     description:
-      "Overlap between what the role is accountable for and what your CV shows you have actually done.",
+      "How much of what this job is responsible for you have actually done before.",
   },
   {
     key: "seniority",
     label: "Seniority",
     weight: 0.1,
     description:
-      "How closely your current level maps to the level the listing is hiring at.",
+      "How close your current level is to the level they are hiring at.",
   },
   {
     key: "industry",
     label: "Industry / domain",
     weight: 0.1,
-    description: "Whether you have worked in this company's problem space before.",
+    description: "Whether you have worked on this kind of problem before.",
   },
   {
     key: "education",
-    label: "Education & certifications",
+    label: "Education & qualifications",
     weight: 0.05,
     description:
-      "Formal credentials, scored only when the listing states a requirement.",
+      "Degrees, licences and certificates — scored only when the job asks for one.",
   },
   {
     key: "evidence",
-    label: "Evidence quality",
+    label: "How it is written",
     weight: 0.05,
     description:
-      "How well your CV proves its claims — measurable outcomes, scale and ownership rather than duties.",
+      "Whether your lines say what changed and how big it was, rather than what you were responsible for.",
   },
 ];
 

@@ -54,7 +54,7 @@ export function CvSuggestions({ suggestions }: { suggestions: CvRewrite[] }) {
 
   return (
     <div className="space-y-5">
-      <ol className="panel divide-y divide-line/70 overflow-hidden">
+      <ol className="grid gap-2">
         {suggestions.map((suggestion, index) => {
           const expanded = open === suggestion.original;
           const decision = decisions[suggestion.original];
@@ -63,8 +63,8 @@ export function CvSuggestions({ suggestions }: { suggestions: CvRewrite[] }) {
             <li
               key={suggestion.original}
               className={cn(
-                "relative transition-colors",
-                decision === "accepted" && "bg-positive-soft/40",
+                "tile relative overflow-hidden transition-colors",
+                decision === "accepted" && "!bg-positive-soft/60",
                 decision === "rejected" && "opacity-55",
               )}
             >
@@ -103,7 +103,7 @@ export function CvSuggestions({ suggestions }: { suggestions: CvRewrite[] }) {
                   {decision === "accepted" ? (
                     <Badge tone="positive">Accepted</Badge>
                   ) : suggestion.needsInput ? (
-                    <Badge tone="caution">Needs a figure from you</Badge>
+                    <Badge tone="caution">Needs a number from you</Badge>
                   ) : (
                     <Badge tone="neutral">Ready to use</Badge>
                   )}
@@ -141,7 +141,7 @@ export function CvSuggestions({ suggestions }: { suggestions: CvRewrite[] }) {
                       </div>
 
                       {suggestion.needsInput && suggestion.inputNeeded ? (
-                        <div className="quiet bg-caution/[0.07]">
+                        <div className="quiet bg-caution-fill/[0.07]">
                           <p className="microlabel mb-1">You need to supply</p>
                           <p className="max-w-3xl text-body leading-relaxed text-ink">
                             {suggestion.inputNeeded}
@@ -157,7 +157,7 @@ export function CvSuggestions({ suggestions }: { suggestions: CvRewrite[] }) {
                           className={cn(
                             "focus-ring inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-caption transition-colors duration-150",
                             decision === "accepted"
-                              ? "bg-positive text-ink-inverted"
+                              ? "bg-positive-soft text-positive"
                               : "bg-raised text-ink-muted hover:bg-sunken hover:text-ink-strong",
                           )}
                         >
@@ -234,7 +234,7 @@ function Comparison({
           <Marked tokens={diff.before} />
         </p>
       </div>
-      <div className="quiet bg-positive/[0.06]">
+      <div className="quiet bg-positive-fill/[0.06]">
         <p className="microlabel">Recommended version</p>
         <p className="mt-1.5 text-body leading-relaxed text-ink">
           <Marked tokens={diff.after} />
@@ -258,7 +258,7 @@ function Marked({ tokens }: { tokens: DiffToken[] }) {
             {token.text}
           </span>
         ) : (
-          <span key={index} className="rounded-sm bg-positive/[0.12] text-ink-strong">
+          <span key={index} className="rounded-sm bg-positive-fill/[0.12] text-ink-strong">
             {token.text}
           </span>
         ),
@@ -291,7 +291,7 @@ function AcceptedLines({ lines }: { lines: CvRewrite[] }) {
   };
 
   return (
-    <div className="panel px-6 py-5">
+    <div className="tile px-6 py-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-body font-semibold text-ink-strong">
@@ -327,7 +327,7 @@ function AcceptedLines({ lines }: { lines: CvRewrite[] }) {
         {lines.map((line) => (
           <li
             key={line.original}
-            className="quiet bg-positive/[0.06] text-body leading-relaxed text-ink"
+            className="quiet bg-positive-fill/[0.06] text-body leading-relaxed text-ink"
           >
             {line.recommended}
           </li>

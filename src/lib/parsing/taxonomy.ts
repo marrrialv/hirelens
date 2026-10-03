@@ -48,14 +48,14 @@ export const SKILLS: SkillDefinition[] = [
   // Frameworks
   { canonical: "react", label: "React", category: "framework", aliases: ["react.js", "reactjs"] },
   { canonical: "nextjs", label: "Next.js", category: "framework", aliases: ["next js", "nextjs"], adjacent: ["react"] },
-  { canonical: "node", label: "Node.js", category: "framework", aliases: ["node js", "nodejs"] },
+  { canonical: "node", label: "Node.js", category: "framework", aliases: ["node js", "nodejs", "node"] },
   { canonical: "django", label: "Django", category: "framework", aliases: [], adjacent: ["python"] },
   { canonical: "flask", label: "Flask", category: "framework", aliases: [], adjacent: ["python"] },
   { canonical: "fastapi", label: "FastAPI", category: "framework", aliases: [], adjacent: ["python"] },
   { canonical: "spring", label: "Spring", category: "framework", aliases: ["spring boot"], adjacent: ["java"] },
   { canonical: "graphql", label: "GraphQL", category: "framework", aliases: [] },
   { canonical: "grpc", label: "gRPC", category: "framework", aliases: [] },
-  { canonical: "rest", label: "REST APIs", category: "framework", aliases: ["rest api", "restful", "http api"] },
+  { canonical: "rest", label: "REST APIs", category: "framework", aliases: ["rest api", "rest apis", "restful", "http api", "rest services", "rest endpoints"] },
 
   // Cloud & infra
   { canonical: "aws", label: "AWS", category: "cloud", aliases: ["amazon web services", "ec2", "s3", "lambda"] },
@@ -78,7 +78,7 @@ export const SKILLS: SkillDefinition[] = [
   { canonical: "spark", label: "Spark", category: "data", aliases: ["apache spark", "pyspark"] },
   { canonical: "airflow", label: "Airflow", category: "data", aliases: ["dagster", "data pipelines", "etl"] },
   { canonical: "snowflake", label: "Snowflake", category: "data", aliases: ["bigquery", "redshift", "data warehouse"] },
-  { canonical: "ml", label: "Machine learning", category: "data", aliases: ["machine learning", "pytorch", "tensorflow", "scikit-learn"] },
+  { canonical: "ml", label: "Machine learning", category: "data", aliases: ["machine learning", "ml", "pytorch", "tensorflow", "scikit-learn"] },
 
   // Practices
   { canonical: "distributed-systems", label: "Distributed systems", category: "practice", aliases: ["distributed system", "microservices", "service oriented"] },
@@ -96,7 +96,7 @@ export const SKILLS: SkillDefinition[] = [
   { canonical: "payments", label: "Payments", category: "domain", aliases: ["billing systems", "fintech", "transactions", "ledger"] },
   { canonical: "marketplace", label: "Marketplace", category: "domain", aliases: ["two-sided marketplace", "e-commerce", "ecommerce"] },
   { canonical: "healthcare", label: "Healthcare", category: "domain", aliases: ["hipaa", "clinical", "ehr"] },
-  { canonical: "saas", label: "B2B SaaS", category: "domain", aliases: ["b2b saas", "enterprise software"] },
+  { canonical: "saas", label: "B2B SaaS", category: "domain", aliases: ["b2b saas", "saas", "enterprise software"] },
   { canonical: "developer-tools", label: "Developer tools", category: "domain", aliases: ["devtools", "developer platform", "internal platform"] },
 
   // Tooling
@@ -116,9 +116,21 @@ export function getSkill(canonical: string): SkillDefinition | undefined {
 }
 
 /** Every searchable phrase, longest first so "system design" beats "design". */
+/*
+ * Canonical keys that are ordinary English words are not detection phrases.
+ *
+ * The canonical is an identifier — "performance" for Performance engineering,
+ * "security" for Security — and it was being matched as text, so "query
+ * performance" and "work with security on compliance" each produced a
+ * recognised requirement the listing never asked for. A canonical is used for
+ * matching only when it is also the label or an alias, or is not a plain word.
+ */
+const GENERIC_WORD = /^[a-z]+$/;
 const PHRASES: { phrase: string; skill: SkillDefinition }[] = [];
 for (const skill of SKILLS) {
-  const all = [skill.label.toLowerCase(), skill.canonical, ...skill.aliases];
+  const named = new Set([skill.label.toLowerCase(), ...skill.aliases.map((alias) => alias.toLowerCase())]);
+  const all = [...named];
+  if (!GENERIC_WORD.test(skill.canonical) || named.has(skill.canonical)) all.push(skill.canonical);
   for (const phrase of new Set(all)) {
     PHRASES.push({ phrase, skill });
   }

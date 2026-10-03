@@ -12,6 +12,9 @@ import { consume, retryMessage } from "@/lib/auth/rate-limit";
 
 export const runtime = "nodejs";
 
+/** Pasted CV text above this is refused. Ten pages of dense text is ~30k. */
+const MAX_PASTED_CHARS = 60_000;
+
 export interface CvUploadResponse {
   fileName: string;
   uploadedAt: string;
@@ -53,6 +56,14 @@ export async function POST(request: Request) {
       return badRequest(
         "That doesn't look like a complete CV.",
         "Paste the full text, including your roles and skills — at least a couple of hundred characters.",
+      );
+    }
+    // The file path is capped by MAX_UPLOAD_BYTES; pasted text needs the same
+    // ceiling or it is the way around it. A CV is a few thousand characters.
+    if (body.text.length > MAX_PASTED_CHARS) {
+      return badRequest(
+        "That's too long to be a CV.",
+        `Paste the CV itself — up to about ${Math.round(MAX_PASTED_CHARS / 1000)}k characters.`,
       );
     }
     text = body.text.trim();

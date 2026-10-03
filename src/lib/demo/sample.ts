@@ -32,7 +32,7 @@ export const SAMPLE_POSITIONING: Positioning = {
     {
       title: "Stronger measurable impact",
       detail:
-        "Only 38% of your achievement lines contain a number a reviewer can calibrate against.",
+        "Only 38% of your achievement lines contain a number, so a reader cannot tell how big the work was.",
       dimension: "evidence",
     },
     {

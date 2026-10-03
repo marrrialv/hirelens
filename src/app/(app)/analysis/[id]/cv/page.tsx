@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { NextActionPanel } from "@/components/app/next-action";
 import { cvAction } from "@/lib/next-action";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Info } from "lucide-react";
+import { ArrowRight, FileText, PenLine, Sparkles } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { findAnalysis } from "@/lib/db/store";
-import { Button } from "@/components/ui/button";
-import { Card, Caveat, Note, SectionHeading } from "@/components/ui/primitives";
+import { Caveat } from "@/components/ui/primitives";
+import { AppCard } from "@/components/ui/app-card";
+import { UpgradePanel } from "@/components/app/upgrade-panel";
 import { CvSuggestions } from "@/components/analysis/cv-suggestions";
 import { CoverageBar, Figure } from "@/components/viz/primitives";
 import {
@@ -19,8 +19,9 @@ import {
 } from "@/components/analysis/panels";
 import { buildFindings, deriveSignals } from "@/lib/analysis/findings";
 import { countOf } from "@/lib/utils";
+import { PLAN_LIMITS } from "@/lib/pricing";
 
-export const metadata: Metadata = { title: "CV optimisation" };
+export const metadata: Metadata = { title: "Rewrite your CV" };
 
 export default async function CvOptimisationPage({
   params,
@@ -32,20 +33,14 @@ export default async function CvOptimisationPage({
   const analysis = await findAnalysis(id, user.id);
   if (!analysis) notFound();
 
-  if (user.plan !== "pro") {
+  if (!PLAN_LIMITS[user.plan].cvRewrite) {
     return (
-      <Card className="p-6">
-        <p className="display text-h3 text-ink-strong">
-          CV optimisation is a Pro feature
-        </p>
-        <p className="mt-1.5 max-w-lg text-body leading-relaxed text-ink-muted">
-          Line-by-line rewrites of your CV against this specific listing, with the
-          reasoning for every change.
-        </p>
-        <Button asChild className="mt-5">
-          <Link href="/settings#plan">Activate Pro</Link>
-        </Button>
-      </Card>
+      <UpgradePanel
+        plan={user.plan}
+        needs="plus"
+        title="Rewrite this CV against this job"
+        description="Every line this job gives you a reason to change, rewritten for you. Each one says why, and how many points it is worth. Copy the ones you agree with."
+      />
     );
   }
 
@@ -95,12 +90,14 @@ export default async function CvOptimisationPage({
     .sort((a, b) => a.score - b.score);
 
   return (
-    <div className="space-y-8">
-      <SectionHeading
+    <div className="space-y-5">
+      <AppCard
+        tint="sky"
+        icon={PenLine}
+        level={1}
         title="A version of your CV written for this job"
         description="Suggested line by line, with the reasoning attached. Nothing is applied automatically — you decide what is true of your own experience."
-      />
-
+      >
       {/*
         What the engine knows about this document, before the rewrites.
 
@@ -110,47 +107,47 @@ export default async function CvOptimisationPage({
       <KpiStrip
         items={[
           {
-            label: "Years evidenced",
+            label: "Your experience",
             value: signals.years.has,
             detail:
               signals.years.wants !== null
-                ? `against the ${signals.years.wants}+ this listing asks for`
-                : "the listing states no minimum",
+                ? `years — this job asks for ${signals.years.wants}+`
+                : "years — this job states no minimum",
             tone:
               signals.years.wants !== null && signals.years.has < signals.years.wants
                 ? "negative"
                 : "default",
           },
           {
-            label: "Requirements answered",
+            label: "Things you've proved",
             value: (
               <>
                 {signals.demonstrated.count}
                 <span className="text-ink-subtle">/{analysis.skillRows.length}</span>
               </>
             ),
-            detail: "evidenced by a line inside a dated role",
+            detail: "each one backed by a line in a job you listed",
           },
           {
-            label: "Evidence quality",
+            label: "Results, not duties",
             value: evidenceQuality ? Math.round(evidenceQuality.score) : "—",
-            detail: "how often your bullets carry an outcome, not a duty",
+            detail: "out of 100 — how often your lines say what changed, not what you were responsible for",
           },
           {
             label: "Lines to rewrite",
             value: changed.length,
             detail:
               needsInput > 0
-                ? `${ready} ready to paste, ${needsInput} need a figure from you`
+                ? `${ready} ready to paste, ${needsInput} need a number from you`
                 : "every one is a finished sentence",
           },
         ]}
       />
 
-      <Panels>
+      <Panels className="mt-2">
         <Panel
           label="What your CV claims against what it shows"
-          footnote="A skills list is a claim; a line inside a dated role is evidence. Screening weights the two very differently, which is why this split matters more than the total."
+          footnote="Anyone can put a skill in a list. A line inside a job proves you used it. Recruiters treat those two very differently, so this split matters more than the total."
         >
           {signals.demonstrated.count + signals.claimedOnly.count > 0 ? (
             <>
@@ -160,29 +157,29 @@ export default async function CvOptimisationPage({
               />
               {signals.claimedOnly.items.length ? (
                 <p className="mt-5 text-caption leading-relaxed text-ink-muted">
-                  Claimed only:{" "}
+                  Only in your skills list:{" "}
                   <span className="text-ink-strong">
                     {signals.claimedOnly.items.slice(0, 5).join(", ")}
                   </span>
                   {signals.claimedOnly.items.length > 5
                     ? ` and ${signals.claimedOnly.items.length - 5} more`
                     : ""}
-                  . Each of these is a rewrite waiting to happen — the work is
-                  moving it into the role where you actually did it.
+                  . Each one is a rewrite waiting to happen: move it into the
+                  job where you actually did it.
                 </p>
               ) : null}
             </>
           ) : (
             <p className="text-body text-ink-muted">
-              Nothing in your CV is claimed without a role behind it.
+              Everything in your CV has a job behind it.
             </p>
           )}
         </Panel>
 
         <Panel
           label="Where this CV is weakest"
-          aside="Against this listing"
-          footnote="Scored against what this listing asks for, not in the abstract — the same CV scores differently against a different role."
+          aside="Against this job"
+          footnote="Scored against this one job, not in general — the same CV scores differently against a different job."
         >
           <RankedBars
             items={cvDimensions.map((dimension) => ({
@@ -197,68 +194,69 @@ export default async function CvOptimisationPage({
           ) : null}
         </Panel>
       </Panels>
+      </AppCard>
 
       {changed.length ? (
-        <section className="panel p-6">
+        <AppCard icon={FileText} title="What's ready, and what needs a number">
+        <div className="tile p-4 sm:p-6">
           <Figure
-            label="What is waiting for you"
-            summary={`${countOf(changed.length, "line")} rewritten: ${ready} ready to use, ${needsInput} waiting on a figure only you have.`}
+            summary={`${countOf(changed.length, "line")} rewritten: ${ready} ready to use, ${needsInput} waiting on a number only you know.`}
             caption={
               needsInput > 0 ? (
                 <>
-                  <span className="tabular font-semibold text-ink-strong">{ready}</span>{" "}
-                  {ready === 1 ? "rewrite is" : "rewrites are"} finished sentences
-                  you can paste.{" "}
+                  {ready > 0 ? (
+                    <>
+                      <span className="tabular font-semibold text-ink-strong">{ready}</span>{" "}
+                      {ready === 1 ? "line is" : "lines are"} finished — copy and paste
+                      {ready === 1 ? " it" : " them"}.{" "}
+                    </>
+                  ) : null}
                   <span className="tabular font-semibold text-ink-strong">
                     {needsInput}
                   </span>{" "}
-                  {needsInput === 1 ? "needs" : "need"} a figure only you have —
-                  each one names which figure, and none of them will guess it for
-                  you.
+                  {needsInput === 1 ? "line needs" : "lines need"} a number only you
+                  know. Each one tells you which number — we never invent it.
                 </>
               ) : (
-                "Every rewrite is a finished sentence built from what your CV already says."
+                "Every rewrite is a finished sentence, built only from what your CV already says."
               )
             }
           >
             <div className="pt-2">
               <CoverageBar
                 segments={[
-                  { label: "ready to use", value: ready, className: "bg-positive" },
-                  { label: "need a figure from you", value: needsInput, className: "bg-caution" },
+                  { label: "ready to use", value: ready, className: "bg-positive-fill" },
+                  { label: "need a number from you", value: needsInput, className: "bg-caution-fill" },
                 ]}
                 height={12}
               />
             </div>
           </Figure>
-        </section>
+        </div>
+        </AppCard>
       ) : null}
 
-      <Note
-        tone="accent"
-        icon={<Info className="size-4" />}
-        title="We will never invent a fact about you."
+      <AppCard
+        tint="lime"
+        icon={Sparkles}
+        title="The rewrites"
+        note={changed.length ? `${countOf(changed.length, "line")}` : undefined}
+        description="We never add a number, employer, tool or achievement that is not already in your CV. Where a line needs a number, we leave a gap and tell you which number to put there. A made-up one is a problem you would carry into the interview."
       >
-        No suggestion here adds a metric, employer, technology or achievement
-        that isn&rsquo;t already in your CV. Where a line needs a number to land,
-        we mark the gap with a placeholder and tell you what to supply — because
-        a fabricated figure on a CV is a problem you would carry into the
-        interview.
-      </Note>
-
-      {changed.length === 0 ? (
-        <Card className="p-6">
-          <p className="text-body font-semibold text-ink">
-            Nothing worth rewriting.
-          </p>
-          <p className="mt-1.5 max-w-2xl text-body leading-relaxed text-ink-muted">
-            Your bullets already lead with concrete actions and carry measurable
-            outcomes. Rewriting them further would be churn.
-          </p>
-        </Card>
-      ) : (
-        <CvSuggestions suggestions={changed} />
-      )}
+        {changed.length === 0 ? (
+          <div className="tile p-6">
+            <p className="text-body font-semibold text-ink">
+              Nothing worth rewriting.
+            </p>
+            <p className="mt-1.5 max-w-2xl text-body leading-relaxed text-ink-muted">
+              Your bullets already lead with concrete actions and carry measurable
+              outcomes. Rewriting them further would be churn.
+            </p>
+          </div>
+        ) : (
+          <CvSuggestions suggestions={changed} />
+        )}
+      </AppCard>
 
       {/*
         The page ended on a caveat. Someone who has just rewritten four bullets
@@ -266,10 +264,14 @@ export default async function CvOptimisationPage({
         previous screen was measured against the CV as it was — and the product
         was leaving them to work that out.
       */}
-      <NextActionPanel action={cvAction(analysis)} eyebrow="When you have made the edits" />
+      <AppCard icon={ArrowRight} title="When you have made the edits">
+        <div className="tile px-5 py-5">
+          <NextActionPanel action={cvAction(analysis)} eyebrow="" />
+        </div>
+      </AppCard>
 
       <Caveat>
-        Rewrites are suggestions against this listing only. A line that helps
+        Rewrites are suggestions against this job only. A line that helps
         here may be the wrong emphasis for a different role — keep a master CV
         and tailor from it.
       </Caveat>

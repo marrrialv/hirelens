@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { backendName } from "@/lib/db/store";
+import { siteOrigin } from "@/lib/site";
+import { reportError } from "@/lib/observability";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,22 +51,30 @@ export async function GET() {
     );
   }
 
-  let database: "ok" | "unreachable" | "not-applicable" = "not-applicable";
+  let database: "ok" | "unreachable" | "unmigrated" | "not-applicable" = "not-applicable";
+  let detail: string | undefined;
   if (backend === "postgres") {
     try {
       const { pingDatabase } = await import("@/lib/db/pg-backend");
       await pingDatabase();
       database = "ok";
     } catch (error) {
-      console.error("[hirelens] health check could not reach the database:", error);
-      database = "unreachable";
+      const { SchemaMissingError } = await import("@/lib/db/pg-backend");
+      if (error instanceof SchemaMissingError) {
+        database = "unmigrated";
+        detail = error.message;
+      } else {
+        reportError("database", error, { route: "/api/health" });
+        database = "unreachable";
+      }
     }
   }
 
   const body = {
-    status: database === "unreachable" ? "degraded" : "ok",
+    status: database === "unreachable" || database === "unmigrated" ? "degraded" : "ok",
     backend,
     database,
+    ...(detail ? { detail } : {}),
     // Both of these are safe in development and dangerous in production, so the
     // check reports them rather than assuming whoever deployed remembered.
     demoAccount: process.env.HIRELENS_DEMO === "1" || (!production && process.env.HIRELENS_DEMO !== "0"),
@@ -72,7 +82,11 @@ export async function GET() {
       process.env.HIRELENS_SELF_SERVE_PRO === "1" ||
       (!production && process.env.HIRELENS_SELF_SERVE_PRO !== "0"),
     modelConfigured: Boolean(process.env.ANTHROPIC_API_KEY),
+    // The address the app puts in emails and the sitemap. Fixed at build time,
+    // so if this says localhost the fix is a rebuild with the variable set,
+    // not a restart.
+    origin: siteOrigin(),
   };
 
-  return NextResponse.json(body, { status: database === "unreachable" ? 503 : 200 });
+  return NextResponse.json(body, { status: database === "ok" || database === "not-applicable" ? 200 : 503 });
 }

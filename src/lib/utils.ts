@@ -177,6 +177,20 @@ export function plural(count: number, singular: string, pluralForm?: string): st
 }
 
 /** The count and its noun together: `countOf(1, "line")` → "1 line". */
+/**
+ * Points on the score, for display.
+ *
+ * Costs and gains are modelled to a tenth of a point so that a low-weight
+ * preferred requirement is never reported as costing *nothing* — that was
+ * the single most common way a row's significance went unstated. Below one
+ * point the honest label is "<1", not a rounded 0 and not a rounded-up 1.
+ */
+export function formatPoints(points: number): string {
+  if (!(points > 0)) return "0";
+  if (points < 1) return "<1";
+  return String(Math.round(points));
+}
+
 export function countOf(count: number, singular: string, pluralForm?: string): string {
   return `${count} ${plural(count, singular, pluralForm)}`;
 }

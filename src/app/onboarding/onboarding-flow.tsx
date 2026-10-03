@@ -145,7 +145,8 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl">
+    /* On a card, like sign-up before it and the dashboard after it. */
+    <div className="panel mx-auto w-full max-w-xl p-6 sm:p-8">
       <Progress step={step} reduced={Boolean(reduced)} />
 
       {/*
@@ -170,9 +171,9 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
           transition={{ duration: 0.24, ease: [0.4, 0, 0.6, 1] }}
         >
           {step === "cv" ? (
-            <section className="mt-10">
-              <h1 className="display text-h1 text-ink-strong">
-                Welcome, {firstName}. Let&rsquo;s start with your CV.
+            <section className="mt-8">
+              <h1 className="display-lg text-h1 text-ink-strong">
+                Hi {firstName}. Let&rsquo;s set up your search.
               </h1>
               {/*
                 Says the one thing the component below does not.
@@ -184,11 +185,11 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
                 assembled.
               */}
               <p className="mt-2.5 text-lead leading-relaxed text-ink-muted">
-                We read it once, and compare it against every job you analyse
-                after that.
+                First, your CV. We read it once and measure every job you
+                analyse against it.
               </p>
 
-              <Card className="mt-7 p-6">
+              <Card tone="filled" className="mt-7 p-6">
                 <CvUpload
                   existing={cvSummary}
                   compact
@@ -219,9 +220,9 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
               </Caveat>
             </section>
           ) : (
-            <section className="mt-10">
-              <h1 className="display text-h1 text-ink-strong">
-                Now pick a job you want.
+            <section className="mt-8">
+              <h1 className="display-lg text-h1 text-ink-strong">
+                Now, a job you want.
               </h1>
               <p className="mt-2.5 text-lead leading-relaxed text-ink-muted">
                 One specific listing. The analysis is only as good as what the
@@ -261,7 +262,7 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
                 </p>
               ) : null}
 
-              <Card className="mt-7 p-5">
+              <Card tone="filled" className="mt-7 p-5">
                 <div className="flex gap-1 rounded-full border border-line bg-raised p-1">
                   {(
                     [
@@ -428,7 +429,7 @@ function Progress({ step, reduced }: { step: Step; reduced: boolean }) {
                 className={cn(
                   "grid size-5 shrink-0 place-items-center rounded-full text-meta transition-colors duration-[var(--dur-fast)]",
                   done
-                    ? "bg-positive text-ink-inverted"
+                    ? "bg-positive-fill text-ink-inverted"
                     : current
                       ? "bg-accent-fill text-ink-inverted"
                       : "bg-sunken text-ink-subtle",
@@ -447,7 +448,7 @@ function Progress({ step, reduced }: { step: Step; reduced: boolean }) {
               {position < STEPS.length - 1 ? (
                 <span className="relative h-px flex-1 bg-line">
                   <motion.span
-                    className="absolute inset-y-0 left-0 bg-positive"
+                    className="absolute inset-y-0 left-0 bg-positive-fill"
                     initial={reduced ? false : { width: 0 }}
                     animate={{ width: done ? "100%" : "0%" }}
                     transition={{ duration: 0.4, ease: [0.4, 0, 0.6, 1] }}
@@ -474,17 +475,17 @@ function Progress({ step, reduced }: { step: Step; reduced: boolean }) {
  */
 function WhatYouGet() {
   const items = [
-    "A score out of 100, with the seven weighted dimensions behind it",
+    "A score out of 100, and the seven things it is made of",
     "Every requirement in the listing, checked against a line in your CV",
     "Your three biggest gaps, each quoting the listing and your own wording",
-    "What to change first, ordered by points per minute of effort",
+    "What to change first — the biggest gain for the least time",
     "Interview questions drawn from the gaps, not a generic bank",
   ];
 
   return (
     <div className="mt-7">
       <p className="eyebrow mb-3">What you&rsquo;ll get, in about a minute</p>
-      <ul className="overflow-hidden rounded-xl bg-surface">
+      <ul className="overflow-hidden rounded-2xl bg-raised">
         {items.map((item, index) => (
           <li
             key={item}
@@ -499,7 +500,7 @@ function WhatYouGet() {
         ))}
       </ul>
       <p className="mt-3 text-caption leading-relaxed text-ink-subtle">
-        The score measures how well your CV evidences what this listing asks for.
+        The score measures how well your CV shows what this job asks for.
         It is not a prediction of whether you will be interviewed or hired.
       </p>
     </div>

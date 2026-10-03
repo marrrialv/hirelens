@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/primitives";
  */
 export default function Loading() {
   return (
-    <div className="container max-w-3xl py-12 sm:py-16">
+    <div className="container max-w-3xl py-6 sm:py-12 lg:py-16">
       <PageHeaderSkeleton />
       <div className="mt-8 space-y-6">
         <div className="rounded-xl bg-surface p-5">

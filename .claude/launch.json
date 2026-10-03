@@ -4,7 +4,10 @@
     {
       "name": "hirelens",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--", "--port", "3010"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 3010,
       "autoPort": false
     }

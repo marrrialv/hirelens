@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import animate from "tailwindcss-animate";
 
 /**
  * HireLens design tokens.
@@ -18,7 +19,13 @@ const config: Config = {
   theme: {
     container: {
       center: true,
-      padding: "1.5rem",
+      /*
+       * 16px on a phone, 24px from `sm`. At 390 wide, 24px gutters plus a
+       * card's padding plus a tile's padding left 262px for content, which
+       * is why every label wrapped. iOS uses 16 at the screen edge; so does
+       * this now.
+       */
+      padding: { DEFAULT: "1rem", sm: "1.5rem" },
       /*
        * 1440, not 1128.
        *
@@ -34,6 +41,30 @@ const config: Config = {
       screens: { "2xl": "1440px" },
     },
     extend: {
+      /*
+       * Alpha steps the modifiers actually use.
+       *
+       * Tailwind generates `bg-x/N` only for N in its opacity scale — multiples
+       * of five. Every off-scale value in this codebase (`bg-positive-fill/14`
+       * on the check rings, `bg-ink/8`, `/12`, `/16`, the nav's `/66` and
+       * `/76`, the toolbar's `/92`) was silently producing *no class at all*:
+       * transparent rings, a bar with no ground. Measured in the browser by
+       * reading computed backgrounds. Adding the steps is the fix that holds —
+       * the values were chosen on purpose, and the utility should exist.
+       */
+      opacity: {
+        6: "0.06",
+        8: "0.08",
+        12: "0.12",
+        14: "0.14",
+        16: "0.16",
+        18: "0.18",
+        22: "0.22",
+        28: "0.28",
+        66: "0.66",
+        76: "0.76",
+        92: "0.92",
+      },
       /*
        * A bare `transition-colors` is an interaction response, so it gets the
        * interaction curve.
@@ -61,53 +92,83 @@ const config: Config = {
       },
 
       /*
-       * The type scale, rebuilt on Apple's optical tracking curve.
+       * The type scale, on Inter's own dynamic-tracking curve.
        *
        * ## The one thing that matters most
        *
-       * Measured across apple.com, letter-spacing does **not** move in one
-       * direction. It is negative on display sizes and turns *positive* as type
-       * gets smaller:
+       * This scale used to carry tracking measured off apple.com, where
+       * letter-spacing turns *positive* as type gets smaller (+0.011em at 17px,
+       * +0.02em at 12px). That is right for SF Pro and wrong for Inter, which
+       * is drawn with noticeably more built-in sidebearing at text sizes.
+       * Applying SF's curve to Inter is what made body copy and small labels
+       * read loose rather than crisp.
        *
-       *     80px  -0.015em      32px  +0.004em
-       *     64px  -0.009em      28px  +0.007em
-       *     56px  -0.005em      24px  +0.009em
-       *     48px  -0.003em      21px  +0.011em
-       *     40px   0            17px  +0.011em
+       * Inter publishes its own correction, and these are its numbers rather
+       * than my taste — the dynamic-tracking formula from rsms.me/inter:
        *
-       * This is optical sizing, and it is most of why Apple's text looks
-       * "right" at every size while a single tracking value looks wrong at two
-       * of them. Large glyphs have too much apparent space between them and
-       * need closing up; small glyphs crowd and need opening out. Every scale
-       * this file has carried until now tracked negative all the way down,
-       * which is why small labels read as cramped.
+       *     tracking(px) = -0.0223 + 0.185 * e^(-0.1745 * px)
+       *
+       * evaluated at each step's rendered size (the midpoint of the clamp where
+       * there is one):
+       *
+       *     80px  -0.022em      21px  -0.018em
+       *     64px  -0.022em      19px  -0.016em
+       *     48px  -0.022em      17px  -0.013em
+       *     40px  -0.022em      14px  -0.006em
+       *     28px  -0.020em      12px   0
+       *
+       * It runs negative everywhere and flattens to about -0.022em, so headings
+       * tighten and small type relaxes back to neutral instead of being pushed
+       * apart. Uppercase is the exception and always needs opening out — that
+       * lives in `.microlabel`, not here.
+       *
+       * Because the values are in `em`, a clamped size stays correctly tracked
+       * at every width it resolves to; the curve is flat enough across each
+       * clamp's range that one value covers it (the widest spread, `section`
+       * at 32-48px, varies by 0.0006em).
        *
        * ## The rest of it
        *
-       * Body is 17px, which is Apple's, and larger than the 15–16 that app UI
+       * Body is 17px, which is Apple's, and larger than the 15-16 that app UI
        * conventionally uses. Line heights tighten as size grows — 1.05 at
        * display, 1.47 at body — because large type set at reading leading falls
-       * apart into separate lines.
+       * apart into separate lines. They are deliberately unchanged by the move
+       * to Inter: the vertical rhythm of every screen is built on them.
        *
-       * Headings are weight 600 throughout. Apple uses exactly one heading
-       * weight; the hierarchy is carried by size and colour, never by mixing
-       * 500/600/700 down the page.
+       * Headings are weight 600 throughout. Exactly one heading weight; the
+       * hierarchy is carried by size and colour, never by mixing 500/600/700
+       * down the page.
        */
       fontSize: {
-        display: ["clamp(3rem, 7vw, 5rem)", { lineHeight: "1.05", letterSpacing: "-0.015em" }],
-        hero: ["clamp(2.75rem, 6vw, 4rem)", { lineHeight: "1.0625", letterSpacing: "-0.009em" }],
-        section: ["clamp(2rem, 4vw, 3rem)", { lineHeight: "1.08", letterSpacing: "-0.003em" }],
+        display: ["clamp(3rem, 7vw, 5rem)", { lineHeight: "1.05", letterSpacing: "-0.022em" }],
+        hero: ["clamp(2.75rem, 6vw, 4rem)", { lineHeight: "1.0625", letterSpacing: "-0.022em" }],
+        section: ["clamp(2rem, 4vw, 3rem)", { lineHeight: "1.08", letterSpacing: "-0.022em" }],
 
-        figure: ["3.5rem", { lineHeight: "1", letterSpacing: "-0.005em" }],
-        "figure-sm": ["2.5rem", { lineHeight: "1", letterSpacing: "0em" }],
+        /*
+         * The figures.
+         *
+         * `figure-lg` and `figure-xl` are the headline score. Both were
+         * hand-typed as `text-[clamp(...)] leading-[0.82] tracking-[-0.03em]`
+         * at three call sites — the same decision written out three times, and
+         * the last arbitrary sizes left in the codebase.
+         *
+         * They keep -0.03em rather than the curve's -0.022em, deliberately. A
+         * lone tabular numeral at 7rem is not running text: tabular figures
+         * carry a fixed advance built for column alignment, which reads as a
+         * gap when three digits sit alone at display size.
+         */
+        figure: ["3.5rem", { lineHeight: "1", letterSpacing: "-0.022em" }],
+        "figure-sm": ["2.5rem", { lineHeight: "1", letterSpacing: "-0.022em" }],
+        "figure-lg": ["clamp(4.5rem, 12vw, 7rem)", { lineHeight: "0.82", letterSpacing: "-0.03em" }],
+        "figure-xl": ["clamp(5rem, 15vw, 8.5rem)", { lineHeight: "0.82", letterSpacing: "-0.03em" }],
 
-        h1: ["clamp(2rem, 4vw, 2.5rem)", { lineHeight: "1.1", letterSpacing: "0em" }],
-        h2: ["clamp(1.5rem, 3vw, 1.75rem)", { lineHeight: "1.14", letterSpacing: "0.007em" }],
-        h3: ["1.3125rem", { lineHeight: "1.19", letterSpacing: "0.011em" }],
-        lead: ["1.1875rem", { lineHeight: "1.42", letterSpacing: "0.012em" }],
-        body: ["1.0625rem", { lineHeight: "1.47", letterSpacing: "0.011em" }],
-        caption: ["0.875rem", { lineHeight: "1.43", letterSpacing: "0.016em" }],
-        meta: ["0.75rem", { lineHeight: "1.33", letterSpacing: "0.02em" }],
+        h1: ["clamp(2rem, 4vw, 2.5rem)", { lineHeight: "1.1", letterSpacing: "-0.022em" }],
+        h2: ["clamp(1.5rem, 3vw, 1.75rem)", { lineHeight: "1.14", letterSpacing: "-0.02em" }],
+        h3: ["1.3125rem", { lineHeight: "1.19", letterSpacing: "-0.018em" }],
+        lead: ["1.1875rem", { lineHeight: "1.42", letterSpacing: "-0.016em" }],
+        body: ["1.0625rem", { lineHeight: "1.47", letterSpacing: "-0.013em" }],
+        caption: ["0.875rem", { lineHeight: "1.43", letterSpacing: "-0.006em" }],
+        meta: ["0.75rem", { lineHeight: "1.33", letterSpacing: "0em" }],
       },
 
       /*
@@ -138,6 +199,26 @@ const config: Config = {
           DEFAULT: "hsl(var(--line) / <alpha-value>)",
           strong: "hsl(var(--line-strong) / <alpha-value>)",
         },
+        tint: {
+          pink: "hsl(var(--tint-pink) / <alpha-value>)",
+          "pink-ink": "hsl(var(--tint-pink-ink) / <alpha-value>)",
+          mint: "hsl(var(--tint-mint) / <alpha-value>)",
+          "mint-ink": "hsl(var(--tint-mint-ink) / <alpha-value>)",
+          sky: "hsl(var(--tint-sky) / <alpha-value>)",
+          "sky-ink": "hsl(var(--tint-sky-ink) / <alpha-value>)",
+          lavender: "hsl(var(--tint-lavender) / <alpha-value>)",
+          "lavender-ink": "hsl(var(--tint-lavender-ink) / <alpha-value>)",
+          peach: "hsl(var(--tint-peach) / <alpha-value>)",
+          "peach-ink": "hsl(var(--tint-peach-ink) / <alpha-value>)",
+          lime: "hsl(var(--tint-lime) / <alpha-value>)",
+          "lime-ink": "hsl(var(--tint-lime-ink) / <alpha-value>)",
+        },
+        /* The logo blue. Fixed in both themes: a brand mark that changes
+           colour with the theme is no longer the brand mark. */
+        brand: {
+          DEFAULT: "hsl(var(--brand) / <alpha-value>)",
+          mark: "hsl(var(--brand-mark) / <alpha-value>)",
+        },
         accent: {
           /* Text and fill are separate values. One blue cannot clear AA both as
              link text on the page ground and as a fill under white text — see
@@ -148,16 +229,25 @@ const config: Config = {
           soft: "hsl(var(--accent-soft) / <alpha-value>)",
         },
         "on-accent": "hsl(var(--on-accent) / <alpha-value>)",
+        /*
+         * `DEFAULT` is the text-safe shade and belongs in `text-*`. `fill` is
+         * the Apple system hue and belongs in `bg-*` on bars, dots and rulers.
+         * A bar painted with the DEFAULT is the forest-green / brick-red look
+         * this split exists to remove. See the note in globals.css.
+         */
         positive: {
           DEFAULT: "hsl(var(--positive) / <alpha-value>)",
+          fill: "hsl(var(--positive-fill) / <alpha-value>)",
           soft: "hsl(var(--positive-soft) / <alpha-value>)",
         },
         caution: {
           DEFAULT: "hsl(var(--caution) / <alpha-value>)",
+          fill: "hsl(var(--caution-fill) / <alpha-value>)",
           soft: "hsl(var(--caution-soft) / <alpha-value>)",
         },
         negative: {
           DEFAULT: "hsl(var(--negative) / <alpha-value>)",
+          fill: "hsl(var(--negative-fill) / <alpha-value>)",
           soft: "hsl(var(--negative-soft) / <alpha-value>)",
         },
         /*
@@ -196,29 +286,35 @@ const config: Config = {
       },
       fontFamily: {
         /*
-         * San Francisco first, and it is not a webfont.
+         * Inter first, and it is the face — not the fallback.
          *
-         * `-apple-system` and `BlinkMacSystemFont` resolve to SF Pro on every
-         * Apple device, with the Text/Display optical switch the OS applies
-         * automatically above ~20px. That switch — tighter apertures and
-         * narrower spacing on large sizes — is most of why Apple's headlines
-         * look the way they do, and no downloaded copy of SF reproduces it.
+         * The previous stack led with `-apple-system`, which meant Apple
+         * devices rendered SF Pro and everything else rendered Inter. Two faces
+         * with one set of metrics tuned for one of them; the scale above is
+         * Inter's curve, so Inter has to be what receives it.
          *
-         * Inter is the fallback for Windows and Android: the closest common
-         * grotesque to SF, and the reason the tracking curve in `fontSize`
-         * carries the character even where the real face is absent.
+         * `var(--font-sans)` already expands to Inter *plus* the metric-matched
+         * fallback next/font generates (`adjustFontFallback`), so the swap from
+         * fallback to real face costs no layout shift. The names after it are
+         * the belt-and-braces path for the case where the woff2 never arrives —
+         * the system grotesque, which is still the closest thing to Inter on
+         * each platform.
+         *
+         * There is no second family. `display` (Instrument Serif) is gone:
+         * headings are Inter at 600, and hierarchy comes from size, weight and
+         * colour rather than from a change of voice.
          */
         sans: [
+          "var(--font-sans)",
           "-apple-system",
           "BlinkMacSystemFont",
-          "SF Pro Text",
-          "SF Pro Display",
-          "var(--font-fallback)",
+          "Segoe UI",
+          "Roboto",
           "Helvetica Neue",
-          "Helvetica",
           "Arial",
           "sans-serif",
         ],
+        /* Code, keyboard keys and the delete-confirmation token. Nothing else. */
         mono: [
           "ui-monospace",
           "SFMono-Regular",
@@ -284,7 +380,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [animate],
 };
 
 export default config;

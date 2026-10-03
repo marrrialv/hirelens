@@ -48,7 +48,7 @@ const FLOW: { key: string; label: string; stages: Stage[]; className: string }[]
     stages: ["assessment", "interview", "final"],
     className: "bg-viz-5",
   },
-  { key: "offers", label: "Offers", stages: ["offer"], className: "bg-positive" },
+  { key: "offers", label: "Offers", stages: ["offer"], className: "bg-positive-fill" },
   { key: "rejected", label: "Closed", stages: ["rejected"], className: "bg-ink/15" },
 ];
 
@@ -75,11 +75,11 @@ const BAND_SHORT: Record<ScoreBand, string> = {
  * This is the exception the viz palette rule allows for, not a breach of it.
  */
 const BAND_FILL: Record<ScoreBand, string> = {
-  "significant-gaps": "bg-negative",
-  stretch: "bg-caution",
+  "significant-gaps": "bg-negative-fill",
+  stretch: "bg-caution-fill",
   competitive: "bg-viz-1",
-  strong: "bg-positive",
-  exceptional: "bg-positive",
+  strong: "bg-positive-fill",
+  exceptional: "bg-positive-fill",
 };
 
 export function PortfolioOverview({ applications }: { applications: Application[] }) {
@@ -114,15 +114,15 @@ export function PortfolioOverview({ applications }: { applications: Application[
   if (!applications.length) return null;
 
   return (
-    <section className="panel overflow-hidden">
+    <section>
       <div
         className={
           showSpread
-            ? "grid grid-cols-1 gap-px bg-line/70 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"
+            ? "grid grid-cols-1 gap-2 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"
             : "grid grid-cols-1"
         }
       >
-        <div className="flex flex-col justify-center bg-surface p-6">
+        <div className="tile flex flex-col justify-center p-6">
           <Figure
             label="Where everything is"
             summary={`${applications.length} applications: ${flow.map((f) => `${f.value} ${f.label.toLowerCase()}`).join(", ")}.`}
@@ -137,7 +137,7 @@ export function PortfolioOverview({ applications }: { applications: Application[
               ) : (
                 <>
                   <span className="tabular font-semibold text-ink-strong">{live}</span>{" "}
-                  still in play.
+                  still open.
                 </>
               )
             }
@@ -149,7 +149,7 @@ export function PortfolioOverview({ applications }: { applications: Application[
         </div>
 
         {showSpread ? (
-          <div className="bg-surface p-6">
+          <div className="tile p-6">
             <Figure
               label="How strong they were"
               summary={`Strength of ${scored.length} scored applications: ${spread.map((s) => `${s.value} ${s.label.toLowerCase()}`).join(", ")}.`}

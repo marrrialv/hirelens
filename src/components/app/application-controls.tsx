@@ -4,7 +4,7 @@ import * as React from "react";
 import { useFormStatus } from "react-dom";
 import { Check, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, Field, Input, Select, Textarea } from "@/components/ui/primitives";
+import { Field, Input, Select, Textarea } from "@/components/ui/primitives";
 import { STAGES, STAGE_LABEL, type Application } from "@/lib/types";
 
 /**
@@ -26,7 +26,7 @@ export function ApplicationControls({
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
 
   return (
-    <Card>
+    <div className="tile overflow-hidden">
       <form action={updateAction}>
         <input type="hidden" name="id" value={application.id} />
 
@@ -118,7 +118,7 @@ export function ApplicationControls({
           </div>
         </div>
       ) : null}
-    </Card>
+    </div>
   );
 }
 

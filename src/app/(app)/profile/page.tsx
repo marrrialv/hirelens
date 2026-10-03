@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import { requireUser, toPublicUser } from "@/lib/auth/session";
-import { Card, Note, PageHeader, SectionHeading } from "@/components/ui/primitives";
+import { Note, PageHeader } from "@/components/ui/primitives";
+import { AppCard } from "@/components/ui/app-card";
+import { FileText, ScanSearch, Target, UserRound } from "lucide-react";
 import { CvUpload } from "@/components/app/cv-upload";
 import { ProfileForm } from "@/components/app/profile-form";
+import { LinkedInImport } from "@/components/app/linkedin-import";
+import { diffProfile } from "@/lib/linkedin/merge";
 import { saveProfileAction } from "./actions";
 import { Badge } from "@/components/ui/primitives";
 
@@ -13,33 +17,69 @@ export default async function ProfilePage() {
   const publicUser = toPublicUser(user);
   const parsed = user.cv?.parsed ?? null;
 
+  /*
+   * The comparison is computed here rather than stored.
+   *
+   * Both sides of it change — the CV when it is re-uploaded, the import when a
+   * newer archive arrives — so a cached diff would go stale silently and show
+   * someone a role as "missing" that they added last week. It is a pure
+   * function over two things already in memory, so recomputing costs nothing.
+   */
+  const linkedin = user.linkedin;
+  const diff = linkedin ? diffProfile(linkedin, parsed) : null;
+
   return (
-    <div className="container max-w-3xl py-12 sm:py-16">
+    <div className="container max-w-3xl py-6 sm:py-12 lg:py-16">
       <PageHeader
-        title={<>My profile</>}
+        eyebrow="Your CV"
+        title={<>Your profile</>}
         description={<>What every analysis is measured against.</>}
       />
 
-      <div className="space-y-20">
-        <section>
-          <SectionHeading
-            title="Your CV"
-            description="Replace it whenever you update it — past analyses keep the version they were run against."
-          />
-          <div className="mt-5">
-            <CvUpload existing={publicUser.cv} />
+      <div className="space-y-5">
+        <AppCard
+          tint="sky"
+          icon={FileText}
+          title="Your CV"
+          description="Replace it whenever you update it — past analyses keep the version they were run against."
+        >
+          <CvUpload existing={publicUser.cv} />
+        </AppCard>
+
+        <AppCard
+          icon={UserRound}
+          title="LinkedIn"
+          description="Your profile usually remembers roles and dates your CV has dropped."
+        >
+          <div>
+            <LinkedInImport
+              hasCv={Boolean(user.cv)}
+              diff={diff}
+              summary={
+                linkedin
+                  ? {
+                      importedAt: linkedin.importedAt,
+                      fileName: linkedin.fileName,
+                      positions: linkedin.positions.length,
+                      skills: linkedin.skills.length,
+                      skipped: linkedin.skipped,
+                      warnings: linkedin.warnings,
+                    }
+                  : null
+              }
+            />
           </div>
-        </section>
+        </AppCard>
 
         {parsed ? (
-          <section>
-            <SectionHeading
-              title="What we read from it"
-              description="If something here is wrong, the scoring will be too — worth checking."
-            />
-
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Card className="p-6">
+          <AppCard
+            tint="lavender"
+            icon={ScanSearch}
+            title="What we read from it"
+            description="If something here is wrong, the scoring will be too — worth checking."
+          >
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="tile p-6">
                 <p className="eyebrow mb-3">Detected</p>
                 <dl className="space-y-2.5 text-body">
                   <Row label="Name" value={parsed.name ?? "Not detected"} />
@@ -60,9 +100,9 @@ export default async function ProfilePage() {
                     value={`${Math.round(parsed.evidence.quantifiedRatio * 100)}% of ${parsed.evidence.bulletCount}`}
                   />
                 </dl>
-              </Card>
+              </div>
 
-              <Card className="p-6">
+              <div className="tile p-6">
                 <p className="eyebrow mb-3">Skills detected</p>
                 <div className="flex flex-wrap gap-1.5">
                   {parsed.skills.slice(0, 24).map((skill) => (
@@ -76,7 +116,7 @@ export default async function ProfilePage() {
                     +{parsed.skills.length - 24} more
                   </p>
                 ) : null}
-              </Card>
+              </div>
             </div>
 
             {/* `Note`, not a `Card` restyled into one. This was a card with a
@@ -96,15 +136,10 @@ export default async function ProfilePage() {
             ) : null}
 
             {parsed.roles.length ? (
-              <div className="mt-5">
-                <div className="pb-3">
-                  <p className="text-body font-semibold text-ink-strong">
-                    Roles detected
-                  </p>
-                </div>
-                <ul className="divide-y divide-line">
+              <div className="mt-2">
+                <ul className="grid gap-2">
                   {parsed.roles.map((role) => (
-                    <li key={`${role.company}-${role.title}`} className="py-4">
+                    <li key={`${role.company}-${role.title}`} className="tile px-5 py-4">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <p className="text-body font-semibold text-ink">
                           {role.title}
@@ -126,18 +161,16 @@ export default async function ProfilePage() {
                 </ul>
               </div>
             ) : null}
-          </section>
+          </AppCard>
         ) : null}
 
-        <section>
-          <SectionHeading
-            title="Your search"
-            description="Used to judge how transferable your background is, and which companies to prioritise researching."
-          />
-          <div className="mt-5">
-            <ProfileForm profile={user.profile} action={saveProfileAction} />
-          </div>
-        </section>
+        <AppCard
+          icon={Target}
+          title="Your search"
+          description="Used to judge how transferable your background is, and which companies to prioritise researching."
+        >
+          <ProfileForm profile={user.profile} action={saveProfileAction} />
+        </AppCard>
       </div>
     </div>
   );

@@ -14,6 +14,7 @@ import { enforceSpecificity } from "./specificity";
 import { rewriteBullets, writeVerdict } from "@/lib/ai/provider";
 import type { StageEvent } from "./stages";
 import { countOf } from "@/lib/utils";
+import { reportError } from "@/lib/observability";
 
 /**
  * The analysis pipeline.
@@ -75,7 +76,9 @@ function deterministicSummary(
   topImprovement: string | null,
 ): string {
   const band = bandFor(score);
-  const role = `this ${job.title} role at ${job.company}`;
+  // A listing whose title could not be read is "this role", not "this Role role".
+  const role =
+    job.title === "Role" ? `this role at ${job.company}` : `this ${job.title} role at ${job.company}`;
 
   const holdingBack = gaps.length
     ? `${gaps.length === 1 ? "One thing is" : `${Math.min(gaps.length, 3)} things are`} holding you back. Most significantly: ${gaps[0]}`
@@ -123,7 +126,7 @@ export async function runAnalysis(input: RunAnalysisInput): Promise<AnalysisResu
   const evidenced = breakdown.skillRows.filter((row) => row.match !== "missing").length;
   report(
     "match",
-    `${evidenced} of ${countOf(breakdown.skillRows.length, "requirement")} evidenced in your CV`,
+    `${evidenced} of ${countOf(breakdown.skillRows.length, "thing")} it asks for are in your CV`,
   );
 
   const improvements = buildImprovements(job, cv, breakdown);
@@ -153,7 +156,7 @@ export async function runAnalysis(input: RunAnalysisInput): Promise<AnalysisResu
   try {
     company = await researchCompany(job);
   } catch (error) {
-    console.error("[analysis] company research failed", error);
+    reportError("analysis", error, { stage: "company", company: job.company });
     company = {
       company: job.company,
       summary:
@@ -189,7 +192,7 @@ export async function runAnalysis(input: RunAnalysisInput): Promise<AnalysisResu
   });
   report(
     "questions",
-    `${countOf(vetted.questions.length, "question")} drawn from this listing`,
+    `${countOf(vetted.questions.length, "question")} taken from this job`,
   );
 
   /* --- Recommendations: model-written where available, guarded always --- */

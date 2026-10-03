@@ -1,7 +1,17 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { TopNav } from "@/components/app/top-nav";
 import { requireUser, toPublicUser } from "@/lib/auth/session";
 import { signOut } from "@/app/(auth)/actions";
+
+/**
+ * Nothing behind sign-in is ever indexed. robots.txt already disallows these
+ * paths, but that file is advisory; this tag is the instruction a crawler
+ * actually obeys if it reaches a page.
+ */
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 export default async function AppLayout({
   children,
@@ -25,11 +35,14 @@ export default async function AppLayout({
         second row of tabs inside the header; that row is now a bottom bar, so
         the top inset is the same on every size.
 
-        Bottom: the tab bar is 56px plus the home-indicator inset, and the last
-        card on a page must not sit under it. `pb-24` alone left content
-        readable but untappable behind the bar on a phone.
+        Bottom: the tab bar is a 56px pill floating 12px above the
+        home-indicator inset, and the last card on a page must not sit under
+        it. `pb-24` alone left content readable but untappable behind the bar
+        on a phone.
       */}
-      <main className="flex-1 pt-[92px] pb-[calc(6rem+3.5rem+env(safe-area-inset-bottom))] md:pt-[104px] md:pb-24">
+      {/* `app-shell` caps every page's container at the nav pill's width, so
+          the bar and the content share one column edge — see globals.css. */}
+      <main id="main" className="app-shell flex-1 pt-[84px] pb-[calc(5rem+4.25rem+env(safe-area-inset-bottom))] md:pt-[104px] md:pb-24">
         {children}
       </main>
     </div>

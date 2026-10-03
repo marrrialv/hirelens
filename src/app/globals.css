@@ -56,15 +56,59 @@
      * structural stays grey, and red and green stay reserved for outcomes, so
      * blue never competes with a finding for attention.
      *
-     * Two values because one cannot do both jobs: #0071E3 carries white text
-     * on a fill at 4.7:1, and a darker #0064CF clears 4.5:1 as link text on
-     * white. Using the fill colour for text fails; using the text colour for
-     * the fill makes the button look muddy.
+     * This used to be two different blues, because the Apple blue it was
+     * borrowed from could not do both jobs — #0071E3 carried white text at
+     * 4.7:1 but failed as link text on white. The brand blue clears both at
+     * 6.0:1, so the two tokens below hold the same value; see the note on
+     * --accent.
      */
-    --accent: 211 100% 41%;      /* link and label text — 5.6:1 on white */
-    --accent-fill: 211 100% 44%; /* #0071E3 — the primary button */
-    --accent-hover: 211 100% 37%;
-    --accent-soft: 211 100% 96.5%;
+    /* The logo blue, #0356EB. Not derived from the accent and not themed:
+       this is the one colour that must be the same on a business card, an
+       avatar and a browser tab. */
+    --brand: 219 97% 47%;
+    /* The mark drawn on the page, as opposed to inside its own tile. The
+       true blue is 2.7:1 on the dark ground — fine for a logo, which has no
+       contrast requirement, and still muddy to look at. Dark mode lifts the
+       lightness and holds the hue, which is what Stripe, Linear and Apple
+       all do; the tile keeps the real blue, because that is the one people
+       see on the avatar. */
+    --brand-mark: 219 97% 47%;
+    /*
+     * The logo's blue, used unchanged.
+     *
+     * The split below exists because one blue usually cannot clear AA both
+     * as link text on white and as a fill under white text — the old pair
+     * managed 5.6:1 and 5.0:1 from two different lightnesses. #0455EC does
+     * both from one: 6.0:1 either way, better than either of the values it
+     * replaces. So text and fill are the same colour here, and the two
+     * tokens are kept only so a future brand can split them again.
+     */
+    --accent: 219 97% 47%;       /* #0455EC — 6.0:1 on white, 5.2:1 on the page */
+    --accent-fill: 219 97% 47%;  /* the same blue — white on it is 6.0:1 */
+    --accent-hover: 219 97% 40%; /* white on it 7.6:1 */
+    --accent-soft: 219 97% 96.5%;
+
+    /*
+     * The playful tints.
+     *
+     * Five pastel grounds and, for each, an ink dark enough to carry a
+     * heading on it (≥ 7:1 on its own tint). They are the iOS widget family
+     * — pink, mint, sky, lavender, peach — kept desaturated enough to sit
+     * beside the one blue without shouting, and used only on cards whose
+     * text sits directly on the tint, never behind glass.
+     */
+    --tint-pink: 336 80% 93%;
+    --tint-pink-ink: 336 60% 34%;
+    --tint-mint: 148 52% 90%;
+    --tint-mint-ink: 152 55% 24%;
+    --tint-sky: 206 90% 92%;
+    --tint-sky-ink: 210 70% 30%;
+    --tint-lavender: 258 78% 93%;
+    --tint-lavender-ink: 258 45% 36%;
+    --tint-peach: 28 95% 91%;
+    --tint-peach-ink: 24 65% 32%;
+    --tint-lime: 84 62% 90%;
+    --tint-lime-ink: 92 50% 24%;
     --on-accent: 0 0% 100%;
 
     /*
@@ -83,6 +127,29 @@
     --negative-soft: 6 72% 97%;
 
     /*
+     * ===================================================================
+     * FILLS ARE NOT TEXT
+     * ===================================================================
+     *
+     * The three tokens above are tuned to be *read* — dark enough to clear
+     * 4.5:1 as a word on white. They were also being used as bar fills, dots
+     * and rulers, and a bar in a text-safe green is a forest green, a bar in
+     * a text-safe red is brick. Neither is a colour Apple has ever shipped,
+     * and a chart with three of them side by side reads as a traffic light.
+     *
+     * Apple keeps the two jobs apart: the system colours (#34C759, #FF9500,
+     * #FF3B30) are for fills and small marks, where vividness at low area is
+     * the point, and text in those semantics is darker. These are the fill
+     * variants, measured from the system palette, and they are the only
+     * semantic colour a bar or a dot may carry. Text keeps the tokens above.
+     * The accent already had this split (`--accent` / `--accent-fill`); the
+     * semantics now match it.
+     */
+    --positive-fill: 135 59% 49%;   /* #34C759 — systemGreen */
+    --caution-fill: 35 100% 50%;    /* #FF9500 — systemOrange */
+    --negative-fill: 3 100% 59%;    /* #FF3B30 — systemRed */
+
+    /*
      * Depth, or the absence of it.
      *
      * The card shadows are set to none rather than deleted, so any
@@ -99,8 +166,18 @@
     --ambient-b: 240 2% 53%;
     --ambient-strength: 0.06;
 
-    --shadow-card: none;
-    --shadow-card-hover: none;
+    /*
+     * A soft lift, not none.
+     *
+     * The ground under every page is now the landing page's mesh — a field
+     * with colour in it — and a white card on colour is separated by its own
+     * whiteness, so it needs no border. What it does need is a shadow just
+     * wide and faint enough to say "sitting on", which is the one thing the
+     * reference product pages all agree on. Flat white on flat grey was
+     * right when the grey was flat.
+     */
+    --shadow-card: 0 1px 2px hsl(240 3% 12% / 0.04), 0 12px 32px -16px hsl(240 3% 12% / 0.14);
+    --shadow-card-hover: 0 1px 2px hsl(240 3% 12% / 0.05), 0 16px 40px -16px hsl(240 3% 12% / 0.2);
     --shadow-float: 0 4px 24px -8px hsl(240 3% 12% / 0.12);
     --shadow-lift: 0 8px 40px -12px hsl(240 3% 12% / 0.16);
 
@@ -167,10 +244,25 @@
      * dimmer. Both clear AA; neither stops looking like system blue.
      */
     /* System blue, dark variant. Brighter as text, deeper as a fill. */
-    --accent: 211 100% 66%;      /* link text — 7.9:1 on the page */
-    --accent-fill: 211 100% 43%; /* white on it is 5.0:1 */
-    --accent-hover: 211 100% 52%;
-    --accent-soft: 214 60% 16%;
+    --brand-mark: 219 100% 70%;  /* the mark, lifted off the dark ground */
+    /* The brand hue, lifted for the dark ground — the same move the mark
+       makes above, and the same numbers the light theme clears. */
+    --accent: 219 97% 73%;       /* link text — 8.0:1 on the page, 7.1:1 on a card */
+    --accent-fill: 219 97% 52.5%;/* white on it is 5.0:1 */
+    --accent-hover: 219 97% 62%;
+    --accent-soft: 219 60% 16%;
+    --tint-pink: 336 30% 16%;
+    --tint-pink-ink: 336 70% 78%;
+    --tint-mint: 150 22% 14%;
+    --tint-mint-ink: 150 50% 70%;
+    --tint-sky: 210 35% 15%;
+    --tint-sky-ink: 208 80% 76%;
+    --tint-lavender: 258 30% 17%;
+    --tint-lavender-ink: 258 65% 80%;
+    --tint-peach: 26 32% 15%;
+    --tint-peach-ink: 26 75% 74%;
+    --tint-lime: 88 24% 14%;
+    --tint-lime-ink: 90 50% 68%;
     --on-accent: 0 0% 100%;
 
     /* Apple system colours, dark variants: they get brighter, not darker. */
@@ -180,6 +272,11 @@
     --caution-soft: 36 34% 13%;
     --negative: 4 78% 66%;
     --negative-soft: 4 38% 14%;
+
+    /* The system fills, dark: #30D158, #FF9F0A, #FF453A. */
+    --positive-fill: 134 63% 50%;
+    --caution-fill: 36 100% 52%;
+    --negative-fill: 3 100% 61%;
 
     --glass: 240 3% 12%;
     --glass-alpha: 0.72;
@@ -195,8 +292,8 @@
      * separation is carried entirely by the surface step - #000 page against
      * a #1D1D1F card is a clearer boundary than any shadow could draw.
      */
-    --shadow-card: none;
-    --shadow-card-hover: none;
+    --shadow-card: 0 1px 2px hsl(0 0% 0% / 0.3), 0 12px 32px -16px hsl(0 0% 0% / 0.5);
+    --shadow-card-hover: 0 1px 2px hsl(0 0% 0% / 0.3), 0 16px 40px -16px hsl(0 0% 0% / 0.6);
     --shadow-float: 0 4px 24px -8px hsl(0 0% 0% / 0.6);
     --shadow-lift: 0 8px 40px -12px hsl(0 0% 0% / 0.7);
 
@@ -214,11 +311,44 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    /*
+     * Nothing widens the page. A phone's layout viewport grows to fit
+     * whatever overflows it sideways — a fixed backdrop that bled 12% past
+     * the edge, a row that would not wrap — and every page then renders
+     * zoomed out by that much, which is what "the app is not proportioned
+     * on my phone" turned out to mean. `clip` rather than `hidden`: it
+     * makes no scroll container, so sticky bars and scroll timelines keep
+     * working against the viewport.
+     */
+    overflow-x: clip;
   }
 
   body {
     @apply bg-canvas text-ink text-body antialiased;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    /*
+     * Optical sizing, which is now a real thing here.
+     *
+     * Inter is requested with its `opsz` axis (see `layout.tsx`), so the
+     * browser interpolates it from the rendered size: display headings get
+     * tighter apertures and narrower spacing, small labels keep open ones.
+     * `auto` is the initial value, but it is written out because it only does
+     * anything while the axis is being requested — if someone drops `axes`
+     * from the font call, this line is the pointer to what broke.
+     */
+    font-optical-sizing: auto;
+    /*
+     * There is deliberately no `font-feature-settings` here.
+     *
+     * It read `"cv02", "cv03", "cv04", "cv11"` — the widely-copied recipe for
+     * making Inter resemble SF Pro. Google Fonts' build of Inter contains no
+     * `cvXX` features whatsoever (its GSUB is `ccmp locl calt pnum tnum dnom
+     * numr frac`), so the line changed nothing while looking deliberate.
+     *
+     * Leaving it off also keeps the property free for `.tabular` below.
+     * `font-feature-settings` does not merge down the tree — a child that sets
+     * it replaces the parent's whole list — so a list here would have silently
+     * competed with every numeric column in the product.
+     */
     text-rendering: optimizeLegibility;
     /*
      * 400, which is Apple's.
@@ -280,44 +410,57 @@
   }
 
   /*
-   * `.display` is the heading style everywhere: sans, semibold, tightly
-   * tracked.
-   *
-   * This was a light serif. It read as a printed document rather than an
-   * instrument, and light weights at interface sizes are hard to scan — so the
-   * serif is gone entirely rather than confined to the marketing pages, where
-   * it would still have set the wrong first impression.
-   */
-  /*
    * ===================================================================
    * TWO WEIGHTS, AND THAT IS THE WHOLE SCHEME
    * ===================================================================
    *
-   * Apple runs 400 for everything you read and 600 for everything you scan.
-   * Nothing on their page is 500, and nothing is 700. Hierarchy comes from
-   * size and colour; weight only ever answers "is this a heading".
+   * 400 for everything you read, 600 for everything you scan. Nothing is 500,
+   * nothing is 700. Hierarchy comes from size and colour; weight only ever
+   * answers "is this a heading".
    *
    * These three classes exist so a heading cannot accidentally be set at body
    * weight — which is exactly what happened when an earlier edit deleted
    * `.display-xl` and `.display-lg` from this file: every headline on the
-   * landing page silently dropped to 400 and nothing errored, because a
-   * missing class is indistinguishable from a class that does nothing.
+   * landing page silently dropped to 400 and nothing errored, because a missing
+   * class is indistinguishable from a class that does nothing.
    *
-   * They set weight and nothing else. Size, tracking and leading all come
-   * from the `text-*` token paired with them, which is where those decisions
-   * are written down.
+   * They set weight and nothing else. Size, tracking and leading all come from
+   * the `text-*` token paired with them, which is where those decisions are
+   * written down.
+   *
+   * ## The serif is gone
+   *
+   * These used to switch to Instrument Serif — a second face, confined to
+   * display sizes, carrying the "change of voice" that emphasis was built on.
+   * Headings are Inter now, at 600, and the emphasis is carried by size, weight
+   * and colour instead. One face is the point of this pass.
+   *
+   * It also removed a special case that no longer had anything to fix: the
+   * serif had one weight and no tabular figures, so `.display.tabular` had to
+   * revert to the sans for every score in the product. With one face there is
+   * nothing to revert to, and the score is set the same way as everything else.
    */
   .display,
   .display-xl,
   .display-lg {
-    @apply font-sans font-semibold;
+    @apply font-semibold;
   }
 
   ::selection {
     background: hsl(var(--accent) / 0.16);
   }
 
-  /* Numeric data should align in columns. */
+  /*
+   * Numeric data aligns in columns.
+   *
+   * Both properties, on purpose: `font-variant-numeric` is the composable one
+   * and the one to reach for, and the explicit `tnum` is the belt-and-braces
+   * path. That pairing is only safe because nothing above sets a feature list
+   * for this to overwrite — see the note on `body`.
+   *
+   * `tnum` is present in every Inter subset shipped here, so this resolves to
+   * real tabular figures rather than silently doing nothing.
+   */
   .tabular {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum";
@@ -325,6 +468,23 @@
 }
 
 @layer components {
+  /*
+   * The skip link. Off-canvas until focused, then a solid pill at the top
+   * left in the accent — the one place the primary colour appears without a
+   * click having summoned it, which is right: it is the first control on the
+   * page and it exists only for someone navigating by keyboard.
+   */
+  .skip-link {
+    @apply fixed left-4 top-4 z-[100] -translate-y-24 rounded-pill bg-accent-fill px-4 py-2 text-body text-on-accent opacity-0;
+    /* Arbitrary-value utilities cannot sit inside @apply; the house curve is written out. */
+    transition:
+      transform var(--dur-react) var(--ease-snap),
+      opacity var(--dur-react) var(--ease-snap);
+  }
+  .skip-link:focus-visible {
+    @apply translate-y-0 opacity-100 outline-none ring-2 ring-accent/40 ring-offset-2 ring-offset-canvas;
+  }
+
   /*
    * Micro-label above a heading or field group. Uppercase and tracked so it
    * reads instantly as a label rather than as the start of a sentence — the
@@ -347,7 +507,17 @@
     /* On the scale: `caption` (13px), not a bespoke 12.5. This class was the
        last hard-coded size in the codebase and, because it lives in CSS rather
        than JSX, it survived the migration that cleared the other 572. */
-    @apply text-caption font-semibold tracking-normal text-ink-subtle;
+    /*
+     * No tracking override.
+     *
+     * It carried `tracking-normal` — left over from when this label was
+     * uppercase and needed the widened tracking cancelled. Under the old
+     * SF-derived scale, `caption` tracked *positive*, so pinning it to zero was
+     * a genuine tightening. Under Inter's curve `caption` is -0.006em, and the
+     * same override became a loosening: an eyebrow set wider than the caption
+     * text directly beneath it.
+     */
+    @apply text-caption font-semibold text-ink-subtle;
   }
 
   /*
@@ -494,6 +664,706 @@
    * product surfaces on the marketing pages — never for a data table, where
    * translucency costs legibility for nothing.
    */
+  /*
+   * ===================================================================
+   * THE AMBIENT FIELD — which, until now, did not exist
+   * ===================================================================
+   *
+   * `Ambient` renders `<div class="ambient" />`, it is placed on five sections,
+   * and **this rule was never written**. Measured on the running page: five
+   * elements, zero height, no background, fully transparent. The component was
+   * a no-op everywhere it appeared.
+   *
+   * That is why the closing call to action was the only section on the page
+   * with any colour in it — it does not use `Ambient` at all, it hand-rolls two
+   * blurred circles of its own. Every other section asked for the light and got
+   * nothing, so the page read as a column of flat white bands with one warm
+   * moment at the very bottom.
+   *
+   * Three radial fields rather than one: a blue high on the left, a cool grey
+   * opposite it, and a wider blue rising from below. One gradient reads as a
+   * spotlight aimed at the section; three overlapping at different scales read
+   * as light in a room, which is the difference between a background effect and
+   * an atmosphere.
+   *
+   * Gradients, not blurred boxes. A `blur(130px)` filter on a large element is
+   * one of the most expensive things a page can paint and has to be re-rasterised
+   * on resize; a radial gradient of the same softness costs nothing and cannot
+   * bleed outside its own box.
+   *
+   * `inset: -10%` lets the fields run past the section edges so the falloff is
+   * never visible as an edge — the parent clips it.
+   *
+   * Every foreground surface in this product is opaque, so nothing here can
+   * affect the contrast of any text. It sits behind the page, not in it.
+   */
+  /*
+   * ===================================================================
+   * THE LIVING FIELD — the hero's light, and it moves
+   * ===================================================================
+   *
+   * `.ambient` below is still. That was a deliberate call for the product
+   * pages, and the note on it is right about them: an app's background should
+   * not perform. The landing page is not the app. It is the one screen whose
+   * whole job is to be looked at, and a hero whose light never changes reads
+   * as a printed poster — which is most of why the page felt static even
+   * though every element on it technically animated on entry.
+   *
+   * Two pools, on `transform` only, each with a static blur baked into its
+   * own composited layer, so the compositor moves two rasterised bitmaps and
+   * the main thread does nothing. Periods of 26s and 37s: the pair never
+   * returns to the same arrangement inside a visit, so there is no loop to
+   * notice. Amplitude is a few percent of the viewport — at this speed the eye
+   * cannot see motion, only that the light is different from a moment ago.
+   *
+   * Paused by the component when the hero is off-screen, and off entirely
+   * under reduced motion, where the pools stand still and the hero is lit the
+   * same way as every other section.
+   */
+  /*
+   * The mesh — the hero's ground, with colour in it.
+   *
+   * Four pools of the tints above over the page's own off-white: lavender,
+   * pink, peach, sky. Each drifts on its own period on `transform` only, the
+   * same way `.living-field` does, and none of them ever sits under text
+   * that is not on an opaque surface or in the hero's own two-colour
+   * headline, which was checked against the palest and the deepest point of
+   * every pool. Grain from `.grain` on the section keeps it from banding.
+   */
+  .mesh {
+    position: absolute;
+    inset: -12%;
+    overflow: hidden;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%);
+  }
+  .mesh > i {
+    position: absolute;
+    display: block;
+    border-radius: 9999px;
+    filter: blur(64px);
+    will-change: transform;
+    transform: translate3d(0, 0, 0);
+  }
+  .mesh > i:nth-child(1) {
+    width: 58vw; height: 58vw; max-width: 900px; max-height: 900px; left: 8%; top: -14%;
+    background: radial-gradient(circle at 50% 50%, hsl(258 90% 82% / 0.75), transparent 68%);
+    animation: living-a 29s cubic-bezier(0.4, 0, 0.6, 1) infinite alternate;
+  }
+  .mesh > i:nth-child(2) {
+    width: 50vw; height: 50vw; max-width: 760px; max-height: 760px; right: -6%; top: 2%;
+    background: radial-gradient(circle at 50% 50%, hsl(336 90% 84% / 0.7), transparent 68%);
+    animation: living-b 37s cubic-bezier(0.4, 0, 0.6, 1) infinite alternate;
+  }
+  .mesh > i:nth-child(3) {
+    width: 62vw; height: 40vw; max-width: 980px; max-height: 620px; left: 20%; bottom: -8%;
+    background: radial-gradient(ellipse at 50% 50%, hsl(26 100% 82% / 0.7), transparent 70%);
+    animation: living-c 33s cubic-bezier(0.4, 0, 0.6, 1) infinite alternate;
+  }
+  .mesh > i:nth-child(4) {
+    width: 40vw; height: 40vw; max-width: 620px; max-height: 620px; left: -8%; bottom: 6%;
+    background: radial-gradient(circle at 50% 50%, hsl(206 100% 82% / 0.7), transparent 68%);
+    animation: living-a 41s cubic-bezier(0.4, 0, 0.6, 1) infinite alternate-reverse;
+  }
+  .dark .mesh > i { opacity: 0.45; }
+  .mesh[data-paused] > i { animation-play-state: paused; }
+
+  /*
+   * The same mesh as the page's ground.
+   *
+   * The reference pages keep one field behind the whole document rather than
+   * one per section, so a white card anywhere on the page sits on colour and
+   * the sections read as things placed on a surface rather than as stripes.
+   * Fixed to the viewport, so the pools are always in view at any scroll
+   * position and the compositor paints the blur once. The section-level
+   * fade mask is off; nothing below it needs an edge to end on.
+   */
+  .mesh-page {
+    position: fixed;
+    /* Edge to edge, not past it — see the note on `html`. The blobs are
+       blurred, so the viewport edge is not a visible cut. */
+    inset: 0;
+    z-index: -1;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .mesh-page > i { opacity: 0.85; }
+  .dark .mesh-page > i { opacity: 0.38; }
+
+  /*
+   * A rail of cards.
+   *
+   * Full-bleed and scrollable sideways, with the first card on the
+   * container's left edge and the track padded so the last card can reach
+   * it too. Snap points on every card, the scrollbar hidden — the page's own
+   * scroll does not compete with it, because the wheel only moves the rail
+   * when the pointer is over it and the gesture is horizontal.
+   */
+  .rail {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 2%, #000 96%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 2%, #000 96%, transparent);
+  }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail-track {
+    display: flex;
+    gap: 1rem;
+    width: max-content;
+    padding-inline: max(1.5rem, calc((100vw - 1440px) / 2 + 1.5rem));
+    padding-block: 0.5rem 1rem;
+  }
+  .rail-item {
+    scroll-snap-align: start;
+    width: min(20rem, 82vw);
+    flex: none;
+  }
+
+  /* The FAQ wall: the rows fade at both edges, the way the rail does. */
+  .faq-wall {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+  }
+
+  /*
+   * A tile that floats.
+   *
+   * Each drifts a few pixels on its own period so the set never moves in
+   * unison — the difference between a mobile hanging in a draught and a
+   * marching band. Decorative, and therefore off under reduced motion.
+   */
+  .float { animation: float-a 7s ease-in-out infinite; }
+  .float:nth-child(2n) { animation-name: float-b; animation-duration: 8.5s; }
+  .float:nth-child(3n) { animation-name: float-c; animation-duration: 9.5s; }
+  .float:nth-child(5n) { animation-duration: 11s; }
+  @keyframes float-a { 0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); } 50% { transform: translate3d(0, -10px, 0) rotate(-1.5deg); } }
+  @keyframes float-b { 0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); } 50% { transform: translate3d(0, 12px, 0) rotate(1.5deg); } }
+  @keyframes float-c { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(6px, -7px, 0); } }
+
+  /*
+   * The lit ring, for the one button that matters.
+   *
+   * A wrapper, not the button. Painting order inside a stacking context is
+   * the root's own background first and *then* its negative-z children, so
+   * a `::before` at z-index −1 on the button itself paints over the button's
+   * fill — the pill came out translucent with the ring showing through it.
+   * On a wrapper with no background of its own the ring paints over
+   * nothing, and the button, a positioned child, paints above it.
+   */
+  .glow-ring {
+    position: relative;
+    display: inline-flex;
+    border-radius: theme(borderRadius.pill);
+    isolation: isolate;
+    transition: transform var(--dur-react) var(--ease-snap);
+  }
+  .glow-ring:hover { transform: translateY(-2px); }
+  .glow-ring:active { transform: translateY(0); }
+  .glow-ring > * { position: relative; }
+  .glow-ring::before {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    z-index: -1;
+    border-radius: inherit;
+    background: conic-gradient(from 180deg, hsl(258 90% 72%), hsl(336 85% 74%), hsl(26 95% 72%), hsl(206 95% 70%), hsl(258 90% 72%));
+    filter: blur(6px);
+    opacity: 0.85;
+    transition: opacity var(--dur-fast) var(--ease-snap), filter var(--dur-fast) var(--ease-snap);
+  }
+  .glow-ring:hover::before { opacity: 1; filter: blur(9px); }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* `:nth-child(n)` so this outranks the per-pool rules above, which
+       carry a pseudo-class of their own. */
+    .mesh > i:nth-child(n), .float { animation: none; }
+  }
+
+  .living-field {
+    position: absolute;
+    inset: -12%;
+    overflow: hidden;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
+  }
+
+  .living-field > i {
+    position: absolute;
+    display: block;
+    border-radius: 9999px;
+    filter: blur(72px);
+    will-change: transform;
+    transform: translate3d(0, 0, 0);
+  }
+
+  .living-field > i:nth-child(1) {
+    width: 62vw;
+    height: 62vw;
+    max-width: 880px;
+    max-height: 880px;
+    left: 4%;
+    top: -8%;
+    background: radial-gradient(
+      circle at 50% 50%,
+      hsl(var(--ambient-a) / calc(var(--ambient-strength) * 5.5)),
+      transparent 68%
+    );
+    animation: living-a 26s cubic-bezier(0.4, 0, 0.6, 1) infinite alternate;
+  }
+
+  .living-field > i:nth-child(2) {
+    width: 54vw;
+    height: 54vw;
+    max-width: 760px;
+    max-height: 760px;
+    right: -4%;
+    top: 6%;
+    background: radial-gradient(
+      circle at 50% 50%,
+      hsl(var(--ambient-b) / calc(var(--ambient-strength) * 4.2)),
+      transparent 70%
+    );
+    animation: living-b 37s cubic-bezier(0.4, 0, 0.6, 1) infinite alternate;
+  }
+
+  .living-field > i:nth-child(3) {
+    width: 70vw;
+    height: 40vw;
+    max-width: 1000px;
+    max-height: 560px;
+    left: 15%;
+    bottom: -10%;
+    background: radial-gradient(
+      ellipse at 50% 50%,
+      hsl(var(--ambient-a) / calc(var(--ambient-strength) * 3.4)),
+      transparent 70%
+    );
+    animation: living-c 31s cubic-bezier(0.4, 0, 0.6, 1) infinite alternate;
+  }
+
+  .living-field[data-paused] > i {
+    animation-play-state: paused;
+  }
+
+  @keyframes living-a {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to { transform: translate3d(6vw, 4vh, 0) scale(1.08); }
+  }
+  @keyframes living-b {
+    from { transform: translate3d(0, 0, 0) scale(1.05); }
+    to { transform: translate3d(-5vw, 6vh, 0) scale(0.96); }
+  }
+  @keyframes living-c {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-4vw, -3vh, 0); }
+  }
+
+  /*
+   * The scroll cue under the hero copy: one chevron that drops and fades,
+   * twice a period, slowly. It is the only looping element on the first
+   * screen and it exists to say "the page continues and it does something" —
+   * which on a page built from pinned scenes is information, not decoration.
+   */
+  .scroll-cue {
+    animation: scroll-cue 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  @keyframes scroll-cue {
+    0%, 20% { transform: translate3d(0, 0, 0); opacity: 0.55; }
+    60% { transform: translate3d(0, 6px, 0); opacity: 1; }
+    100% { transform: translate3d(0, 0, 0); opacity: 0.55; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .living-field > i,
+    .scroll-cue {
+      animation: none;
+    }
+  }
+
+  .ambient {
+    position: absolute;
+    inset: -10%;
+    background:
+      radial-gradient(
+        45% 40% at 22% 18%,
+        hsl(var(--ambient-a) / calc(var(--ambient-strength) * 5)),
+        transparent 70%
+      ),
+      radial-gradient(
+        38% 45% at 82% 28%,
+        hsl(var(--ambient-b) / calc(var(--ambient-strength) * 3.5)),
+        transparent 72%
+      ),
+      radial-gradient(
+        62% 50% at 50% 96%,
+        hsl(var(--ambient-a) / calc(var(--ambient-strength) * 3.2)),
+        transparent 75%
+      );
+
+    /*
+     * And it reaches nothing *before* the section clips it.
+     *
+     * Without a mask the light is cut by `overflow-hidden` at full strength, so
+     * a lit section meets an unlit one along a straight horizontal line — six
+     * of them down the page.
+     *
+     * The stops are the whole trick, and the obvious ones are wrong. This
+     * element is `inset: -10%`, so it stands 1.2× the height of the section and
+     * hangs over both edges. The section therefore clips it at 8.33% and
+     * 91.67% of its own height — not at 0% and 100%. A mask running
+     * `transparent 0 → black 15%` is still **55% opaque** where the clip lands,
+     * which is a softer version of the same hard line rather than no line at
+     * all. Measured on the page: the Try → Specificity boundary was a visible
+     * step even after masking.
+     *
+     * So the transparent stops sit just inside the clip points, and the light
+     * occupies the middle half of the section. The cost is real — a lit section
+     * is no longer lit at its edges — and it is paid on purpose: continuity
+     * across the boundary is now the page field's job, and that one never gets
+     * clipped because it is not inside any section.
+     */
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 8.33%,
+      #000 28%,
+      #000 72%,
+      transparent 91.67%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 8.33%,
+      #000 28%,
+      #000 72%,
+      transparent 91.67%
+    );
+  }
+
+  /*
+   * ===================================================================
+   * ONE FIELD BEHIND THE WHOLE PAGE
+   * ===================================================================
+   *
+   * `.ambient` lights individual sections. This lights the document, and the
+   * difference is what the page had been missing.
+   *
+   * Measured before writing it: fourteen sections, six of them lit, each field
+   * clipped to its own section box. The light therefore *restarted* six times
+   * on the way down, which is the visual equivalent of a room where somebody
+   * switches the lamps on and off as you walk through it. Nothing was wrong
+   * with any single section; the page had no through-line.
+   *
+   * Eight pools placed on percentages of the document rather than on pixels,
+   * so they redistribute as sections grow and shrink and no pool can ever land
+   * exactly on a seam. They alternate sides and alternate the two ambient hues,
+   * and they are spaced unevenly — evenly spaced pools read as a repeating
+   * pattern, which is the one thing an atmosphere must not do.
+   *
+   * Peak alpha is roughly 0.10, against a page that is 96% white. That is low
+   * enough that no pool is legible as a shape and high enough that the tone
+   * genuinely moves between the top of the page and the bottom.
+   *
+   * Behind everything (`z-index: -1`), so it can never affect the contrast of
+   * any text — every foreground surface in this product is opaque.
+   */
+  .page-field {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        48% 9% at 16% 7%,
+        hsl(var(--ambient-a) / calc(var(--ambient-strength) * 1.9)),
+        transparent 70%
+      ),
+      radial-gradient(
+        42% 8% at 86% 16%,
+        hsl(var(--ambient-b) / calc(var(--ambient-strength) * 1.6)),
+        transparent 72%
+      ),
+      radial-gradient(
+        52% 9% at 24% 29%,
+        hsl(var(--ambient-a) / calc(var(--ambient-strength) * 1.5)),
+        transparent 72%
+      ),
+      radial-gradient(
+        44% 8% at 78% 41%,
+        hsl(var(--ambient-b) / calc(var(--ambient-strength) * 1.7)),
+        transparent 70%
+      ),
+      radial-gradient(
+        50% 9% at 20% 54%,
+        hsl(var(--ambient-a) / calc(var(--ambient-strength) * 1.6)),
+        transparent 72%
+      ),
+      radial-gradient(
+        46% 8% at 82% 67%,
+        hsl(var(--ambient-b) / calc(var(--ambient-strength) * 1.5)),
+        transparent 70%
+      ),
+      radial-gradient(
+        54% 9% at 30% 79%,
+        hsl(var(--ambient-a) / calc(var(--ambient-strength) * 1.7)),
+        transparent 72%
+      ),
+      radial-gradient(
+        50% 10% at 68% 92%,
+        hsl(var(--ambient-a) / calc(var(--ambient-strength) * 2.1)),
+        transparent 74%
+      );
+  }
+
+  /*
+   * The dark theme takes the same field at three quarters strength.
+   *
+   * Not a taste call. `--ambient-strength` is 0.10 in the dark theme against
+   * 0.06 in the light one, and the sections that carry their own `Ambient`
+   * were tuned when nothing sat behind them. Adding a document-wide field
+   * underneath multiplies that difference rather than adding to it, and the
+   * hero — the most strongly lit section on the page — went from rich to
+   * saturated. Scaling the field back where the multiplier is highest keeps
+   * both themes at the same perceived depth.
+   */
+  .dark .page-field {
+    opacity: 0.75;
+  }
+
+  /*
+   * ===================================================================
+   * THE ALTERNATING BAND, WITHOUT THE EDGE
+   * ===================================================================
+   *
+   * Sections alternate an off-white ground against a slightly lighter one, and
+   * that rhythm is right — it separates sections without drawing a line. What
+   * was wrong is that `bg-raised` is a flat opaque fill, so the change happened
+   * across a single row of pixels. Measured: `rgb(245,245,247)` to
+   * `rgb(250,250,251)`, six times down the page, each one a razor edge.
+   *
+   * Two changes fix it.
+   *
+   * **Soft edges.** The band fades in over 8rem at the top and out over 8rem at
+   * the bottom, so the tone arrives and leaves gradually. The middle is still
+   * fully raised, so the rhythm is unchanged at a glance — only the seam is
+   * gone.
+   *
+   * **A veil, not a fill.** It is white at 0.5 alpha rather than an opaque
+   * `--raised`, which lands on the same colour (245 + 0.5 × 10 = 250, exactly
+   * `--raised`) but lets the page field show through underneath. An opaque band
+   * would punch six holes in the continuous field and undo it.
+   *
+   * The dark theme needs a much thinner veil for the same perceived step: its
+   * canvas and raised sit at 6% and 15% lightness, so the alpha that lands on
+   * the second from the first is 0.09, not 0.5.
+   */
+  .band {
+    background-image: linear-gradient(
+      to bottom,
+      hsl(0 0% 100% / 0) 0,
+      hsl(0 0% 100% / 0.5) 34%,
+      hsl(0 0% 100% / 0.5) 66%,
+      hsl(0 0% 100% / 0) 100%
+    );
+  }
+
+  .dark .band {
+    background-image: linear-gradient(
+      to bottom,
+      hsl(0 0% 100% / 0) 0,
+      hsl(0 0% 100% / 0.09) 34%,
+      hsl(0 0% 100% / 0.09) 66%,
+      hsl(0 0% 100% / 0) 100%
+    );
+  }
+
+  /*
+   * The closing bloom, as gradients rather than blurred boxes.
+   *
+   * This was two `rounded-full` divs at `blur(130px)` and `blur(120px)`. They
+   * looked right and cost far too much: a blur of that radius on a 62rem
+   * element is among the most expensive things a page can paint, it
+   * re-rasterises on every resize, and it was the only place on the page still
+   * doing it — `.ambient` had already been moved to gradients for exactly this
+   * reason. Same light, same alphas, no filter.
+   */
+  /*
+   * ===================================================================
+   * THE GRAIN — a class that twelve sections asked for and never got
+   * ===================================================================
+   *
+   * `grain` appears on twelve of the fourteen sections on the landing page and
+   * **was never defined**, exactly as `.ambient` was not. Same failure, same
+   * silence: a class that does nothing is indistinguishable from a class that
+   * is not there.
+   *
+   * It is defined here as a dither rather than as a texture, and the
+   * distinction matters. The page now paints eight document-scale gradients
+   * plus a field per lit section, all of them very low contrast across a very
+   * large area — which is the exact condition that produces visible stepping in
+   * 8-bit colour. A little noise breaks the steps up. At 0.026 it is invisible
+   * as texture on its own; what it does is stop the gradients showing their
+   * seams.
+   *
+   * `z-index: -1` puts it under the section's content and over the section's
+   * background, so it dithers the field without ever sitting on top of text —
+   * a composited layer over type would cost legibility for nothing.
+   *
+   * The noise is generated once by `feTurbulence` and tiled at 140px, so it
+   * rasterises a single small patch rather than a full-page filter.
+   */
+  .grain::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.026;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23g)'/%3E%3C/svg%3E");
+    background-size: 140px 140px;
+  }
+
+  .dark .grain::after {
+    opacity: 0.05;
+  }
+
+  /*
+   * The footer arrives instead of starting.
+   *
+   * It was `border-t border-line bg-surface`: a hairline and an opaque white
+   * slab. Measured at the end of the landing page, that was the last hard
+   * transition on the document — the field ran the full height of the page and
+   * then stopped dead against a stroke, in the one place every reader reaches.
+   *
+   * The border is gone and the white now fades in over 6rem, so the footer
+   * still reads as a lighter region than the page without announcing itself
+   * with a line. It stays fully opaque from 6rem down, which is where all but
+   * the first row of its content sits, so nothing here costs contrast.
+   *
+   * Written against `--surface` rather than a literal white so it follows the
+   * theme, and used on all four marketing pages rather than only this one —
+   * the seam is the same on every page that has a footer.
+   */
+  .footer-blend {
+    background-image: linear-gradient(
+      to bottom,
+      hsl(var(--surface) / 0) 0,
+      hsl(var(--surface)) 6rem,
+      hsl(var(--surface)) 100%
+    );
+  }
+
+  /*
+   * ===================================================================
+   * THE CLOSING BLOOM — behind the words, not under them
+   * ===================================================================
+   *
+   * The light was centred at **92%** of this section. Measured, the text block
+   * runs from 33% to 71% — so the bloom peaked below every line of it and the
+   * colour read as a wash pooling at the bottom of the page rather than as
+   * anything to do with the words. Moving the centre to 58% puts the strongest
+   * part of the light inside the text block, which is the whole ask.
+   *
+   * ## Why the white lift exists, and why it is the first layer
+   *
+   * Blue behind dark grey text is a contrast problem, and this page has almost
+   * no room for it: `--ink-subtle` measures **4.54:1** on the bare canvas, so
+   * *any* saturated tint behind it drops the line below AA. Cranking the blue
+   * and hoping is how a section ends up looking rich and being unreadable.
+   *
+   * So the bloom is paired with a soft white lift sitting **on top** of it,
+   * centred on the same text block. It raises luminance exactly where the words
+   * are, which buys back the contrast the blue spends — and it is also the
+   * better-looking answer, because a bright pocket inside a field of colour is
+   * what "the light is highlighting the text" actually looks like. The lift is
+   * what lets the blue go to 0.42 alpha here, 40% stronger than before, instead
+   * of being capped around 0.30.
+   *
+   * Modelled at the three text baselines (bloom + lift + the page-field pool
+   * that reaches up into this section, composited over the canvas):
+   *
+   *   "Stop guessing."          ink-strong   ~13:1
+   *   "Know exactly where…"     ink-muted    ~5.1:1
+   *   "One analysis is free…"   ink-muted    ~4.8:1
+   *
+   * That last line was `ink-subtle` and is now `ink-muted` in the markup: text
+   * sitting on coloured material needs more weight than text on flat ground,
+   * and at `ink-subtle` it could not pass here at any useful blue.
+   *
+   * ## Dark theme
+   *
+   * Inverted reasoning, so inverted layers. The text is light, so the pocket
+   * has to be *darker* rather than lighter, and `--ambient-strength` is already
+   * 0.10 there against 0.06 here — the light theme's 7× would put a 0.70-alpha
+   * blue behind light grey text and take it to roughly 2.6:1. 5× is where the
+   * dark bloom lands: it holds the peak the section had before, and sampled at
+   * the same three baselines it measures 13.1:1, 6.0:1 and 5.4:1. 6× was also
+   * legible at 4.9:1, and was not worth the margin.
+   *
+   * The mask stays: this is the last section, so the bloom is clipped by the
+   * footer rather than by another section, and without it the page finishes on
+   * a horizontal line between the colour and the footer's flat ground.
+   */
+  .closing-field {
+    position: absolute;
+    inset: 0;
+    background:
+      /* 1. The lift, on top — the pocket the text sits in. */
+      radial-gradient(
+        46% 52% at 50% 52%,
+        hsl(0 0% 100% / 0.42),
+        transparent 72%
+      ),
+      /* 2. The bloom, centred on the text block rather than below it. */
+      radial-gradient(
+        72% 66% at 50% 58%,
+        hsl(var(--ambient-a) / calc(var(--ambient-strength) * 7)),
+        transparent 76%
+      ),
+      /* 3. A cool counter-light, so the centre is not the only thing lit. */
+      radial-gradient(
+        30% 60% at 90% 30%,
+        hsl(var(--ambient-b) / calc(var(--ambient-strength) * 3.7)),
+        transparent 70%
+      );
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      #000 14%,
+      #000 82%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      #000 14%,
+      #000 82%,
+      transparent 100%
+    );
+  }
+
+  .dark .closing-field {
+    background:
+      /* The pocket deepens instead of lifting — the text here is light. */
+      radial-gradient(
+        46% 52% at 50% 52%,
+        hsl(var(--canvas) / 0.5),
+        transparent 72%
+      ),
+      radial-gradient(
+        72% 66% at 50% 58%,
+        hsl(var(--ambient-a) / calc(var(--ambient-strength) * 5)),
+        transparent 76%
+      ),
+      radial-gradient(
+        30% 60% at 90% 30%,
+        hsl(var(--ambient-b) / calc(var(--ambient-strength) * 2.6)),
+        transparent 70%
+      );
+  }
+
   .glass {
     background: hsl(var(--glass) / var(--glass-alpha));
     backdrop-filter: blur(20px) saturate(1.6);
@@ -602,13 +1472,31 @@
    * *opacity of the glass* is state, so it lives with the component that owns
    * the state. `bg-surface/72` at rest, `bg-surface/90` once scrolled.
    */
+  /*
+   * A pill, and glass that stays glass.
+   *
+   * The radius was 28px on a 52px bar — nearly a pill but not one, so the
+   * ends read as slightly squared against the tab bar's frame. It is the
+   * pill token now, which is the shape the rest of the product's floating
+   * chrome uses.
+   *
+   * The scrolled state used to harden to 90% white, and on a page whose
+   * content passes under the bar constantly that read as an opaque slab
+   * sliding over the page — the opposite of the frosted tab bar it sits
+   * beside. Both states now stay inside the legibility floor documented
+   * above (0.66 at rest, 0.76 lifted) and the blur does the work of keeping
+   * the labels stable: at 28px nothing behind the bar has an edge left to
+   * fight the text with. The edge alpha rises a touch so the shape still
+   * has a boundary against a busy page.
+   */
   .nav-glass {
     position: relative;
-    border-radius: theme(borderRadius.2xl);
-    border: 1px solid hsl(var(--nav-edge) / 0.08);
+    border-radius: theme(borderRadius.pill);
+    border: 1px solid hsl(var(--nav-edge) / 0.1);
     box-shadow:
       0 1px 1px hsl(240 3% 12% / 0.04),
-      0 6px 20px -6px hsl(240 3% 12% / 0.12);
+      0 8px 24px -8px hsl(240 3% 12% / 0.14),
+      inset 0 0 0 1px hsl(0 0% 100% / 0.35);
     transition:
       background-color var(--dur-fast) var(--ease-snap),
       border-color var(--dur-fast) var(--ease-snap),
@@ -697,12 +1585,58 @@
    * every surface is exactly what makes an interface look drawn rather than
    * built.
    */
-  .panel {
-    position: relative;
+  /*
+   * Now the landing page's card: a larger radius, the soft shadow above and
+   * a hairline that is really a rim of the card's own colour at 5% ink — the
+   * same treatment as every white tile on the marketing page, so the product
+   * and its page are recognisably one object.
+   */
+  /*
+   * A tile: the white row inside a card.
+   *
+   * The bento on the landing page puts every fragment of data on a white
+   * rounded tile with a soft shadow and a 4% rim, on a tinted ground. The
+   * product's lists used to be one white block cut by hairlines; they are
+   * tiles now, with the bento's gap between them, so a section reads as a
+   * set of things rather than a table. On a white card the tile drops to the
+   * raised step so it still stands off its ground.
+   */
+  .tile {
     border-radius: theme(borderRadius.xl);
     background: hsl(var(--surface));
+    box-shadow: var(--shadow-card), 0 0 0 1px hsl(var(--ink) / 0.04);
+    /*
+     * A tile is usually a grid or flex item, and one with a truncating
+     * line inside would otherwise refuse to shrink below that line's full
+     * width — and on a phone that widens the whole page. See `html`.
+     */
+    min-width: 0;
+  }
+  /*
+   * The app column. The bar is a 1024px pill; a page whose content runs to
+   * 1392px under it has two different edges on one screen. Every container
+   * inside the app shell stops where the pill stops.
+   */
+  .app-shell .container { max-width: 64rem; }
+
+  /* A phone gives a tile 16px of padding, not 20 — see the container note. */
+  @media (max-width: 639px) {
+    .tile.px-5, .tile.p-5, .tile.px-6, .tile.p-6 { padding-left: 1rem; padding-right: 1rem; }
+    .tile.py-5, .tile.p-5, .tile.py-6, .tile.p-6 { padding-top: 1rem; padding-bottom: 1rem; }
+  }
+  .panel .tile {
+    background: hsl(var(--raised));
+    box-shadow: none;
+  }
+
+  .panel {
+    position: relative;
+    border-radius: 1.5rem;
+    background: hsl(var(--surface));
+    box-shadow: var(--shadow-card), 0 0 0 1px hsl(var(--ink) / 0.05);
     transition:
       background-color var(--dur-react) var(--ease-snap),
+      box-shadow var(--dur-react) var(--ease-snap),
       opacity var(--dur-react) var(--ease-snap);
   }
 
@@ -891,6 +1825,287 @@
  * six pixels low, and nobody can tell. It is also the more restrained gesture —
  * the page settles rather than materialising.
  */
+/*
+ * ===================================================================
+ * SCROLL REVEALS — HIDDEN BY THE CLIENT, NEVER BY THE SERVER
+ * ===================================================================
+ *
+ * `Reveal` used to carry its own hidden state as an inline style — `opacity:
+ * shown ? 1 : 0`, where `shown` is necessarily false during server rendering.
+ * So the **server shipped every reveal at `opacity: 0`**, and the only thing
+ * that could ever undo that was a completed hydration plus an
+ * IntersectionObserver that actually reported an intersection.
+ *
+ * Curling the analysis page confirms it: seven `data-reveal` elements, each
+ * carrying an inline `opacity:0`, holding the whole report below the score.
+ * The root layout had a `<noscript>` guard for this, and it covers exactly one
+ * of the ways it can go wrong — JavaScript switched off — while doing nothing
+ * for JavaScript that is present and fails to finish: a hydration error in any
+ * component above, a viewport an observer cannot measure, an embedded or
+ * offscreen frame. In all of those the markup is delivered, correct, and
+ * invisible, with nothing logged.
+ *
+ * Inverting it costs nothing and removes the whole class. The server now emits
+ * content in its final readable state; the hidden state lives here, behind an
+ * attribute set by a script that runs before first paint (so there is no
+ * flash) and **removes itself** if hydration never reports in. What degrades on
+ * failure is the animation, which is the thing that should degrade.
+ */
+/*
+ * Transform only. No opacity — and this is the load-bearing decision.
+ *
+ * `route-in`, `stack-in`, `meter-fill` and `meter-rise` all animate transform
+ * alone, and each carries a comment explaining why: an animation or transition
+ * only advances while frames are being composited, so anything whose *start*
+ * value is `opacity: 0` is invisible for exactly as long as the frame clock is
+ * stopped — which, in a background tab or a rendering pipeline that never
+ * paints, is forever. Frozen at its start, a transform-only reveal is simply
+ * there, fourteen pixels low, and nobody can tell.
+ *
+ * `Reveal` was the one place that had not adopted the rule, and it is the one
+ * used on every screen in the product. Verified: with `requestAnimationFrame`
+ * not firing, all seven reveals on the analysis page held their start value
+ * indefinitely — `data-shown` correctly set on every one of them, the class
+ * logic working perfectly, and the page blank because a transition cannot run
+ * without frames. No amount of correct JavaScript fixes that; only not
+ * depending on opacity does.
+ *
+ * The rise is what communicates arrival anyway. The fade was never carrying
+ * information the movement did not already carry, and it was the only part
+ * that could fail closed.
+ */
+html[data-reveal-armed] [data-reveal] {
+  transition: transform var(--dur-reveal) var(--ease-out) var(--reveal-delay, 0s);
+}
+
+html[data-reveal-armed] [data-reveal="up"] {
+  transform: translateY(14px);
+}
+
+html[data-reveal-armed] [data-reveal="scale"] {
+  transform: translateY(10px) scale(0.985);
+}
+
+html[data-reveal-armed] [data-reveal][data-shown] {
+  transform: none;
+}
+
+/*
+ * ===================================================================
+ * EDITORIAL REVEALS — TYPE THAT IS SET, FIGURES THAT ARE UNCOVERED
+ * ===================================================================
+ *
+ * The page's reveals were all one gesture: everything rises fourteen pixels.
+ * That is correct, safe and completely characterless — a heading, a chart and a
+ * paragraph all arriving the same way is what makes a page read as generated,
+ * because nothing on it is being treated as the thing it actually is.
+ *
+ * Two more gestures, and only two, each matched to a kind of content:
+ *
+ *   `lines`  a heading assembles line by line, each rising out from behind its
+ *            own edge. Type is the one element on a marketing page that should
+ *            look *composed*, and a mask is how you say so.
+ *   `wipe`   a figure is uncovered from the top down rather than faded in —
+ *            the difference between a panel that loads and a panel that is
+ *            being shown to you.
+ *
+ * ## The curve is not the house curve
+ *
+ * `--ease-out` is front-loaded: 22% of the distance in the first 10% of the
+ * time. That is right for something answering a click and wrong for a sentence,
+ * because text that snaps reads as mechanical rather than as placed.
+ * `--ease-editorial` accelerates and decelerates evenly over a longer beat.
+ *
+ * It is deliberately a separate token rather than a change to `--ease-out`:
+ * these three rules are the only things that use it, so the product's fifty
+ * other transitions keep the curve they were tuned with.
+ *
+ * ## Both of these hide content, so both depend on the frame probe
+ *
+ * A line starts fully below its mask and a wipe starts fully clipped. Neither
+ * degrades gracefully on its own — a stalled compositor would leave headings
+ * and figures blank. `RevealScript` probes `requestAnimationFrame` once and
+ * strips `data-reveal-armed` when it does not answer, which is what makes these
+ * two rules safe to write at all.
+ */
+html[data-reveal-armed] [data-reveal="lines"] .reveal-line {
+  transform: translateY(105%);
+  transition: transform var(--dur-line) var(--ease-editorial) var(--line-delay, 0s);
+}
+
+html[data-reveal-armed] [data-reveal="lines"][data-shown] .reveal-line {
+  transform: none;
+}
+
+/*
+ * The figure is uncovered, and it moves while it is being uncovered.
+ *
+ * `clip-path` alone reads as a blind being raised — flat, and slightly cheap.
+ * Pairing it with a small rise means the panel is arriving *and* being revealed,
+ * which is the difference between a transition and a curtain. The clip runs
+ * slightly longer than the travel so the movement settles first and the last of
+ * the reveal lands on a panel that has already stopped.
+ */
+html[data-reveal-armed] [data-reveal="wipe"] {
+  clip-path: inset(0 0 100% 0);
+  transform: translateY(18px);
+  transition:
+    clip-path var(--dur-wipe) var(--ease-editorial) var(--reveal-delay, 0s),
+    transform var(--dur-line) var(--ease-editorial) var(--reveal-delay, 0s);
+}
+
+html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
+  clip-path: inset(0 0 0 0);
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-reveal-armed] [data-reveal] {
+    transform: none;
+    transition: none;
+  }
+
+  html[data-reveal-armed] [data-reveal="lines"] .reveal-line {
+    transform: none;
+    transition: none;
+  }
+
+  html[data-reveal-armed] [data-reveal="wipe"] {
+    clip-path: none;
+    transform: none;
+    transition: none;
+  }
+}
+
+/*
+ * ===================================================================
+ * THE EMPLOYER MARQUEE
+ * ===================================================================
+ *
+ * Two identical copies of the list sit side by side; the track translates by
+ * exactly -50% of its own width, which lands the seam on the start of the
+ * second copy. Because that copy is pixel-identical to the first, the reset is
+ * invisible and the row appears to run forever.
+ *
+ * `-50%` rather than a pixel figure is what makes this survive: the distance is
+ * derived from the content, so adding a name, changing the typeface, or loading
+ * a wider fallback font cannot desynchronise the loop.
+ *
+ * This is the only animation in the product that never stops, and it is allowed
+ * to because the movement *is* the content — a marquee that has settled is a
+ * list. Everything else here runs once and holds.
+ *
+ * Hovering the row pauses it. A moving list you cannot finish reading is
+ * decoration; one that stops when approached is something you can look at.
+ */
+@keyframes marquee-track {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.marquee-track {
+  animation: marquee-track var(--marquee-duration, 60s) linear infinite;
+  will-change: transform;
+}
+
+.marquee-track--reverse {
+  animation-direction: reverse;
+}
+
+.group\/row:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+/*
+ * Reduced motion stops it outright rather than slowing it down.
+ *
+ * A perpetual horizontal drift is exactly the kind of motion that causes
+ * trouble, and there is no gentler version of "forever". Stopped, the two
+ * copies sit as one long row clipped by the container — which is a legible
+ * static list of employers, so nothing is lost but the movement.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
+}
+
+/*
+ * ===================================================================
+ * THE EMPLOYER MARKS — one flat ink at rest, real colour on approach
+ * ===================================================================
+ *
+ * The row mixes three kinds of artwork: full-colour horizontal lockups, the
+ * official single-colour glyphs, and four names set in type. They only read as
+ * one line of employers if their *resting* appearance is identical, and
+ * `grayscale(1)` does not achieve that — it maps each brand colour to its own
+ * luminance, so Spotify green and Airbnb coral desaturate to a pale grey while
+ * Stripe violet and Adobe red land much darker. Rendered side by side, that
+ * spread reads as "some of the logos are faded" rather than as one treatment.
+ *
+ * `brightness(0)` collapses every colour to the same black whatever it started
+ * as, which is the flat silhouette this needs. It is safe here because none of
+ * the six lockups contains a white fill — their counters are transparent
+ * knockouts, not painted white — so nothing fills in. That was checked against
+ * the artwork, not assumed; a lockup with white ink would come out as a blob.
+ *
+ * Dark mode has to invert as well as flatten, or the whole row is a black
+ * silhouette on a near-black page.
+ *
+ * The filter is static, so it rasterises once and the marquee's transform
+ * replays the cached layer — it does not re-filter per frame. Only the two
+ * marks in a hover transition are ever recomputed.
+ */
+.employer-mark {
+  --mark-ink: brightness(0);
+  filter: var(--mark-ink);
+  opacity: 0.62;
+  transition:
+    filter var(--dur-fast) var(--ease-snap),
+    opacity var(--dur-fast) var(--ease-snap),
+    transform var(--dur-fast) var(--ease-snap);
+}
+
+.dark .employer-mark {
+  --mark-ink: brightness(0) invert(1);
+  opacity: 0.66;
+}
+
+/*
+ * Approaching the row recedes it; the one mark under the cursor comes forward
+ * in its real colours.
+ *
+ * The hovered-mark rule is written as a descendant of the hovered row rather
+ * than as a bare `.employer-mark:hover`, and that is not stylistic:
+ * `.group\/row:hover .employer-mark` carries three class-level selectors, so a
+ * two-selector `.employer-mark:hover` loses the cascade to it and the mark you
+ * are pointing at would dim along with everything else.
+ *
+ * Gated on a fine pointer, so a tap on a phone cannot strand one mark lit with
+ * no way to clear it.
+ */
+@media (hover: hover) {
+  .group\/row:hover .employer-mark {
+    opacity: 0.16;
+  }
+
+  .group\/row:hover .employer-mark:hover {
+    --mark-ink: none;
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .employer-mark {
+    transition: none;
+  }
+
+  .group\/row:hover .employer-mark:hover {
+    transform: none;
+  }
+}
+
 @keyframes route-in {
   from { transform: translateY(6px); }
   to { transform: none; }
@@ -1006,7 +2221,20 @@
    */
   .microlabel {
     @apply text-meta font-semibold uppercase text-ink-subtle;
-    letter-spacing: 0.14em;
+    /*
+     * The one place in the system with positive tracking, and it has to be.
+     *
+     * The scale runs negative everywhere (Inter's own curve) because that is
+     * right for lowercase. Uppercase is the opposite problem: caps have flat
+     * sides and no ascender/descender variety, so at 12px they close up and
+     * become a block. They need opening out no matter what the face is.
+     *
+     * 0.1em, down from 0.14em, because six further call sites had typed
+     * `text-meta uppercase tracking-[0.1em] text-ink-subtle` by hand — the same
+     * label, one value apart. One number for all seven, and 0.1em is the one
+     * more of them already agreed on.
+     */
+    letter-spacing: 0.1em;
   }
 }
 
@@ -1020,31 +2248,46 @@
      */
     /*
      * ===================================================================
-     * MOTION, MEASURED FROM APPLE
+     * MOTION — MEASURED FROM APPLE'S APPS, NOT APPLE'S WEBSITE
      * ===================================================================
      *
-     * Counted across apple.com, one curve dominates everything:
+     * These tokens used to be counted off apple.com: `cubic-bezier(0.4, 0,
+     * 0.6, 1)` 229 times, no springs, nothing over a third of a second. The
+     * counting was accurate and the conclusion was wrong, because apple.com is
+     * a **brochure**. Its motion is scroll choreography on content nobody can
+     * grab. This is an app, and the interfaces it should be measured against —
+     * Files, Music, Stocks, Control Centre — are built on the opposite
+     * premise: everything is grabbable, everything is interruptible, and
+     * almost nothing runs on a fixed duration.
      *
-     *   cubic-bezier(0.4, 0, 0.6, 1)   229 uses
-     *   ease                           on opacity/transform, 171
-     *   ease-in-out                    on opacity, 54
+     * The specific damage of copying the brochure was one substitution. That
+     * curve is **symmetric** — it eases in as much as out — and it was bound
+     * to the token named `--ease-out`, which is what fifty entrances in this
+     * product reach for. A symmetric curve has covered 2% of its distance at
+     * 10% of its duration. On a 420ms reveal that is 40ms of the element
+     * sitting still after it was asked to arrive, and 40ms of stillness at the
+     * exact moment the eye is on it is the difference between an interface
+     * that answers and one that considers.
      *
-     * That first curve is the surprise. It is **symmetric** - it eases in
-     * as much as it eases out - where this system had been running expo
-     * ease-outs that dump 90% of the distance in the first third and then
-     * creep. Expo reads as eager. Apple's reads as considered: it takes a
-     * moment to leave, and arrives without overshoot.
+     * So the curves now split by **what kind of motion it is**, which is the
+     * distinction that actually predicts which curve is right:
      *
-     * There are no springs and no bounces anywhere on the page.
+     *   --ease-out     something ARRIVES or LEAVES — reveals, entrances,
+     *                  exits, a bar filling, a panel opening. Front-loaded:
+     *                  22% of the distance in the first 10% of the time.
+     *   --ease-in-out  something MOVES while staying on screen — a slider
+     *                  travelling between segments, a value morphing. Apple's
+     *                  own symmetric curve, kept, and now used only for the
+     *                  job it is correct for.
+     *   --ease-snap    something ANSWERS A PRESS — hover, active, colour.
+     *   --ease-drawer  a sheet or drawer travelling on its own axis.
      *
-     * Durations are short and clustered: 0.1s, 0.12s, 0.24s, 0.32s, 0.344s.
-     * Nothing on a content page runs longer than about a third of a second.
-     * The 620-900ms entrances this file used to define were roughly three
-     * times Apple's longest, which is most of why the product felt slow to
-     * respond even though nothing was actually slow.
+     * `--ease-out` is Emil Kowalski's strong ease-out rather than the CSS
+     * built-in, which is too weak to read as deliberate at these durations.
      */
-    --ease-out: cubic-bezier(0.4, 0, 0.6, 1);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-in-out: cubic-bezier(0.4, 0, 0.6, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
     /*
      * The one asymmetric curve, for things that leave the screen or answer
@@ -1088,6 +2331,26 @@
     --dur-enter: 320ms;
     --dur-slow: 340ms;
     --dur-deliberate: 500ms;
+    /* Scroll reveals. 280ms, down from 420 — see `reveal.tsx`. */
+    --dur-reveal: 280ms;
+
+    /*
+     * The editorial pair, for the two reveals that treat content as content.
+     *
+     * Measured off the reference the brief pointed at: its transitions cluster
+     * tightly at 240–300ms on `cubic-bezier(0.4, 0, 0.2, 1)` — a symmetric
+     * decelerate, gentler than this product's house curve and noticeably
+     * calmer than an expo. Almost nothing on that page is scroll-scrubbed; the
+     * motion happens *at* an element as it arrives, and it is over quickly.
+     *
+     * The durations here run past that band because these two carry more
+     * distance than a colour change: a line travels its own full height, and a
+     * wipe crosses a whole panel. 620/780ms keeps the *velocity* in the same
+     * register while letting the longer journeys finish properly.
+     */
+    --ease-editorial: cubic-bezier(0.4, 0, 0.2, 1);
+    --dur-line: 620ms;
+    --dur-wipe: 780ms;
   }
 }
 

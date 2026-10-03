@@ -82,7 +82,15 @@ export function Orb({
   const coronaRef = React.useRef<HTMLSpanElement>(null);
   const bodyRef = React.useRef<HTMLSpanElement>(null);
   const stateRef = React.useRef(state);
-  stateRef.current = state;
+  /*
+   * Kept current in an effect, not during render. Writing a ref while
+   * rendering is impure under React 19's rules; the animation loop below
+   * reads the previous state for at most one frame after a change, which on
+   * an ambient orb is invisible.
+   */
+  React.useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   React.useEffect(() => {
     if (reduced) return;
@@ -229,8 +237,8 @@ export function OrbStatus({ state }: { state: OrbState }) {
         className={cn(
           "size-1.5 rounded-full",
           state === "listening" && "bg-accent",
-          state === "speaking" && "bg-positive",
-          state === "thinking" && "bg-caution",
+          state === "speaking" && "bg-positive-fill",
+          state === "thinking" && "bg-caution-fill",
           state === "idle" && "bg-ink-subtle",
         )}
       />

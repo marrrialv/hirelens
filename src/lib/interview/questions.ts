@@ -116,7 +116,7 @@ export function generateQuestions(
        * grammatical without having to guess which ones are single words.
        */
       question: isWeak
-        ? `This role asks for “${row.skill}”. What is the closest thing you have actually done, and where are the edges of it?`
+        ? `This role asks for “${row.skill}”. What is the closest thing you have actually done, and where did it stop?`
         : `Walk me through where you have demonstrated “${row.skill}”. What were the hard parts?`,
       why: `“${row.skill}” is named as a required skill in this listing${
         row.evidence && row.match !== "missing" ? `, and your CV shows: ${row.evidence.toLowerCase()}` : ""
@@ -148,7 +148,7 @@ export function generateQuestions(
       // Single quotes: the UI wraps every question in double quotes, so an
       // embedded double quotation would nest confusingly.
       question: `This role involves ‘${fragment(responsibility)}’. When have you done something comparable?`,
-      why: "This is taken verbatim from the responsibilities section of the listing, so it is close to certain to come up in some form.",
+      why: "This is taken word for word from the responsibilities section of the listing, so it is close to certain to come up in some form.",
       relevance: 90,
       evidence: bestQuantifiedBullet(cv) ?? undefined,
     });

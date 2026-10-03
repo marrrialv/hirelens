@@ -19,11 +19,13 @@ export default function AuthLayout({
         }
       />
 
-      <main className="flex flex-1 items-center justify-center px-6 py-14">
-        <div className="w-full max-w-[380px]">{children}</div>
+      <main id="main" className="flex flex-1 items-center justify-center px-6 pb-14 pt-24">
+        {/* A card, because the ground has colour now and a bare form on a
+            field of pink reads as unfinished. */}
+        <div className="panel w-full max-w-[440px] p-7 sm:p-9">{children}</div>
       </main>
 
-      <footer className="border-t border-line py-5">
+      <footer className="border-t border-ink/[0.06] py-5">
         {/*
           The policy links belong here, not only in the marketing footer. This
           is the screen where someone hands over a CV, and it is the last point

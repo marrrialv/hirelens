@@ -35,7 +35,7 @@ export default function AppSectionError({
   }, [error]);
 
   return (
-    <div className="container py-12 sm:py-16">
+    <div className="container py-6 sm:py-12 lg:py-16">
       <div className="panel max-w-xl px-6 py-8 sm:px-8">
         <h1 className="display text-h2 text-ink-strong">
           This screen didn&rsquo;t load.

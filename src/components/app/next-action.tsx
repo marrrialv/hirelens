@@ -29,10 +29,12 @@ export function NextActionPanel({
   size?: "lg" | "md";
 }) {
   return (
-    <div className={cn("panel px-5 py-5 sm:px-6", className)}>
-      <p className="microlabel">{eyebrow}</p>
+    /* On the dashboard this is the lime card's body; elsewhere it is still a
+       panel of its own, so the card ground is the caller's to set. */
+    <div className={cn("rounded-2xl", className)}>
+      {eyebrow ? <p className="microlabel">{eyebrow}</p> : null}
 
-      <p className="mt-2 text-lead leading-relaxed text-ink">{action.because}</p>
+      <p className={cn("text-lead leading-relaxed text-ink", eyebrow && "mt-2")}>{action.because}</p>
 
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
         <Button asChild size={size}>

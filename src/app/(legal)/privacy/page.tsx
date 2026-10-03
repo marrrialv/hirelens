@@ -90,8 +90,8 @@ export default function PrivacyPage() {
         </p>
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
-            the individual CV bullet points being rewritten, when you use CV
-            optimisation;
+            the single CV lines being rewritten, when you ask us to rewrite
+            your CV;
           </li>
           <li>
             the answer you gave, when you ask for feedback in the interview
@@ -117,10 +117,47 @@ export default function PrivacyPage() {
           code produces.
         </p>
         <p>
-          The only other place your data goes is our hosting provider, which
-          stores the database that runs the product. Nothing is sold, and nothing
-          is shared with an employer — we never contact anyone on your behalf.
+          Beyond that, your data reaches two kinds of service, and nothing else:
         </p>
+        <Rows
+          items={[
+            {
+              term: "Our hosting and database provider",
+              detail:
+                "Stores the database that runs the product, and the product itself.",
+            },
+            {
+              term: "Our email provider",
+              detail:
+                "Receives your email address, and only that, when you ask for a password-reset link. No other email is sent — there is no newsletter and no marketing mail.",
+            },
+          ]}
+        />
+        <p>
+          Nothing is sold, and nothing is shared with an employer — we never
+          contact anyone on your behalf.
+        </p>
+      </Clause>
+
+      <Clause heading="Things you can choose to connect">
+        <p>
+          Two features reach outside the product, and both are off until you
+          turn them on.
+        </p>
+        <Rows
+          items={[
+            {
+              term: "Google Calendar",
+              detail:
+                "If you connect it, we read your calendar events (read-only) to find interviews and show them alongside your applications. We store the connection token encrypted, and the events we read. We never create, change or delete events, and disconnecting removes the token.",
+            },
+            {
+              term: "The browser extension",
+              detail:
+                "If you install it, it sends us the text, title and address of a job page only when you press its button on that page. It does not read other tabs, your browsing history, or anything you do not send. Its device token can be revoked from Settings.",
+            },
+          ]}
+        />
       </Clause>
 
       <Clause heading="Fetching a job listing">

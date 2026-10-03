@@ -6,7 +6,7 @@ import { DURATION, EASE_SNAP } from "@/lib/motion";
 import { ChevronDown, Plus } from "lucide-react";
 import { InsetGroup, InsetRow, PointsBadge, StateDot } from "./inset-list";
 import { STATE_LABEL, type Finding } from "@/lib/analysis/findings";
-import { cn } from "@/lib/utils";
+import { cn, formatPoints } from "@/lib/utils";
 
 /**
  * Your three biggest problems, each laid out across the page rather than down it.
@@ -60,21 +60,19 @@ export function Problems({
   if (!findings.length) {
     return (
       <p className="text-lead leading-relaxed text-ink-muted">
-        Nothing is working against this application. Your CV evidences all{" "}
-        <span className="tabular text-ink-strong">{requirements}</span> requirements
-        this listing states.
+        Nothing is working against this application. Your CV covers all{" "}
+        <span className="tabular text-ink-strong">{requirements}</span> things this
+        job asks for.
       </p>
     );
   }
 
   return (
     <div>
-      <div className="overflow-hidden rounded-xl bg-line/60">
-        <div className="grid gap-px">
-          {top.map((finding, i) => (
-            <ProblemRow key={finding.id} finding={finding} rank={i + 1} />
-          ))}
-        </div>
+      <div className="grid gap-2">
+        {top.map((finding, i) => (
+          <ProblemRow key={finding.id} finding={finding} rank={i + 1} />
+        ))}
       </div>
 
       {rest.length ? (
@@ -118,16 +116,17 @@ export function Problems({
                   <InsetGroup
                     footnote={
                       <>
-                        A figure means the engine models points recoverable by
-                        rewriting what is already true of you. Rows without one
-                        have no modelled remedy — you cannot write your way into
+                        A number means points you can win back by rewriting
+                        something already true of you. Rows without one cannot
+                        be fixed by wording — you cannot write your way into
                         experience you have not had.
                         {evidenced > 0 ? (
                           <>
                             {" "}
                             <span className="tabular text-ink-muted">{evidenced}</span>{" "}
-                            {evidenced === 1 ? "requirement is" : "requirements are"}{" "}
-                            already evidenced and not listed.
+                            {evidenced === 1 ? "thing is" : "things are"} already
+                            covered, so {evidenced === 1 ? "it is" : "they are"} not
+                            listed here.
                           </>
                         ) : null}
                       </>
@@ -184,7 +183,7 @@ function ProblemRow({ finding, rank }: { finding: Finding; rank: number }) {
   const [open, setOpen] = React.useState(false);
 
   return (
-    <article className="bg-surface px-5 py-6 sm:px-7 sm:py-7">
+    <article className="tile px-5 py-6 sm:px-6 sm:py-6">
       {/* Header: rank, requirement, state — and what it costs, right-aligned. */}
       <header className="flex items-start gap-4">
         <span
@@ -214,7 +213,7 @@ function ProblemRow({ finding, rank }: { finding: Finding; rank: number }) {
           {finding.points > 0 ? (
             <>
               <p className="tabular display text-h2 leading-none text-ink-strong">
-                +{finding.points}
+                +{formatPoints(finding.points)}
               </p>
               <p className="mt-1.5 text-caption text-ink-subtle">
                 points{finding.minutes ? ` · ${finding.minutes}m` : ""}
@@ -233,7 +232,7 @@ function ProblemRow({ finding, rank }: { finding: Finding; rank: number }) {
              */
             <>
               <p className="tabular display text-h2 leading-none text-ink-strong">
-                &minus;{finding.cost}
+                {finding.cost < 1 ? "<1" : <>&minus;{formatPoints(finding.cost)}</>}
               </p>
               <p className="mt-1.5 max-w-[7.5rem] text-caption leading-snug text-ink-subtle">
                 points, and no rewrite recovers them
@@ -241,7 +240,7 @@ function ProblemRow({ finding, rank }: { finding: Finding; rank: number }) {
             </>
           ) : (
             <p className="max-w-[7rem] text-caption leading-snug text-ink-subtle">
-              No modelled remedy
+              No fix by wording
             </p>
           )}
         </div>
@@ -250,7 +249,7 @@ function ProblemRow({ finding, rank }: { finding: Finding; rank: number }) {
       {/*
         The comparison: two columns, one hairline, no fills.
 
-        This is the single most important object on the page — the listing's own
+        This is the single most important object on the page — the job's own
         words against the CV's own words — and it was previously two grey boxes
         stacked inside a third surface. Side by side with a rule between them,
         the reader compares by moving their eye sideways, which is the gesture

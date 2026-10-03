@@ -126,7 +126,7 @@ function Delta({ value }: { value: number }) {
   return (
     <span
       className={cn(
-        "flex items-center gap-1.5 text-caption font-semibold tracking-normal normal-case",
+        "flex items-center gap-1.5 text-caption font-semibold normal-case",
         value > 0 ? "text-positive" : value < 0 ? "text-negative" : "text-ink-subtle",
       )}
     >

@@ -57,7 +57,7 @@ export function RecurringGaps({ gaps }: { gaps: RecurringGap[] }) {
             <motion.div
               className={cn(
                 "h-full rounded-full",
-                gap.fixableByWriting ? "bg-caution" : "bg-negative",
+                gap.fixableByWriting ? "bg-caution-fill" : "bg-negative-fill",
               )}
               initial={reduced ? false : { width: 0 }}
               animate={inView ? { width: `${(gap.timesShort / max) * 100}%` } : {}}

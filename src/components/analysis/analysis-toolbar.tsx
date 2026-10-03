@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { ChevronLeft } from "lucide-react";
+import { jobHeading } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /**
@@ -64,7 +65,10 @@ export function AnalysisToolbar({
       <div className="container">
         <div
           className={cn(
-            "nav-glass mx-auto flex max-w-[1320px] items-center gap-3 bg-surface/92 px-2 py-2",
+            /* No max-width. The toolbar has to share an edge with the report
+               beneath it, and the report now fills the container — a second cap
+               here is what made both of them sit inside the page's own nav. */
+            "nav-glass flex items-center gap-3 bg-surface/92 px-2 py-2",
             "backdrop-blur-[20px] backdrop-saturate-[1.8]",
           )}
         >
@@ -86,8 +90,8 @@ export function AnalysisToolbar({
           */}
           <div className="hidden min-w-0 flex-1 lg:block">
             <p className="truncate text-caption text-ink-strong">
-              {company}
-              <span className="text-ink-subtle"> — {role}</span>
+              {jobHeading(company, role).title}
+              <span className="text-ink-subtle"> — {jobHeading(company, role).subtitle}</span>
             </p>
           </div>
 

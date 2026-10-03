@@ -3,9 +3,10 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, FileText, Link2 } from "lucide-react";
+import { AlertCircle, ArrowRight, FileText, Link2, ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, Caveat, Note, Textarea, Input } from "@/components/ui/primitives";
+import { Caveat, Note, Textarea, Input } from "@/components/ui/primitives";
+import { AppCard } from "@/components/ui/app-card";
 import {
   AnalysisProgress,
   useAnalysisRun,
@@ -23,11 +24,27 @@ import { cn } from "@/lib/utils";
 
 type Mode = "url" | "paste";
 
-export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
+/**
+ * A job that arrived from the inbox rather than being typed here.
+ *
+ * The text is carried, not just the id: the analysis still runs on text the
+ * server receives in the request, exactly as a paste does, so an inbox capture
+ * and a paste are the same operation on the same path. The id rides along only
+ * so the inbox row can be marked done afterwards.
+ */
+export interface LeadPrefill {
+  id: string;
+  text: string;
+  company: string | null;
+  role: string | null;
+  url: string | null;
+}
+
+export function AnalyzeForm({ cv, lead }: { cv: ExistingCv; lead?: LeadPrefill }) {
   const router = useRouter();
   const [mode, setMode] = React.useState<Mode>("paste");
   const [url, setUrl] = React.useState("");
-  const [text, setText] = React.useState("");
+  const [text, setText] = React.useState(lead?.text ?? "");
   const run = useAnalysisRun();
   const error = run.error;
 
@@ -58,6 +75,18 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
   const restored = React.useRef(false);
 
   React.useEffect(() => {
+    /*
+     * A job opened from the inbox is not a draft.
+     *
+     * The saved draft is whatever was last typed on this screen; restoring it
+     * over a capture the user just clicked "Analyse" on would silently analyse
+     * the wrong listing. The capture wins, and the draft is left untouched for
+     * the next visit that has no lead.
+     */
+    if (lead) {
+      restored.current = true;
+      return;
+    }
     try {
       const saved = sessionStorage.getItem(DRAFT_KEY);
       if (saved) {
@@ -87,7 +116,9 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
 
   async function analyze() {
     const result = await run.start(
-      mode === "url" ? { jobUrl: url.trim() } : { jobText: text.trim() },
+      mode === "url"
+        ? { jobUrl: url.trim(), leadId: lead?.id }
+        : { jobText: text.trim(), leadId: lead?.id },
     );
     if (!result) return;
 
@@ -114,18 +145,14 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
   }
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <div className="px-5 pb-2 pt-5">
-          <p className="display text-h3 text-ink-strong">
-            The job
-          </p>
-          <p className="mt-1 text-body text-ink-muted">
-            Paste the description, or give us a link and we&rsquo;ll fetch it.
-          </p>
-        </div>
-
-        <div className="px-5 py-5">
+    <div className="space-y-5">
+      <AppCard
+        tint="sky"
+        icon={ListChecks}
+        title="The job"
+        description="Paste the description, or give us a link and we’ll fetch it."
+      >
+        <div className="tile p-5">
           <div className="flex gap-1 rounded-full border border-line bg-raised p-1">
             {(
               [
@@ -169,6 +196,7 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
               <div className="space-y-2">
                 <Textarea
                   rows={14}
+                  aria-label="Job listing text"
                   value={text}
                   onChange={(event) => setText(event.target.value)}
                   placeholder={
@@ -193,10 +221,10 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
             )}
           </div>
         </div>
-      </Card>
+      </AppCard>
 
-      <Card>
-        <div className="flex items-center justify-between gap-4 px-5 py-4">
+      <AppCard icon={FileText} title="Your CV">
+        <div className="tile flex items-center justify-between gap-4 px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex size-8 shrink-0 items-center justify-center rounded bg-raised">
               <FileText className="size-4 text-ink-muted" />
@@ -214,7 +242,7 @@ export function AnalyzeForm({ cv }: { cv: ExistingCv }) {
             <Link href="/profile">Change</Link>
           </Button>
         </div>
-      </Card>
+      </AppCard>
 
       {error ? (
         <Note

@@ -4,18 +4,23 @@ import {
   countAnalysesThisMonth,
   insertAnalysis,
   insertApplication,
+  updateLead,
 } from "@/lib/db/store";
 import { runAnalysis } from "@/lib/analysis/run";
 import type { AnalysisStreamMessage } from "@/lib/analysis/stages";
 import { ListingFetchError, fetchListing } from "@/lib/parsing/fetch-listing";
 import { parseJob } from "@/lib/parsing/job-parser";
-import { FREE_ANALYSES_PER_MONTH } from "@/lib/pricing";
+import { PLAN_LIMITS, planFor } from "@/lib/pricing";
 import type { Application } from "@/lib/types";
 import { consume, retryMessage } from "@/lib/auth/rate-limit";
+import { reportError } from "@/lib/observability";
 
 export const runtime = "nodejs";
 // Company research and model calls can take a while; give the route room.
 export const maxDuration = 60;
+
+/** Pasted listings above this are refused before parsing. */
+const MAX_BODY_CHARS = 60_000;
 
 function fail(error: string, hint: string | null = null, status = 400) {
   return NextResponse.json({ error, hint }, { status });
@@ -72,24 +77,53 @@ export async function POST(request: Request) {
     );
   }
 
-  if (user.plan === "free") {
+  const cap = PLAN_LIMITS[user.plan].analysesPerMonth;
+  if (cap !== null) {
     const used = await countAnalysesThisMonth(user.id);
-    if (used >= FREE_ANALYSES_PER_MONTH) {
+    if (used >= cap) {
       return fail(
-        "You've used your free analysis for this month.",
-        "Pro gives you unlimited analyses.",
+        cap === 1
+          ? "You've used your free analysis for this month."
+          : `You've used all ${cap} ${planFor(user.plan).name} analyses for this month.`,
+        user.plan === "free" ? "Plus gives you ten a month; Pro removes the cap." : "Pro removes the cap.",
         402,
       );
     }
   }
 
-  const body = (await request.json().catch(() => null)) as {
-    jobText?: unknown;
-    jobUrl?: unknown;
-  } | null;
+  /*
+   * Bounded before it is parsed.
+   *
+   * A route handler has no body limit of its own, so a client could post
+   * megabytes of "listing" and have it parsed, tokenised and matched against
+   * the CV on our CPU. The longest real listing in the corpus is under ten
+   * thousand characters; sixty thousand leaves room for the verbose ones and
+   * refuses the rest with a status code instead of a timeout.
+   */
+  const rawBody = await request.text().catch(() => "");
+  if (rawBody.length > MAX_BODY_CHARS) {
+    return fail(
+      "That listing is too long to analyse.",
+      "Paste the job description itself — the requirements, responsibilities and about sections — rather than the whole page.",
+      413,
+    );
+  }
+  let body: { jobText?: unknown; jobUrl?: unknown; leadId?: unknown } | null = null;
+  try {
+    body = rawBody ? JSON.parse(rawBody) : null;
+  } catch {
+    body = null;
+  }
 
   const jobUrl = typeof body?.jobUrl === "string" ? body.jobUrl.trim() : "";
   const pastedText = typeof body?.jobText === "string" ? body.jobText.trim() : "";
+  /*
+   * Which inbox item this came from, if any.
+   *
+   * Scoped to the caller when it is settled below, so a guessed id can only
+   * ever close one of your own leads — never read or affect anyone else's.
+   */
+  const leadId = typeof body?.leadId === "string" ? body.leadId.trim() : "";
 
   let jobText = pastedText;
   let sourceUrl: string | null = null;
@@ -199,6 +233,25 @@ export async function POST(request: Request) {
         };
         await insertApplication(application);
 
+        /*
+         * Settle the inbox item this came from.
+         *
+         * After the analysis and the application are safely stored, never
+         * before: a lead marked done by an analysis that then failed would
+         * disappear from the inbox with nothing to show for it, and the capture
+         * would have to be made again.
+         *
+         * Failure here is swallowed on purpose. The user has their analysis;
+         * an inbox row that still says "new" is a cosmetic problem, and turning
+         * it into a stream error would report a successful run as a failure.
+         */
+        if (leadId) {
+          await updateLead(leadId, userId, {
+            status: "analysed",
+            analysisId: analysis.id,
+          }).catch(() => undefined);
+        }
+
         send({
           type: "done",
           analysisId: analysis.id,
@@ -208,7 +261,7 @@ export async function POST(request: Request) {
           role: analysis.job.title,
         });
       } catch (error) {
-        console.error("[analyze] pipeline failed", error);
+        reportError("analysis", error, { route: "/api/analyze", userId, hasUrl: Boolean(sourceUrl) });
         send({
           type: "error",
           error: "The analysis failed partway through.",

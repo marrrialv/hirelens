@@ -1,14 +1,50 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import type {
   AnalysisResult,
   Application,
+  CalendarEvent,
+  Connection,
+  ConnectionProvider,
+  ConnectionSecrets,
+  DeviceToken,
+  JobLead,
+  JobSearch,
+  LeadOrigin,
+  LeadStatus,
+  QueuedJob,
+  QueuedJobStatus,
+  SearchCadence,
   SimulationSession,
   Stage,
   User,
 } from "@/lib/types";
-import type { StorageBackend } from "./backend";
+import type {
+  ConnectionRecord,
+  DeviceTokenRecord,
+  StorageBackend,
+} from "./backend";
 import { postgresBackend } from "./pg-backend";
 import { jsonBackend, markJsonDocumentMigrated } from "./json-backend";
+import {
+  contentFingerprint,
+  decryptSecret,
+  encryptSecret,
+  hashToken,
+  newOpaqueToken,
+} from "@/lib/crypto/secrets";
+
+/**
+ * Record ids.
+ *
+ * A local copy rather than `session.ts`'s `newId`, and not an oversight:
+ * `session.ts` imports `findUserById` from this file, so importing back the
+ * other way would be a cycle. Nine bytes of base64url, the same shape the rest
+ * of the product uses.
+ */
+function newId(prefix: string): string {
+  return `${prefix}_${randomBytes(9).toString("base64url")}`;
+}
 
 /**
  * Persistence.
@@ -104,8 +140,36 @@ import { jsonBackend, markJsonDocumentMigrated } from "./json-backend";
  *    be assessed carried a fixed neutral figure, so an undeterminable seniority
  *    (65) beat a determinable junior one (36) — a CV scored better for being
  *    unparseable.
+ * 19: the evaluation suite (tests/eval-report.ts) found five defects that
+ *    change stored rows. Elaborations of a requirement — "AWS: EKS, IAM, VPC
+ *    networking" — were each scored as a separate required row, so a senior
+ *    who ran AWS for a living was marked as missing three things; they are
+ *    facets of one row now. Evidence quotes were assembled from parsed parts
+ *    (a role's title and company, an entire role's bullets joined) rather
+ *    than quoted from the CV; every quote is now a line the candidate wrote.
+ *    Sub-point costs rounded to "0 points". A CV with no dated roles scored
+ *    "0 years"; it is now unassessed and says why. Industry was the first
+ *    keyword found anywhere in the text, so one "security" bullet classified
+ *    a satellite operator; it is ranked by where the words sit, and a degree
+ *    no longer makes "education" a candidate's industry.
+ * 20: the wording of every stored rationale and detail line. The scoring
+ *    engine writes sentences into the record — "your CV evidences 5 of the 9
+ *    required requirements this listing states" — so a plain-language pass
+ *    over them is invisible to anyone whose analysis already exists. No
+ *    number changes; only the words a person reads.
+ * 21: the second half of that pass — the verdict words ("Claimed, not
+ *    demonstrated" → "Listed, not shown"), the seven dimension labels, and
+ *    the advice, which told a solicitor missing a bar admission to add "a
+ *    migration, a project, an on-call rotation". The engine does not know
+ *    the trade, so it no longer supplies examples from one.
+ * 22: the last of the stored sentences — the skills rationale and the
+ *    rewrite reasons, which still spoke of evidence and calibration.
+ * 23: a plain-English pass over every stored sentence — the advice ran to
+ *    44-71 words in one breath. One idea per sentence now; no numbers move.
+ * 24: the verdict sentences, which described the situation instead of
+ *    saying what to do. No numbers move.
  */
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 24;
 
 /* ----------------------------------------------------- Backend selection --- */
 
@@ -636,4 +700,657 @@ export async function searchStats(userId: string): Promise<SearchStats> {
     trend: trend.length >= 3 ? trend : [],
     trendDelta,
   };
+}
+
+/* --------------------------------------------------------- Integrations --- */
+
+/**
+ * Connections, with the credential handling in one place.
+ *
+ * Encryption sits here rather than in either backend so there is exactly one
+ * implementation of it, for the same reason `recurringGaps` and `searchStats`
+ * live here: two copies of something this consequential are two chances to
+ * disagree.
+ */
+
+export interface ConnectionInput {
+  userId: string;
+  provider: ConnectionProvider;
+  providerAccountId: string | null;
+  scopes: string[];
+  accessToken: string | null;
+  /** Omit on a re-consent that did not return one — the stored value is kept. */
+  refreshToken?: string | null;
+  expiresAt: string | null;
+  syncCursor?: string | null;
+  data?: Record<string, unknown>;
+}
+
+/** Strip the ciphertext columns before a connection can reach a page. */
+function publicConnection(record: ConnectionRecord): Connection {
+  const { accessTokenEnc, refreshTokenEnc, ...rest } = record;
+  void accessTokenEnc;
+  void refreshTokenEnc;
+  return rest;
+}
+
+export async function saveConnection(input: ConnectionInput): Promise<Connection> {
+  const existing = await backend().findConnection(input.userId, input.provider);
+
+  const record: ConnectionRecord = {
+    id: existing?.id ?? newId("con"),
+    userId: input.userId,
+    provider: input.provider,
+    providerAccountId: input.providerAccountId,
+    scopes: input.scopes,
+    accessTokenEnc: input.accessToken ? encryptSecret(input.accessToken) : null,
+    refreshTokenEnc:
+      input.refreshToken === undefined
+        ? (existing?.refreshTokenEnc ?? null)
+        : input.refreshToken
+          ? encryptSecret(input.refreshToken)
+          : null,
+    expiresAt: input.expiresAt,
+    status: "active",
+    /*
+     * A cursor is only meaningful for the account that produced it. Reconnecting
+     * a *different* provider account has to start from scratch, or the first
+     * incremental sync would silently return another calendar's changes.
+     */
+    syncCursor:
+      input.syncCursor !== undefined
+        ? input.syncCursor
+        : existing && existing.providerAccountId === input.providerAccountId
+          ? existing.syncCursor
+          : null,
+    lastSyncAt: existing?.lastSyncAt ?? null,
+    connectedAt: existing?.connectedAt ?? new Date().toISOString(),
+    data: input.data ?? existing?.data ?? {},
+  };
+
+  return publicConnection(await backend().upsertConnection(record));
+}
+
+export async function listConnections(userId: string): Promise<Connection[]> {
+  return (await backend().listConnections(userId)).map(publicConnection);
+}
+
+export async function findConnection(
+  userId: string,
+  provider: ConnectionProvider,
+): Promise<Connection | null> {
+  const record = await backend().findConnection(userId, provider);
+  return record ? publicConnection(record) : null;
+}
+
+/**
+ * The credentials, decrypted, for a worker that is about to call the provider.
+ *
+ * Deliberately a separate call from `findConnection`, so reaching for a token is
+ * always a visible act at the call site. Returns null tokens when the record
+ * cannot be decrypted — a rotated key, a corrupt row — and marks the connection
+ * `needs_reauth` so the user is asked to reconnect rather than the sync failing
+ * silently forever.
+ */
+export async function connectionSecrets(
+  userId: string,
+  provider: ConnectionProvider,
+): Promise<{ connection: Connection; secrets: ConnectionSecrets } | null> {
+  const record = await backend().findConnection(userId, provider);
+  if (!record) return null;
+
+  const accessToken = record.accessTokenEnc ? decryptSecret(record.accessTokenEnc) : null;
+  const refreshToken = record.refreshTokenEnc
+    ? decryptSecret(record.refreshTokenEnc)
+    : null;
+
+  const unreadable =
+    (record.accessTokenEnc !== null && accessToken === null) ||
+    (record.refreshTokenEnc !== null && refreshToken === null);
+
+  let status = record.status;
+  if (unreadable && status === "active") {
+    await backend().upsertConnection({ ...record, status: "needs_reauth" });
+    status = "needs_reauth";
+  }
+
+  return {
+    connection: publicConnection({ ...record, status }),
+    secrets: { accessToken, refreshToken },
+  };
+}
+
+/**
+ * Flag a connection as needing the user to reconnect.
+ *
+ * A separate call from `saveConnection`, which always writes `active` — that is
+ * correct for the path it serves (a fresh grant is by definition active) and
+ * wrong for this one. Setting the status through it silently did nothing, so a
+ * dead refresh token left the UI reporting a healthy connection that had
+ * stopped working.
+ */
+export async function markConnectionNeedsReauth(
+  userId: string,
+  provider: ConnectionProvider,
+): Promise<void> {
+  const record = await backend().findConnection(userId, provider);
+  if (!record || record.status === 'needs_reauth') return;
+  await backend().upsertConnection({ ...record, status: 'needs_reauth' });
+}
+
+export async function markConnectionSynced(
+  userId: string,
+  provider: ConnectionProvider,
+  syncCursor: string | null,
+): Promise<void> {
+  const record = await backend().findConnection(userId, provider);
+  if (!record) return;
+  await backend().upsertConnection({
+    ...record,
+    syncCursor,
+    lastSyncAt: new Date().toISOString(),
+  });
+}
+
+export async function deleteConnection(
+  userId: string,
+  provider: ConnectionProvider,
+): Promise<boolean> {
+  return backend().deleteConnection(userId, provider);
+}
+
+/** Connections of a provider that have not synced since `before`. */
+export async function dueConnections(
+  provider: ConnectionProvider,
+  before: Date,
+  limit: number,
+): Promise<Connection[]> {
+  return (await backend().dueConnections(provider, before.toISOString(), limit)).map(
+    publicConnection,
+  );
+}
+
+/* -------------------------------------------------------------- Devices --- */
+
+export interface IssuedDevice {
+  device: DeviceToken;
+  /** Returned once, at consent. Never stored, never recoverable. */
+  exchangeCode: string;
+}
+
+/** How long the extension has to trade its code for a token. */
+const EXCHANGE_TTL_MS = 5 * 60 * 1000;
+
+function publicDevice(record: DeviceTokenRecord): DeviceToken {
+  const { tokenHash, exchangeCodeHash, ...rest } = record;
+  void tokenHash;
+  void exchangeCodeHash;
+  return rest;
+}
+
+/**
+ * Record a consent and mint the one-time code the extension will exchange.
+ *
+ * The row starts with no token digest at all, so a consent that is never
+ * exchanged is not a credential — it is a dead row that expires.
+ */
+export async function issueDeviceConsent(
+  userId: string,
+  label: string,
+): Promise<IssuedDevice> {
+  const exchangeCode = newOpaqueToken();
+  const record: DeviceTokenRecord = {
+    id: newId("dev"),
+    userId,
+    label: label.trim().slice(0, 80) || "Browser",
+    tokenHash: null,
+    exchangeCodeHash: hashToken(exchangeCode),
+    exchangeExpiresAt: new Date(Date.now() + EXCHANGE_TTL_MS).toISOString(),
+    createdAt: new Date().toISOString(),
+    lastUsedAt: null,
+    revokedAt: null,
+  };
+  const saved = await backend().insertDeviceToken(record);
+  return { device: publicDevice(saved), exchangeCode };
+}
+
+/**
+ * Trade a one-time code for a bearer token.
+ *
+ * Single use and time-boxed: the code's digest is cleared in the same write
+ * that sets the token's, so a replayed exchange finds nothing. Returns null for
+ * every failure — unknown, expired, already used, revoked — because telling the
+ * caller which one it was is free information for an attacker.
+ */
+export async function exchangeDeviceCode(
+  code: string,
+): Promise<{ token: string; device: DeviceToken } | null> {
+  if (!code) return null;
+  const record = await backend().findDeviceTokenByExchangeHash(hashToken(code));
+  if (!record || record.revokedAt) return null;
+  if (!record.exchangeExpiresAt || Date.parse(record.exchangeExpiresAt) < Date.now()) {
+    return null;
+  }
+
+  const token = newOpaqueToken();
+  const updated = await backend().updateDeviceToken(record.id, {
+    tokenHash: hashToken(token),
+    exchangeCodeHash: null,
+    exchangeExpiresAt: null,
+  });
+  if (!updated) return null;
+
+  return { token, device: publicDevice(updated) };
+}
+
+/**
+ * The user behind a bearer token, or null.
+ *
+ * Looks up by digest, so a database disclosure yields nothing usable. Touching
+ * `lastUsedAt` is what makes the device list in Settings honest about which
+ * browsers are still sending.
+ */
+export async function userForDeviceToken(
+  token: string,
+): Promise<{ user: User; device: DeviceToken } | null> {
+  if (!token) return null;
+  const record = await backend().findDeviceTokenByTokenHash(hashToken(token));
+  if (!record || !record.tokenHash || record.revokedAt) return null;
+
+  const user = await backend().findUserById(record.userId);
+  if (!user) return null;
+
+  await backend().updateDeviceToken(record.id, {
+    lastUsedAt: new Date().toISOString(),
+  });
+
+  return { user, device: publicDevice(record) };
+}
+
+export async function listDevices(userId: string): Promise<DeviceToken[]> {
+  return (await backend().listDeviceTokens(userId)).map(publicDevice);
+}
+
+/**
+ * Revoke a device.
+ *
+ * The row is kept with `revokedAt` set rather than deleted, so the user keeps a
+ * record that the browser was once connected. The digest is cleared in the same
+ * write — there is no reason to keep it once it can never authenticate again.
+ */
+export async function revokeDevice(userId: string, deviceId: string): Promise<boolean> {
+  const devices = await backend().listDeviceTokens(userId);
+  const target = devices.find((device) => device.id === deviceId);
+  if (!target || target.revokedAt) return false;
+
+  await backend().updateDeviceToken(deviceId, {
+    revokedAt: new Date().toISOString(),
+    tokenHash: null,
+    exchangeCodeHash: null,
+    exchangeExpiresAt: null,
+  });
+  return true;
+}
+
+/* ---------------------------------------------------------------- Leads --- */
+
+export interface LeadInput {
+  userId: string;
+  origin: LeadOrigin;
+  source: string | null;
+  externalId: string | null;
+  url: string | null;
+  company: string | null;
+  role: string | null;
+  location: string | null;
+  postedAt: string | null;
+  text: string;
+  title?: string;
+  salary?: string | null;
+  tags?: string[];
+}
+
+export interface LeadCapture {
+  lead: JobLead;
+  /** True when this text was already here — the caller should say so. */
+  duplicate: boolean;
+}
+
+/**
+ * Record a captured job, or return the one already recorded.
+ *
+ * Idempotent by design. The extension is a button someone can press twice, and
+ * a saved search re-reads the same board every night, so "already have it" is
+ * the normal case rather than an error. Two independent checks, because the
+ * same posting arrives two different ways:
+ *
+ *   - the same URL or provider id, captured again
+ *   - the same description reached through a different board, which is why the
+ *     fingerprint is taken over normalised text rather than over the URL
+ *
+ * A duplicate that was previously dismissed is reopened, on the grounds that
+ * deliberately capturing something again is a clearer statement of intent than
+ * the dismissal that preceded it.
+ */
+export async function captureLead(input: LeadInput): Promise<LeadCapture> {
+  const contentHash = input.text.trim() ? contentFingerprint(input.text) : null;
+
+  const byExternal =
+    input.source && input.externalId
+      ? await backend().findLeadByExternalId(input.userId, input.source, input.externalId)
+      : null;
+  const existing =
+    byExternal ??
+    (contentHash ? await backend().findLeadByContentHash(input.userId, contentHash) : null);
+
+  if (existing) {
+    if (existing.status === "dismissed") {
+      const revived = await backend().updateLead(existing.id, input.userId, {
+        status: "new",
+      });
+      return { lead: revived ?? existing, duplicate: true };
+    }
+    return { lead: existing, duplicate: true };
+  }
+
+  const lead: JobLead = {
+    id: newId("lead"),
+    userId: input.userId,
+    origin: input.origin,
+    source: input.source,
+    externalId: input.externalId,
+    url: input.url,
+    company: input.company,
+    role: input.role,
+    location: input.location,
+    postedAt: input.postedAt,
+    capturedAt: new Date().toISOString(),
+    status: "new",
+    analysisId: null,
+    contentHash,
+    data: {
+      text: input.text,
+      title: input.title,
+      salary: input.salary ?? null,
+      tags: input.tags ?? [],
+    },
+  };
+
+  return { lead: await backend().insertLead(lead), duplicate: false };
+}
+
+export async function listLeads(
+  userId: string,
+  statuses: LeadStatus[] = ["new"],
+): Promise<JobLead[]> {
+  return backend().listLeads(userId, statuses);
+}
+
+export async function findLead(id: string, userId: string): Promise<JobLead | null> {
+  return backend().findLead(id, userId);
+}
+
+export async function updateLead(
+  id: string,
+  userId: string,
+  patch: Partial<Omit<JobLead, "id" | "userId">>,
+): Promise<JobLead | null> {
+  return backend().updateLead(id, userId, patch);
+}
+
+export async function deleteLead(id: string, userId: string): Promise<boolean> {
+  return backend().deleteLead(id, userId);
+}
+
+/** How many jobs are waiting — the badge on the inbox. */
+export async function countWaitingLeads(userId: string): Promise<number> {
+  return (await backend().listLeads(userId, ["new"])).length;
+}
+
+/* ---------------------------------------------------------------- Queue --- */
+
+export async function enqueueJob(
+  kind: string,
+  userId: string | null,
+  payload: Record<string, unknown> = {},
+  runAfter: Date = new Date(),
+): Promise<QueuedJob> {
+  return backend().enqueueJob({
+    id: newId("job"),
+    kind,
+    userId,
+    runAfter: runAfter.toISOString(),
+    attempts: 0,
+    status: "pending",
+    lockedAt: null,
+    lastError: null,
+    payload,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+export async function claimJobs(limit: number, staleLockMs: number): Promise<QueuedJob[]> {
+  return backend().claimJobs(limit, staleLockMs);
+}
+
+export async function completeJob(
+  id: string,
+  status: QueuedJobStatus,
+  error: string | null = null,
+): Promise<void> {
+  return backend().completeJob(id, status, error);
+}
+
+export async function releaseJob(id: string, runAfter: Date, error: string): Promise<void> {
+  return backend().releaseJob(id, runAfter.toISOString(), error);
+}
+
+/* ------------------------------------------------------------ Searches --- */
+
+/**
+ * How long until a search runs again.
+ *
+ * Daily by default. A board that changes twice a week does not reward hourly
+ * polling, and every request is made against somebody else's infrastructure for
+ * free — the polite interval is the one that matches how often the answer
+ * actually changes.
+ */
+const CADENCE_MS: Record<SearchCadence, number | null> = {
+  daily: 24 * 60 * 60 * 1000,
+  weekly: 7 * 24 * 60 * 60 * 1000,
+  paused: null,
+};
+
+export function nextRunFor(cadence: SearchCadence, from: Date = new Date()): string | null {
+  const interval = CADENCE_MS[cadence];
+  return interval === null ? null : new Date(from.getTime() + interval).toISOString();
+}
+
+export async function listSearches(userId: string): Promise<JobSearch[]> {
+  return backend().listSearches(userId);
+}
+
+export async function findSearch(id: string, userId: string): Promise<JobSearch | null> {
+  return backend().findSearch(id, userId);
+}
+
+/**
+ * Start watching a company.
+ *
+ * The first run is scheduled immediately rather than a day out: someone who has
+ * just added a company wants to know whether it worked, and a screen that says
+ * "we'll look tomorrow" is indistinguishable from one that is broken.
+ */
+export async function addSearch(
+  userId: string,
+  company: string,
+  titleKeywords: string[],
+): Promise<JobSearch> {
+  const label = company.trim().slice(0, 80);
+  const search: JobSearch = {
+    id: newId("srch"),
+    userId,
+    label,
+    query: {
+      kind: "company",
+      company: label,
+      source: null,
+      boardToken: null,
+      resolvedAt: null,
+      titleKeywords: titleKeywords.map((word) => word.trim().toLowerCase()).filter(Boolean),
+    },
+    cadence: "daily",
+    lastRunAt: null,
+    lastResult: null,
+    createdAt: new Date().toISOString(),
+  };
+  return backend().insertSearch(search, new Date().toISOString());
+}
+
+export async function updateSearch(
+  id: string,
+  userId: string,
+  patch: Partial<Omit<JobSearch, "id" | "userId">>,
+  nextRunAt?: string | null,
+): Promise<JobSearch | null> {
+  return backend().updateSearch(id, userId, patch, nextRunAt);
+}
+
+export async function deleteSearch(id: string, userId: string): Promise<boolean> {
+  return backend().deleteSearch(id, userId);
+}
+
+export async function dueSearches(limit: number): Promise<JobSearch[]> {
+  return backend().dueSearches(limit);
+}
+
+/* ------------------------------------------------------------- Calendar --- */
+
+export async function upsertCalendarEvent(event: CalendarEvent): Promise<CalendarEvent> {
+  return backend().upsertCalendarEvent(event);
+}
+
+/**
+ * Upcoming interviews, soonest first.
+ *
+ * Anchored to an hour ago rather than to now, so an interview that has just
+ * started does not vanish from the screen of the person sitting in it.
+ */
+export async function listUpcomingInterviews(userId: string): Promise<CalendarEvent[]> {
+  const from = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  return backend().listCalendarEvents(userId, from);
+}
+
+export async function findCalendarEvent(
+  id: string,
+  userId: string,
+): Promise<CalendarEvent | null> {
+  return backend().findCalendarEvent(id, userId);
+}
+
+export async function updateCalendarEvent(
+  id: string,
+  userId: string,
+  patch: Partial<Omit<CalendarEvent, "id" | "userId">>,
+): Promise<CalendarEvent | null> {
+  return backend().updateCalendarEvent(id, userId, patch);
+}
+
+export async function deleteCalendarEventByProviderId(
+  connectionId: string,
+  providerEventId: string,
+): Promise<boolean> {
+  return backend().deleteCalendarEventByProviderId(connectionId, providerEventId);
+}
+
+/**
+ * Confirm that an interview belongs to an application.
+ *
+ * The only place a calendar event is allowed to write into somebody's
+ * application, and it happens on an explicit click. Two things follow from the
+ * confirmation, and both are things the product already had:
+ *
+ *   - a timeline entry, because an interview being booked is exactly the kind
+ *     of thing the timeline exists to record;
+ *   - the next action, so the dashboard starts pointing at preparation.
+ *
+ * The stage is advanced only *forward*. Someone whose application already says
+ * "final" should not be dragged back to "interview" by a calendar entry — the
+ * stage they set by hand is better information than an inference from an event
+ * title.
+ */
+export async function confirmInterviewMatch(
+  eventId: string,
+  userId: string,
+  applicationId: string,
+): Promise<CalendarEvent | null> {
+  const [event, application] = await Promise.all([
+    backend().findCalendarEvent(eventId, userId),
+    backend().findApplication(applicationId, userId),
+  ]);
+  if (!event || !application) return null;
+
+  const updated = await backend().updateCalendarEvent(eventId, userId, {
+    applicationId,
+    matchState: "confirmed",
+  });
+  if (!updated) return null;
+
+  const when = new Date(event.startsAt);
+  const label = "Interview scheduled";
+  const detail = when.toLocaleString(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  /* Do not write the same entry twice if a match is confirmed again. */
+  const already = application.timeline.some(
+    (entry) => entry.label === label && entry.detail === detail,
+  );
+
+  const order: Stage[] = [
+    "saved",
+    "preparing",
+    "applied",
+    "assessment",
+    "interview",
+    "final",
+    "offer",
+    "rejected",
+  ];
+  const forward =
+    order.indexOf("interview") > order.indexOf(application.stage) &&
+    application.stage !== "rejected";
+
+  await backend().replaceApplication({
+    ...application,
+    stage: forward ? "interview" : application.stage,
+    nextAction: `Prepare for the ${application.company} interview`,
+    updatedAt: new Date().toISOString(),
+    timeline: already
+      ? application.timeline
+      : [...application.timeline, { at: new Date().toISOString(), label, detail }],
+  });
+
+  return updated;
+}
+
+/** Say this interview is not for that application, and stop suggesting it. */
+export async function ignoreInterviewMatch(
+  eventId: string,
+  userId: string,
+): Promise<CalendarEvent | null> {
+  return backend().updateCalendarEvent(eventId, userId, {
+    applicationId: null,
+    matchState: "ignored",
+  });
+}
+
+export async function deleteCalendarEventsForConnection(
+  connectionId: string,
+): Promise<number> {
+  return backend().deleteCalendarEventsForConnection(connectionId);
 }
