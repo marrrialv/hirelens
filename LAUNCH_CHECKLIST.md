@@ -1,6 +1,6 @@
 # HireLens — Launch checklist
 
-State of the application on 19 Sep 2026, after the production audit in
+State of the application, after the production audit in
 `LAUNCH_AUDIT.md`. This is the gate: what is fixed, what was tested, what is
 still open, and what has to be configured by hand.
 
@@ -12,6 +12,51 @@ No P0 blocker remains in the code. Everything the software can enforce, it
 enforces; the six items under "Configure before deploying" are external
 services and secrets only a person with the accounts can supply, and the app
 fails closed (refuses to build or start) rather than running without them.
+
+---
+
+## Re-verified 3 Oct 2026, against a production build
+
+Everything below was run against `next build` + `next start`, not the dev
+server. The app has changed a great deal since the 19 Sep audit — the whole
+copy surface, the brand, the accent, and the figures on the analysis page —
+so the gate was re-run end to end.
+
+| Check | Result |
+| --- | --- |
+| `npm run build` | Clean. 35 routes, no warnings. |
+| `npm test` (20 suites) | All pass: 210 analyses, 3,078 scoring invariants, 19 auth checks, 113 next-action checks. |
+| `npm run typecheck`, `npm run lint` | 0 errors. |
+| 14 public routes | All 200, including `/icon`, `/apple-icon`, `/opengraph-image`, `/robots.txt`, `/sitemap.xml`. |
+| 8 protected routes, signed out | All redirect to `/signin`. |
+| Sign up → CV → job → analysis | Works end to end on the production build; scored 71/100. |
+| Console errors | Zero, every route. |
+| Production guards | `/api/health` reports `demoAccount: false`, `selfServePro: false`. |
+| Phone layout | Every route lays out at exactly 390px, no horizontal overflow. |
+
+Open `/api/health` first thing after deploying: it reports the live backend,
+whether the database answers, the origin the build was made with, and whether
+the demo account and self-serve Pro are off.
+
+### Found and fixed in this pass
+
+- The three figures under the score implied a split of the missing points and
+  did not add up — 12 of 28 points belonged to neither. Two are now counts of
+  things, and a line accounts for all 28.
+- The verdict and the recommendation quoted two different "best things to do"
+  (worth 3 and 4 points) because they read from two different lists. Both now
+  read from `triage`.
+- Engine advice assumed software: a solicitor missing a bar admission was told
+  to add "a migration, a project, an on-call rotation".
+- Three of the four upgrade prompts named the wrong plan — the CV rewrite is
+  Plus and said "Activate Pro" — and none stated a price.
+- Tinted-card body text sat at 3.9–4.2:1, under AA, on the cards carrying
+  "what to do now".
+
+### Still marginal
+
+Four small grey labels on tinted cards measure 3.9–4.4:1 against a 4.5:1
+target. Legible, not compliant. Worth a pass; not a blocker.
 
 ---
 
