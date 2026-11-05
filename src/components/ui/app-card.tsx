@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -47,6 +48,8 @@ export function AppCard({
   action,
   level = 2,
   id,
+  collapsible,
+  defaultOpen = false,
   className,
   bodyClassName,
   children,
@@ -61,6 +64,15 @@ export function AppCard({
   action?: React.ReactNode;
   level?: 1 | 2 | 3;
   id?: string;
+  /**
+   * Render the body closed, behind its own header.
+   *
+   * For the sections that are evidence rather than answer. The header still
+   * says what is inside and how much of it, so closing one never hides the
+   * fact that it exists.
+   */
+  collapsible?: boolean;
+  defaultOpen?: boolean;
   className?: string;
   bodyClassName?: string;
   children?: React.ReactNode;
@@ -110,7 +122,35 @@ export function AppCard({
           </p>
         ) : null}
       </header>
-      {children ? <div className={cn("mt-4 sm:mt-5", bodyClassName)}>{children}</div> : null}
+      {children && !collapsible ? (
+        <div className={cn("mt-4 sm:mt-5", bodyClassName)}>{children}</div>
+      ) : null}
+
+      {/*
+        Closed by default, and the chevron is the only thing that moves.
+        `<details>` rather than state: it works before hydration, the
+        browser supplies the keyboard and screen-reader behaviour, and
+        Ctrl-F opens a closed section to land on a match inside it.
+      */}
+      {children && collapsible ? (
+        <details className="group/card mt-3" open={defaultOpen}>
+          <summary
+            className={cn(
+              "focus-ring -mx-1 flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 py-1.5 text-caption font-medium transition-colors [&::-webkit-details-marker]:hidden",
+              t ? t.soft : "text-accent",
+              "hover:opacity-80",
+            )}
+          >
+            <ChevronDown
+              className="size-3.5 transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] group-open/card:rotate-180"
+              aria-hidden
+            />
+            <span className="group-open/card:hidden">Show me</span>
+            <span className="hidden group-open/card:inline">Hide</span>
+          </summary>
+          <div className={cn("mt-4 sm:mt-5", bodyClassName)}>{children}</div>
+        </details>
+      ) : null}
     </section>
   );
 }

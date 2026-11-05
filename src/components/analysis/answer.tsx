@@ -189,12 +189,17 @@ export function Section({
   tint,
   icon,
   description,
+  collapsible,
+  defaultOpen,
   children,
   className,
 }: {
   title: string;
   aside?: React.ReactNode;
   tint?: Tint;
+  /** Evidence rather than answer: render the body closed. */
+  collapsible?: boolean;
+  defaultOpen?: boolean;
   /**
    * A name, not a component: this module is a client component and its
    * callers are server components, and a component is a function, which
@@ -212,6 +217,8 @@ export function Section({
       title={title}
       note={aside}
       description={description}
+      collapsible={collapsible}
+      defaultOpen={defaultOpen}
       className={cn("mt-5", className)}
     >
       {children}

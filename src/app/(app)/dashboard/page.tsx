@@ -331,7 +331,13 @@ export default async function DashboardPage() {
       </AppCard>
 
       {/* Where you are and what has improved. */}
-      <AppCard icon={TrendingUp} title="Where you are" className="mt-5">
+      <AppCard
+        icon={TrendingUp}
+        title="Where you are"
+        collapsible
+        note="Your search so far"
+        className="mt-5"
+      >
         <ProgressBand
           where={whereYouAre(applications, analyses)}
           trend={trendStatement(stats.trend.map((point) => point.value))}
@@ -344,6 +350,8 @@ export default async function DashboardPage() {
         <AppCard
           tint="peach"
           icon={Target}
+          collapsible
+          note="Gaps that cost you on more than one job"
           title="What one evening of editing is worth, across everything"
           description="Things that more than one of your jobs asked for, and your CV does not show. Fix one of these and it helps every one of them at once."
           className="mt-5"

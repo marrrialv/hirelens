@@ -112,7 +112,13 @@ export function AnalysisReport({
             ("Coloured is earned…", "score out of 100"), and a caption up here
             describing them was a third copy to keep in sync — the last one was
             still describing the column chart this replaced. */}
-        <Section title="Where the score came from" tint="lavender" icon="sigma">
+        <Section
+          title="Where the score came from"
+          tint="lavender"
+          icon="sigma"
+          collapsible
+          aside="The whole sum, part by part"
+        >
           <ScoreComposition dimensions={analysis.dimensions} score={analysis.score} />
           {/* The tint ink, not `ink-subtle`: grey tuned for white measures
               3.9:1 on the lavender card. */}
@@ -130,6 +136,7 @@ export function AnalysisReport({
           <Section
             title="Every requirement"
             icon="list"
+            collapsible
             aside={
               countRequirements(analysis.skillRows) === analysis.skillRows.length
                 ? `${analysis.skillRows.length} things this job asks for`
@@ -147,6 +154,7 @@ export function AnalysisReport({
             title="What's working"
             tint="lime"
             icon="check"
+            collapsible
             aside={`${t.strengths.length} proven in a job`}
           >
             <WhatsWorking triage={t} />

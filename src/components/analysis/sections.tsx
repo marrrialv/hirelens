@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Check } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { EASE_OUT } from "@/lib/motion";
 import { FindingCard } from "@/components/analysis/finding-card";
@@ -385,6 +385,8 @@ export function WhatsCosting({ triage }: { triage: Triage }) {
           title="What you can't fix by rewriting"
           detail="The job asks for these and your CV does not show them. Better wording will not change that — worth knowing before you spend an evening editing."
           count={triage.gaps.length}
+          collapsible
+          openLabel="See what they are"
         >
           {triage.gaps.map((finding, index) => (
             <FindingCard
@@ -404,15 +406,20 @@ function Group({
   title,
   detail,
   count,
+  collapsible,
+  openLabel,
   children,
 }: {
   title: string;
   detail: string;
   count: number;
+  /** Render the list closed, with the heading and count still in place. */
+  collapsible?: boolean;
+  openLabel?: string;
   children: React.ReactNode;
 }) {
-  return (
-    <div>
+  const head = (
+    <>
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="display text-h3 text-ink-strong">{title}</h3>
         <span className="tabular text-caption text-ink-subtle">{count}</span>
@@ -420,8 +427,33 @@ function Group({
       <p className="mb-4 max-w-2xl text-body leading-relaxed text-ink-muted">
         {detail}
       </p>
-      <div className="overflow-hidden rounded-xl bg-surface">{children}</div>
-    </div>
+    </>
+  );
+
+  if (!collapsible) {
+    return (
+      <div>
+        {head}
+        <div className="overflow-hidden rounded-xl bg-surface">{children}</div>
+      </div>
+    );
+  }
+
+  return (
+    <details className="group/list">
+      <summary className="focus-ring -mx-1 block cursor-pointer list-none rounded-lg px-1 [&::-webkit-details-marker]:hidden">
+        {head}
+        <span className="inline-flex items-center gap-1.5 text-caption font-medium text-accent">
+          <ChevronDown
+            className="size-3.5 transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] group-open/list:rotate-180"
+            aria-hidden
+          />
+          <span className="group-open/list:hidden">{openLabel ?? "See them"}</span>
+          <span className="hidden group-open/list:inline">Hide</span>
+        </span>
+      </summary>
+      <div className="mt-4 overflow-hidden rounded-xl bg-surface">{children}</div>
+    </details>
   );
 }
 
