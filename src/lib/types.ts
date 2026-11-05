@@ -233,6 +233,21 @@ export type ScoreBand =
   | "stretch"
   | "significant-gaps";
 
+/**
+ * The five states a requirement can be in, in the words a reader uses.
+ *
+ * Lives here rather than beside the table because the landing page marks up
+ * a real CV with the same verdicts: two copies would drift, and the whole
+ * promise is that the page shows what the product actually says.
+ */
+export const MATCH_LABEL: Record<MatchStrength, string> = {
+  strong: "Proven in a job",
+  partial: "Mentioned once",
+  "needs-evidence": "Listed, not shown",
+  weak: "Something similar",
+  missing: "Not in your CV",
+};
+
 export const BAND_LABEL: Record<ScoreBand, string> = {
   exceptional: "Very strong match",
   strong: "Strong match",

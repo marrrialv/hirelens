@@ -1,5 +1,6 @@
 import * as React from "react";
 import type { EvidenceRef, MatchStrength, SkillMatchRow } from "@/lib/types";
+import { MATCH_LABEL } from "@/lib/types";
 import { cn, formatPoints } from "@/lib/utils";
 
 /**
@@ -52,13 +53,8 @@ const STATE_DOT: Record<MatchStrength, string> = {
   missing: "bg-negative-fill",
 };
 
-const STATE_WORD: Record<MatchStrength, string> = {
-  strong: "Proven in a job",
-  partial: "Mentioned once",
-  "needs-evidence": "Listed, not shown",
-  weak: "Something similar",
-  missing: "Not in your CV",
-};
+/* The shared vocabulary — see MATCH_LABEL in lib/types. */
+const STATE_WORD = MATCH_LABEL;
 
 /** The same five states in the tally above the list, where they follow a number. */
 const STATE_TALLY: Record<MatchStrength, string> = {

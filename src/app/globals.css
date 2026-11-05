@@ -1631,6 +1631,15 @@
 
   .panel {
     position: relative;
+    /*
+     * Same reason as `.tile`: a panel is usually a grid or flex item, and
+     * one holding a long unbroken line refuses to shrink below it. A CV
+     * document inside a single-column grid measured 589px in a 375px
+     * viewport — `overflow-x: clip` on `html` hid the overflow, which only
+     * made it worse, because the text was then cut off rather than
+     * scrollable.
+     */
+    min-width: 0;
     border-radius: 1.5rem;
     background: hsl(var(--surface));
     box-shadow: var(--shadow-card), 0 0 0 1px hsl(var(--ink) / 0.05);

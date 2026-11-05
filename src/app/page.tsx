@@ -10,6 +10,7 @@ import { SceneScore } from "@/components/marketing/scene-score";
 import { SceneTruths } from "@/components/marketing/scene-truths";
 import { SceneCandidates } from "@/components/marketing/scene-candidates";
 import { SceneFix } from "@/components/marketing/scene-fix";
+import { CvMarked } from "@/components/marketing/cv-marked";
 import { Library } from "@/components/marketing/library";
 import { Characters } from "@/components/marketing/characters";
 import { Rules } from "@/components/marketing/rules";
@@ -78,6 +79,9 @@ export default function LandingPage() {
         </Scene>
 
         {/* Four real analyses as a rail; five people; the listing as a document. */}
+        {/* The claim the page has been making since the hero, shown on a
+            real document rather than asserted. */}
+        <CvMarked />
         <Library />
         <Characters />
         <Rules />
