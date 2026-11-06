@@ -138,7 +138,7 @@ export function PricingTable({ ctaHref = "/signup" }: { ctaHref?: string }) {
         {/* The feature panels, on the second row. */}
         {PRICING_PLANS.map((plan, index) => (
           <section key={`${plan.id}-features`} className={cn("rounded-3xl p-6 sm:p-7", FEATURE_ORDER[index], plan.featured ? "bg-tint-sky/60" : "bg-surface/60 ring-1 ring-ink/[0.05]")}>
-            <p className="text-caption text-ink-subtle">
+            <p className="text-caption text-ink-muted">
               {index === 0 ? `${plan.name} includes:` : `Everything in ${PRICING_PLANS[index - 1].name}, plus:`}
             </p>
             <ul className="mt-4 space-y-3">

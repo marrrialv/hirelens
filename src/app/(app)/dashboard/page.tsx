@@ -244,9 +244,17 @@ export default async function DashboardPage() {
         only thing on the page allowed a filled button besides the bar.
       */}
       <AppCard tint="lime" icon={Sparkles} title="Your next move">
-        <div className="tile px-5 py-5">
-          <NextActionPanel action={action} eyebrow="" />
-        </div>
+        {/*
+          No tile inside the card.
+
+          A pastel card holding one white box holding one sentence is two
+          surfaces, two radii and two paddings spent on a single idea, and
+          a page of those reads as boxes inside boxes rather than as
+          answers. The tint is already a surface; the sentence can sit on
+          it. Tiles stay where they earn their keep — a *set* of
+          comparable things, where the box is what makes them countable.
+        */}
+        <NextActionPanel action={action} eyebrow="" />
       </AppCard>
 
       {/*
@@ -382,9 +390,7 @@ export default async function DashboardPage() {
           description="Things that more than one of your jobs asked for, and your CV does not show. Fix one of these and it helps every one of them at once."
           className="mt-5"
         >
-          <div className="tile p-5">
-            <RecurringGaps gaps={gaps} />
-          </div>
+          <RecurringGaps gaps={gaps} />
         </AppCard>
       ) : null}
 

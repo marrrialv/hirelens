@@ -381,7 +381,7 @@ function StrengthGain({ now, after }: { now: number; after: number }) {
           <span aria-hidden> → </span>
           <span className="sr-only"> improving to </span>
           <span className="font-semibold text-ink-strong">{after}</span>
-          <span className="text-ink-subtle"> of 10</span>
+          <span className="text-ink-muted"> of 10</span>
         </span>
       </div>
     </div>

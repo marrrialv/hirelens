@@ -45,9 +45,7 @@ export default async function InterviewPrepPage({
           The recommendation now states both — how many questions, drawn from
           what, roughly how long — and the alternatives sit below it as links.
         */}
-        <div className="tile px-5 py-5">
-          <NextActionPanel action={interviewPrepAction(analysis, isPro)} eyebrow="" />
-        </div>
+        <NextActionPanel action={interviewPrepAction(analysis, isPro)} eyebrow="" />
       </AppCard>
 
       <AppCard

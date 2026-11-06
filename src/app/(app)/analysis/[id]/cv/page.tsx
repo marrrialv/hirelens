@@ -265,9 +265,7 @@ export default async function CvOptimisationPage({
         was leaving them to work that out.
       */}
       <AppCard icon={ArrowRight} title="When you have made the edits">
-        <div className="tile px-5 py-5">
-          <NextActionPanel action={cvAction(analysis)} eyebrow="" />
-        </div>
+        <NextActionPanel action={cvAction(analysis)} eyebrow="" />
       </AppCard>
 
       <Caveat>

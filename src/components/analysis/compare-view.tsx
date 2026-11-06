@@ -125,19 +125,35 @@ export function CompareView({ analyses }: { analyses: AnalysisResult[] }) {
                 transition={{ duration: DURATION.base, ease: EASE_OUT, delay: index * 0.04 }}
               >
                 <div className="tile h-full p-6">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="display text-h3 text-ink-strong">
-                        {jobHeading(analysis.job.company, analysis.job.title).title}
-                      </p>
-                      <p className="mt-0.5 truncate text-body text-ink-muted">
-                        {jobHeading(analysis.job.company, analysis.job.title).subtitle}
-                      </p>
-                    </div>
-                    <Badge tone={SCORE_BADGE[toneForScore(analysis.score)]}>
-                      {BAND_LABEL[analysis.band]}
-                    </Badge>
+                  {/*
+                    The verdict gets its own line, and never wraps.
+
+                    It sat beside the title in a `justify-between` row, which
+                    is right for a chip reading "Offer" and wrong for the two
+                    band labels that are sentences: "Not a good match yet" and
+                    "Probably too big a jump" broke across three lines inside
+                    a pill about 90px wide, which reads as a rendering fault
+                    rather than as a status. Three columns of these can be on
+                    screen at once, so the column is narrow by design and the
+                    pill cannot be given more room beside the title.
+
+                    Under the title it has the whole card width, and
+                    `whitespace-nowrap` means it keeps it.
+                  */}
+                  <div className="min-w-0">
+                    <p className="display text-h3 text-ink-strong">
+                      {jobHeading(analysis.job.company, analysis.job.title).title}
+                    </p>
+                    <p className="mt-0.5 truncate text-body text-ink-muted">
+                      {jobHeading(analysis.job.company, analysis.job.title).subtitle}
+                    </p>
                   </div>
+                  <Badge
+                    tone={SCORE_BADGE[toneForScore(analysis.score)]}
+                    className="mt-3 whitespace-nowrap"
+                  >
+                    {BAND_LABEL[analysis.band]}
+                  </Badge>
 
                   <div className="mt-5 flex items-baseline gap-2">
                     <AnimatedNumber
@@ -147,7 +163,7 @@ export function CompareView({ analyses }: { analyses: AnalysisResult[] }) {
                     <span className="tabular text-lead text-ink-subtle">/100</span>
                   </div>
 
-                  <dl className="mt-5 space-y-2 pt-4 text-body">
+                  <dl className="mt-5 space-y-3 pt-4 text-body">
                     <Row
                       label="Estimated position"
                       value={positionLabel(analysis.positioning.percentile)}
@@ -204,12 +220,25 @@ function Row({
   value: string;
   emphasis?: boolean;
 }) {
+  /*
+   * Label above value, not label-against-value on one line.
+   *
+   * Three of these cards can be on screen at once, so each column is about
+   * 240px. "Estimated position" and "Bottom quarter" do not fit on one line
+   * together and "Requirements met" and "3/13" do — so one card wrapped its
+   * first row and the next one did not, and the three stats stopped lining
+   * up across the cards. A comparison whose rows are at different heights
+   * in each column is not a comparison.
+   *
+   * Stacked, every row is exactly two lines whatever the words are, so the
+   * cards stay in register and the eye can read straight across.
+   */
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className="text-ink-muted">{label}</dt>
+    <div>
+      <dt className="text-caption text-ink-muted">{label}</dt>
       <dd
         className={cn(
-          "tabular text-right font-semibold",
+          "tabular mt-0.5 font-semibold",
           emphasis ? "text-positive" : "text-ink-strong",
         )}
       >
@@ -254,48 +283,47 @@ function Verdict({ analyses }: { analyses: AnalysisResult[] }) {
 
   return (
     <AppCard tint="lime" icon={Sparkles} title="The verdict">
-      <div className="tile p-5">
-        <div className="space-y-2">
-          <p className="text-lead leading-relaxed text-ink">
-            {best.analysis.id === strongestNow.id ? (
-              <>
-                <span className="font-semibold text-ink-strong">
-                  {jobHeading(best.analysis.job.company, best.analysis.job.title).title}
-                </span>{" "}
-                is both your strongest application today and the one with the
-                most headroom — that is where your next hour goes.
-              </>
-            ) : (
-              <>
-                <span className="font-semibold text-ink-strong">
-                  {strongestNow.job.company}
-                </span>{" "}
-                scores highest right now, but{" "}
-                <span className="font-semibold text-ink-strong">
-                  {best.analysis.job.company}
-                </span>{" "}
-                has more room to move — {best.headroom} estimated points against{" "}
-                {best.analysis.score} today. If you only have time for one, the
-                second is the better investment.
-              </>
-            )}
+      {/* No tile: the tint is already the surface — see the dashboard. */}
+      <div className="space-y-2">
+        <p className="text-lead leading-relaxed text-ink">
+          {best.analysis.id === strongestNow.id ? (
+            <>
+              <span className="font-semibold text-ink-strong">
+                {jobHeading(best.analysis.job.company, best.analysis.job.title).title}
+              </span>{" "}
+              is both your strongest application today and the one with the
+              most headroom — that is where your next hour goes.
+            </>
+          ) : (
+            <>
+              <span className="font-semibold text-ink-strong">
+                {strongestNow.job.company}
+              </span>{" "}
+              scores highest right now, but{" "}
+              <span className="font-semibold text-ink-strong">
+                {best.analysis.job.company}
+              </span>{" "}
+              has more room to move — {best.headroom} estimated points against{" "}
+              {best.analysis.score} today. If you only have time for one, the
+              second is the better investment.
+            </>
+          )}
+        </p>
+
+        {biggestGap && biggestGap.spread >= 10 ? (
+          <p className="text-body leading-relaxed text-ink-muted">
+            The widest meaningful difference is{" "}
+            <span className="font-semibold text-ink">{biggestGap.label}</span> —{" "}
+            {biggestGap.spread} points apart, at{" "}
+            {Math.round(biggestGap.weight * 100)}% of the score.
           </p>
+        ) : null}
 
-          {biggestGap && biggestGap.spread >= 10 ? (
-            <p className="text-body leading-relaxed text-ink-muted">
-              The widest meaningful difference is{" "}
-              <span className="font-semibold text-ink">{biggestGap.label}</span> —{" "}
-              {biggestGap.spread} points apart, at{" "}
-              {Math.round(biggestGap.weight * 100)}% of the score.
-            </p>
-          ) : null}
-
-          <Caveat>
+        <Caveat>
 Room to gain is the sum of the estimated improvements, not a guarantee. It
-            describes what the scoring model thinks is reachable, not what a
-            hiring team will decide.
-          </Caveat>
-        </div>
+          describes what the scoring model thinks is reachable, not what a
+          hiring team will decide.
+        </Caveat>
       </div>
     </AppCard>
   );

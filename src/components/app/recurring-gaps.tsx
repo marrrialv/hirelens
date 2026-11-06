@@ -21,6 +21,18 @@ import { cn } from "@/lib/utils";
  * an afternoon; the other is a quarter. Presenting them in the same list
  * without distinguishing them would waste the insight.
  */
+/*
+ * `ink-muted`, not `ink-subtle`.
+ *
+ * These lines used to sit on a grey tile inside the card, and the tile was
+ * removed because a box holding one list inside a box holding one list is
+ * chrome. What the tile was quietly also doing was giving `ink-subtle` a
+ * surface it was tuned for: on the peach card underneath, the same colour
+ * measures 4.14:1, which is not quiet, it is unreadable.
+ *
+ * `ink-subtle` is a token for white and raised grey. On a tint, the step
+ * below body text is `ink-muted`.
+ */
 export function RecurringGaps({ gaps }: { gaps: RecurringGap[] }) {
     const reduced = useReducedMotion();
   const [ref, inView] = useInViewOnce<HTMLDivElement>();
@@ -48,7 +60,7 @@ export function RecurringGaps({ gaps }: { gaps: RecurringGap[] }) {
                 )}
               </Badge>
             </div>
-            <span className="tabular text-caption text-ink-subtle">
+            <span className="tabular text-caption text-ink-muted">
               short in {gap.timesShort} of {gap.timesRequired} roles that required it
             </span>
           </div>
@@ -84,7 +96,7 @@ export function RecurringGaps({ gaps }: { gaps: RecurringGap[] }) {
         </div>
       ))}
 
-      <p className="pt-3 text-caption leading-relaxed text-ink-subtle">
+      <p className="pt-3 text-caption leading-relaxed text-ink-muted">
         A <span className="font-semibold text-ink-muted">writing gap</span> means
         every listing that asked for it found the skill in your CV but never saw
         it demonstrated — fixable by rewording work you have already done. An{" "}

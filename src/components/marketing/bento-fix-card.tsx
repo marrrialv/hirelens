@@ -82,7 +82,7 @@ export function FixCard() {
             <span className="text-h3 opacity-60">/100</span>
           </p>
         </div>
-        <p className={cn("tabular text-body font-semibold transition-opacity", total > 0 ? "text-positive" : "text-tint-lime-ink/50")}>
+        <p className={cn("tabular text-body font-semibold transition-opacity", total > 0 ? "text-positive" : "text-tint-lime-ink")}>
           {total > 0 ? `+${total.toFixed(1)}` : "Flip one"}
         </p>
       </div>
