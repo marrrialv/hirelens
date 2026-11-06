@@ -9,6 +9,8 @@ import { LinkedInImport } from "@/components/app/linkedin-import";
 import { diffProfile } from "@/lib/linkedin/merge";
 import { saveProfileAction } from "./actions";
 import { Badge } from "@/components/ui/primitives";
+import { KnowledgePanel } from "@/components/app/knowledge-panel";
+import { knowledgeFrom } from "@/lib/knowledge";
 
 export const metadata: Metadata = { title: "My profile" };
 
@@ -71,12 +73,21 @@ export default async function ProfilePage() {
           </div>
         </AppCard>
 
+        {/*
+          What we know, and what we do not.
+          A score is only as good as what it was computed from, and that was
+          invisible — so when one felt wrong there was nowhere to look.
+        */}
+        {parsed ? <KnowledgePanel knowledge={knowledgeFrom(parsed)} /> : null}
+
         {parsed ? (
           <AppCard
             tint="lavender"
             icon={ScanSearch}
-            title="What we read from it"
-            description="If something here is wrong, the scoring will be too — worth checking."
+            title="The detail, as we read it"
+            description="The raw fields behind the summary above."
+            collapsible
+            note="Every field"
           >
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="tile p-6">
