@@ -191,8 +191,17 @@ export function Attention({ item }: { item: AttentionItem }) {
         sentence under the band label wraps to a readable measure instead of
         stretching with the viewport. Below `lg` the grid collapses to one
         column.
+
+        `lg:items-center` because the two columns are nowhere near the same
+        height: three lines of headline against a label, a figure, a bar and
+        two sentences. Stretched, the short column pinned to the top and left
+        a hundred and twenty pixels of nothing beneath the headline, with the
+        row below starting past it — a hole in the middle of the card that
+        read as a layout that had broken rather than as space. Centred, the
+        headline and the score sit level and the slack goes where slack
+        belongs, around the pair rather than under one of them.
       */}
-      <div className="grid grid-cols-1 gap-x-10 gap-y-8 px-6 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,17rem)]">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-8 px-6 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,17rem)] lg:items-center">
         <div>
           <p className="microlabel">{findingLabel(item)}</p>
           <h3 className="display mt-3 max-w-[34ch] text-h2 text-ink-strong">

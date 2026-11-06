@@ -381,12 +381,36 @@ export function PageHeader({
     */
     <div className={cn("mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 sm:mb-6", className)}>
       <div className="min-w-0 max-w-2xl">
-        {eyebrow ? <p className="eyebrow mb-2 text-accent sm:mb-3">{eyebrow}</p> : null}
-        {/* The iOS large title: 34px, tight, on a phone; the section scale
-            from `sm`. */}
-        <h1 className="display-lg text-balance text-[2.125rem] leading-[1.1] tracking-[-0.022em] text-ink-strong sm:text-section">{title}</h1>
+        {/*
+          A tracked, uppercase, quiet label — not a coloured sentence.
+
+          "Today", "Your search", "Side by side" were set in brand blue at
+          caption size in sentence case, which reads as a *link* above a
+          heading and competes with the title for the first look. Every
+          reference page the brief names opens the same way and none of
+          them does this: the label is small caps, widely tracked and the
+          quietest thing in the block, so it signposts without arguing.
+
+          `.microlabel` is that treatment, already in the system and
+          already used for the labels above figures. The eyebrow was the
+          one place still doing it differently.
+        */}
+        {eyebrow ? <p className="microlabel mb-2.5 sm:mb-3">{eyebrow}</p> : null}
+        {/*
+          The iOS large title: 34px, tight, on a phone; the section scale
+          from `sm`, tightened a step further.
+
+          -0.028em rather than the scale's -0.022em, and only at display
+          size. Inter's own curve keeps tightening as size grows and the
+          token stops at the section step; the references all set their
+          page titles tighter still, which is most of why theirs read as
+          set and this one read as default.
+        */}
+        <h1 className="display-lg text-balance text-[2.125rem] leading-[1.06] tracking-[-0.024em] text-ink-strong sm:text-section sm:tracking-[-0.028em]">
+          {title}
+        </h1>
         {description ? (
-          <p className="mt-2 text-body leading-relaxed text-ink-muted sm:mt-3 sm:text-lead">{description}</p>
+          <p className="mt-3 max-w-[46ch] text-body leading-relaxed text-ink-muted sm:text-lead">{description}</p>
         ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}

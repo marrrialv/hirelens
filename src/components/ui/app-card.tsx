@@ -22,6 +22,8 @@ import { cn } from "@/lib/utils";
  * The tile that goes inside is `.tile` in globals.css: one class, so a tile
  * is one word everywhere.
  */
+const COUNT_LENGTH = 20;
+
 export type Tint = "pink" | "mint" | "sky" | "lavender" | "peach" | "lime";
 
 /*
@@ -104,17 +106,34 @@ export function AppCard({
             ) : null}
           </div>
         </div>
-        {/* A short note — a count, "2 of 4" — stays on the title's line at
-            every width; a sentence wraps under the title on a phone rather
-            than squeezing it. The action keeps its place, since it is a
-            control. */}
+        {/*
+          A short note — a count, "2 of 4", "12 of 12" — belongs on the
+          title's line at the right edge. A *sentence* does not.
+
+          Both used to go there from `sm` up, and on a desktop card that is
+          1,000px wide it put "Where everything is, and how it scored"
+          alone against the right rule, a quarter of a metre from the title
+          it describes and level with it, so the two read as two unrelated
+          headings rather than as a label and its gloss.
+
+          A sentence now always takes its own full-width line under the
+          header, where the eye already goes next. Twenty characters is
+          the cut, measured against every note in the product: it holds
+          "4 applications", "12 of 12", "15 tracked" and "Choose up to 3"
+          on the line, and drops "The whole sum, part by part" and
+          "nothing left to rewrite" below it.
+          The action keeps its place at every width, because it is a
+          control and controls belong where the hand expects them.
+        */}
         {action ? (
           <div className="shrink-0">{action}</div>
         ) : note ? (
           <p
             className={cn(
               "text-caption",
-              typeof note === "string" && note.length <= 10 ? "shrink-0 pt-1.5" : "w-full sm:w-auto sm:shrink-0 sm:pt-1.5",
+              typeof note === "string" && note.length <= COUNT_LENGTH
+                ? "shrink-0 pt-1.5 text-right"
+                : "w-full",
               t ? t.soft : "text-ink-subtle",
             )}
           >

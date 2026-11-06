@@ -792,6 +792,58 @@
   .dark .mesh-page > i { opacity: 0.38; }
 
   /*
+   * ===================================================================
+   * GRAIN ON THE APP'S GROUND
+   * ===================================================================
+   *
+   * The single difference between this field of colour and the ones the
+   * brief points at is that theirs have *tooth* and this one does not.
+   *
+   * Four blurred radial gradients over off-white is what a CSS gradient
+   * looks like when nothing is done to it: the transitions band on any
+   * 8-bit display, the surface reads as flat vector fill, and the eye
+   * places it immediately as a default. Film grain is what every one of
+   * the reference pages puts on top — it breaks the banding, gives the
+   * colour a material to sit in, and is the reason their gradients read as
+   * art direction rather than as a CSS property.
+   *
+   * `.grain` already existed and was applied to six sections of the
+   * marketing page and to nothing at all inside the product, which is the
+   * half of the app a user actually lives in.
+   *
+   * ## Why it is `::after` here and not the `.grain` class
+   *
+   * `.grain::after` sits at `z-index: -1`, behind its own section's
+   * content, which is right for a band of the landing page. `.mesh-page`
+   * is itself at `z-index: -1` and its children are the blurred pools, so
+   * the grain has to sit *above* those — otherwise it is behind the thing
+   * it is meant to be texturing and does nothing.
+   *
+   * ## 0.05, not 0.026
+   *
+   * The marketing value is tuned for grain over strong colour. These pools
+   * are pale — lavender and peach at 70-75% alpha, blurred 64px — and at
+   * 0.026 the noise is below the threshold where it does anything at all
+   * on a pastel. 0.05 is the point where it stops banding and starts
+   * reading as a surface, checked against the palest part of the field.
+   *
+   * It does not animate and it does not move with the pools: grain that
+   * drifts is a visual effect, and grain that sits still is a material.
+   */
+  .mesh-page::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.05;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23g)'/%3E%3C/svg%3E");
+  }
+
+  /* Dark mode needs less: noise over near-black reads as sensor grain and
+     goes muddy long before it goes textured. */
+  .dark .mesh-page::after { opacity: 0.035; }
+
+  /*
    * A rail of cards.
    *
    * Full-bleed and scrollable sideways, with the first card on the
