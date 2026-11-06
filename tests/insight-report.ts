@@ -28,6 +28,7 @@
 import { parseJob } from "../src/lib/parsing/job-parser";
 import { parseCv } from "../src/lib/parsing/cv-parser";
 import { scoreApplication, buildImprovements } from "../src/lib/scoring/engine";
+import { MATCH_LABEL } from "../src/lib/types";
 import { LISTINGS } from "./fixtures/listings";
 import { CVS } from "./fixtures/cvs";
 
@@ -62,11 +63,28 @@ function gradeRow(
     },
     {
       key: "EVIDENCE",
-      // Either a quoted CV line, or an explicit statement that none was found.
+      /*
+       * Either a quoted CV line, or an explicit statement that none was found.
+       *
+       * The second half used to be the regex `/no evidence|not found|nothing
+       * in your/i`, and the plain-language pass walked straight through it:
+       * the engine now says "Not in your CV", which is an explicit statement
+       * that none was found and matches none of those three phrases. So this
+       * dimension read 15% while the product was in fact answering it on
+       * every row — a test measuring the vocabulary of a sentence rather than
+       * the fact it carries.
+       *
+       * Asserting against `MATCH_LABEL.missing` instead means the next
+       * rewording moves the test with it, because the label and the product
+       * are now the same string.
+       */
       ok:
         row.candidateEvidence.length > 0 ||
         row.relatedEvidence.length > 0 ||
-        /no evidence|not found|nothing in your/i.test(row.evidence + " " + row.assessment),
+        (row.evidence + " " + row.assessment).includes(MATCH_LABEL.missing) ||
+        /no evidence|not found|nothing in your|not shown in any role/i.test(
+          row.evidence + " " + row.assessment,
+        ),
       detail: row.candidateEvidence[0]?.quote.slice(0, 60) ?? row.evidence.slice(0, 60),
     },
     {

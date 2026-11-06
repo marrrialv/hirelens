@@ -55,7 +55,7 @@ export function ApplicationsList({
           <li key={application.id} className="tile overflow-hidden">
             <Link
               href={`/applications/${application.id}`}
-              className="focus-ring group flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-ink/[0.02] sm:gap-4"
+              className="focus-ring group flex items-center gap-3 px-4 py-3 transition-colors duration-150 [@media(hover:hover)]:hover:bg-ink/[0.02] active:bg-ink/[0.05] active:duration-[var(--dur-instant)] sm:gap-4"
             >
               {application.score !== null ? (
                 <ScoreRing score={application.score} size={44} />

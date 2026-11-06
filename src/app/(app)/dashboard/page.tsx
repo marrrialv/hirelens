@@ -216,7 +216,7 @@ export default async function DashboardPage() {
       {live.length >= 3 && inConversation === 0 ? (
         <Link
           href="/start"
-          className="focus-ring tile mb-5 flex items-center gap-3 px-4 py-3.5 transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] hover:-translate-y-0.5"
+          className="focus-ring tile mb-5 flex items-center gap-3 px-4 py-3.5 pressable"
         >
           <Compass className="size-4 shrink-0 text-accent" aria-hidden />
           <span className="min-w-0 flex-1">
@@ -315,7 +315,7 @@ export default async function DashboardPage() {
                   <li key={application.id} className="min-w-0">
                     <Link
                       href={`/applications/${application.id}`}
-                      className="tile focus-ring flex items-center gap-3 px-4 py-3 transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] hover:-translate-y-0.5"
+                      className="tile focus-ring flex items-center gap-3 px-4 py-3 pressable"
                     >
                       {typeof application.score === "number" ? (
                         <ScoreRing score={application.score} size={44} />
@@ -471,7 +471,7 @@ function Glance({
   return (
     <Link
       href={href}
-      className="panel focus-ring flex min-h-[7rem] flex-col justify-between p-4 transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] hover:-translate-y-0.5"
+      className="panel focus-ring flex min-h-[7rem] flex-col justify-between p-4 pressable"
     >
       <span className="text-caption text-ink-subtle">{label}</span>
       <span className={cn("tabular display mt-2 text-h1 leading-none text-ink-strong", tone === "positive" && "text-positive")}>{value}</span>

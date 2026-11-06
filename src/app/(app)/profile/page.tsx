@@ -31,14 +31,17 @@ export default async function ProfilePage() {
   const diff = linkedin ? diffProfile(linkedin, parsed) : null;
 
   return (
-    <div className="container stagger max-w-3xl py-6 sm:py-12 lg:py-16">
+    <div className="container max-w-3xl py-6 sm:py-12 lg:py-16">
       <PageHeader
         eyebrow="Your CV"
         title={<>Your profile</>}
         description={<>What every analysis is measured against.</>}
       />
 
-      <div className="space-y-5">
+      {/* The stagger goes on the list, not the page: these two pages
+          wrap their cards, so a `stagger` on the container would have had
+          exactly two children to count — the heading and one box. */}
+      <div className="stagger space-y-5">
         <AppCard
           tint="sky"
           icon={FileText}

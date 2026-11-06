@@ -126,7 +126,11 @@ export const STATE_LABEL: Record<FindingState, string> = {
   missing: "Not in your CV",
   weak: "Adjacent experience only",
   claimed: "Listed, not shown",
-  partial: "Evidenced once",
+  /* The same state as `MATCH_LABEL.partial`, so it gets the same words:
+     two names for one thing is how a reader ends up thinking they are two
+     things. "Evidenced" is also a verb this product does not use — see the
+     plain-language rule. */
+  partial: "Mentioned once",
 };
 
 /**
@@ -459,7 +463,7 @@ export function headlineFor(
     missingRequired > 0
       ? `${missingRequired} of the requirements this listing calls required ${
           missingRequired === 1 ? "is" : "are"
-        } not evidenced anywhere in your CV`
+        } not shown anywhere in your CV`
       : `${summary.total} requirements fall short of what the listing asks for`;
 
   /*

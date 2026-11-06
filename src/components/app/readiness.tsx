@@ -43,7 +43,7 @@ export function ReadinessList({ readiness }: { readiness: Readiness }) {
             <Link
               href={step.locked ? "/settings#plan" : step.href}
               className={cn(
-                "tile focus-ring flex items-center gap-3 px-4 py-3 transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] hover:-translate-y-0.5",
+                "tile focus-ring flex items-center gap-3 px-4 py-3 pressable",
                 next && "ring-2 ring-accent/40",
                 step.moot && "opacity-70",
               )}

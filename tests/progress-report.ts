@@ -149,9 +149,18 @@ function main() {
   console.log(`   falling → ${falling?.text}`);
 
   check("a rising average is stated with both halves", Boolean(rising && rising.delta > 0));
+  /*
+   * The point of this check is the disclaimer, not the phrase.
+   *
+   * It read `/not proof/i`, and the plain-language pass replaced the noun
+   * with the verb: the sentence now says "it does not prove your CV got
+   * better", which is the same claim in words a reader uses. A test that
+   * only knows one spelling of an idea fails the moment the idea is said
+   * better, which is the wrong way round.
+   */
   check(
     "a rising average is explicitly NOT called proof the CV improved",
-    Boolean(rising && /not proof/i.test(rising.text)),
+    Boolean(rising && /not proof|does not prove|doesn't prove/i.test(rising.text)),
     rising?.text ?? "",
   );
   check("a flat trend is reported as flat", Boolean(flat && Math.abs(flat.delta) < 4));
@@ -255,7 +264,18 @@ function main() {
 
   check("an empty account is told what to do, not shown zeros", !/0/.test(empty), empty);
   check("the sentence counts live applications", /live application/i.test(some), some);
-  check("the sentence names conversations in progress", /conversation/i.test(some), some);
+  /*
+   * Same again, and this one was self-contradictory: it required the word
+   * "conversation" while the pluraliser check eight lines below *banned*
+   * "conversations", so the product could only pass by having exactly one.
+   * "In conversation" was recruiter jargon anyway; the sentence now says
+   * "at interview or later", which is the fact this check is for.
+   */
+  check(
+    "the sentence names how many have reached an interview",
+    /conversation|at interview/i.test(some),
+    some,
+  );
 
   /*
    * "14 still unsents" is what a pluraliser produces when it is handed an

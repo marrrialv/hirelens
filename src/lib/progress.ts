@@ -143,7 +143,7 @@ export function improvementSignals(
     if (closed.length) {
       signals.push({
         headline: `You closed ${countOf(closed.length, "requirement")}`,
-        detail: `${closed.slice(0, 4).join(", ")} — evidenced in the rewrite where the first version had nothing.`,
+        detail: `${closed.slice(0, 4).join(", ")} — shown in the new version, where the first one had nothing.`,
         href: `/analysis/${bestRise.last.id}/cv`,
       });
     }

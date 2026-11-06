@@ -3,7 +3,7 @@
 import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Panel, Panels } from "./panels";
-import type { AnalysisResult, SkillMatchRow } from "@/lib/types";
+import { MATCH_LABEL, type AnalysisResult, type SkillMatchRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /**
@@ -29,12 +29,26 @@ import { cn } from "@/lib/utils";
  * count.
  */
 
+/*
+ * Colour only. The words come from `MATCH_LABEL`.
+ *
+ * This held its own copy of all five labels, and two of them had drifted:
+ * "Evidenced in a role" against the shared "Proven in a job", and
+ * "Evidenced once" against "Mentioned once". So the same requirement was
+ * called two different things on two views of the same analysis, and both
+ * of the odd ones used "evidenced" — a verb this product does not use,
+ * because nobody says it out loud.
+ *
+ * `MATCH_LABEL` already states why it lives in `types.ts`: the landing
+ * page marks up a real CV with these same verdicts, and two copies drift.
+ * This was the third.
+ */
 const STATE_STYLE = {
-  strong: { chip: "bg-positive-soft text-positive", dot: "bg-positive-fill", label: "Evidenced in a role" },
-  partial: { chip: "bg-caution-soft text-caution", dot: "bg-caution-fill", label: "Evidenced once" },
-  "needs-evidence": { chip: "bg-caution-soft text-caution", dot: "bg-caution-fill/70", label: "Listed, not shown" },
-  weak: { chip: "bg-caution-soft text-caution", dot: "bg-caution-fill/70", label: "Something similar" },
-  missing: { chip: "bg-negative-soft text-negative", dot: "bg-negative-fill", label: "Not in your CV" },
+  strong: { chip: "bg-positive-soft text-positive", dot: "bg-positive-fill" },
+  partial: { chip: "bg-caution-soft text-caution", dot: "bg-caution-fill" },
+  "needs-evidence": { chip: "bg-caution-soft text-caution", dot: "bg-caution-fill/70" },
+  weak: { chip: "bg-caution-soft text-caution", dot: "bg-caution-fill/70" },
+  missing: { chip: "bg-negative-soft text-negative", dot: "bg-negative-fill" },
 } as const;
 
 export function StrengthsAndMap({ analysis }: { analysis: AnalysisResult }) {
@@ -115,7 +129,7 @@ export function StrengthsAndMap({ analysis }: { analysis: AnalysisResult }) {
             return (
               <motion.span
                 key={row.canonical}
-                title={`${row.skill} — ${style.label}`}
+                title={`${row.skill} — ${MATCH_LABEL[row.match]}`}
                 initial={reduced ? false : { opacity: 0, scale: 0.94 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{

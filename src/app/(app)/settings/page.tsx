@@ -10,7 +10,7 @@ import {
 } from "@/lib/db/store";
 import { googleConfig } from "@/lib/google/oauth";
 import { Button } from "@/components/ui/button";
-import { Badge, PageHeader, SectionHeading } from "@/components/ui/primitives";
+import { PageHeader, SectionHeading } from "@/components/ui/primitives";
 import { DangerZone } from "@/components/app/danger-zone";
 import { ConnectedDevices } from "@/components/app/connected-devices";
 import { CalendarConnection } from "@/components/app/calendar-connection";
@@ -40,12 +40,15 @@ export default async function SettingsPage({
   ]);
 
   return (
-    <div className="container stagger max-w-3xl py-6 sm:py-12 lg:py-16">
+    <div className="container max-w-3xl py-6 sm:py-12 lg:py-16">
       <PageHeader eyebrow="Account" title="Settings" description="Your account, your data, your rules." />
 
       {/* Every group on its own card: on the coloured ground, a bare list
           of rows reads as text that lost its box. */}
-      <div className="space-y-5">
+      {/* The stagger goes on the list, not the page: these two pages
+          wrap their cards, so a `stagger` on the container would have had
+          exactly two children to count — the heading and one box. */}
+      <div className="stagger space-y-5">
         {/*
           Devices sit above the account details on purpose.
 

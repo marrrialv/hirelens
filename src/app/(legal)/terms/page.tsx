@@ -43,7 +43,7 @@ export default function TermsPage() {
       <Clause heading="What the product does">
         <p>
           It reads a job listing you choose, compares it against your CV, and
-          reports how well your CV evidences what that listing asks for. It
+          reports how well your CV backs up what that listing asks for. It
           produces a score, the reasoning behind it, the specific gaps it found,
           and suggested changes.
         </p>
@@ -55,7 +55,7 @@ export default function TermsPage() {
             The score is not a prediction of whether you will be interviewed or
             hired.
           </strong>{" "}
-          It measures one thing: how well your CV evidences the requirements a
+          It measures one thing: how well your CV backs up the requirements a
           particular listing states. Hiring involves timing, headcount, internal
           candidates, budget and interview performance that nothing external can
           see, and we will not pretend otherwise.

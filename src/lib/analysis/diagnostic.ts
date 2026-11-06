@@ -353,7 +353,7 @@ export function buildAdvantages(analysis: AnalysisResult, limit = 4): Advantage[
       title: row.skill,
       detail:
         row.importance === "required"
-          ? `Required by the listing, and evidenced in your roles rather than only claimed.`
+          ? `Required by the listing, and shown in one of your jobs rather than only listed.`
           : `Listed as preferred, and you can demonstrate it.`,
       proof: row.candidateEvidence[0] ?? null,
     }));

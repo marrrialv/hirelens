@@ -59,7 +59,7 @@ export default async function StartPage({
                 <Link
                   href={`/start?stage=${option.value}`}
                   className={cn(
-                    "tile focus-ring flex items-center gap-3 px-4 py-3.5 transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] hover:-translate-y-0.5",
+                    "tile focus-ring flex items-center gap-3 px-4 py-3.5 pressable",
                     on && "ring-2 ring-accent/40",
                   )}
                 >

@@ -107,11 +107,7 @@ function NextRow({
   return (
     <Link
       href={href}
-      className={[
-        "tile focus-ring group flex items-center gap-4 px-5 py-4",
-        "transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)]",
-        "hover:-translate-y-0.5",
-      ].join(" ")}
+      className="tile focus-ring pressable group flex items-center gap-4 px-5 py-4"
     >
       <span className="min-w-0 flex-1">
         <span className="block text-body font-semibold text-ink-strong">{title}</span>

@@ -1676,6 +1676,70 @@
    * What replaces it is the surface warming toward the accent by 4%, which is
    * legible as a state and invisible as an effect.
    */
+  /*
+   * ===================================================================
+   * PRESSABLE — WHAT A TILE DOES WHEN A THUMB LANDS ON IT
+   * ===================================================================
+   *
+   * Seven places had typed the same five utilities by hand:
+   *
+   *   transition-transform duration-[var(--dur-react)]
+   *   ease-[var(--ease-snap)] hover:-translate-y-0.5
+   *
+   * — which is one decision made seven times, and it had two faults that
+   * only a phone shows.
+   *
+   * ## The lift was ungated
+   *
+   * `hover:` on a touch screen fires on tap and *sticks*: the tile rises
+   * half a pixel and stays there until something else is touched. So the
+   * one gesture the design never accounted for — a tap — produced the
+   * state meant for a cursor that was never there.
+   *
+   * ## And nothing answered the press
+   *
+   * A thumb got no feedback at all. Not slow feedback: none. The row
+   * either navigated or, if the tap was swallowed by a scroll, did
+   * nothing and said nothing, and a list where half your taps are silent
+   * is a list that feels broken rather than one that feels fast.
+   *
+   * The press is a scale, not the opacity drop `.panel-interactive` uses,
+   * because these are small objects in a stack: at a tile's size, 1.5% of
+   * inward travel is legible where a 14% opacity change on white is not.
+   * Both run at `--dur-instant`, which is where they agree — feedback
+   * that arrives late reads as lag rather than as response.
+   */
+  .pressable {
+    transition: transform var(--dur-react) var(--ease-snap);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .pressable:hover {
+      transform: translateY(-2px);
+    }
+  }
+
+  .pressable:active {
+    transform: scale(0.985);
+    transition-duration: var(--dur-instant);
+  }
+
+  /*
+   * Reduced motion keeps the press and drops the hover.
+   *
+   * These are not the same animation wearing two hats. The press is
+   * *feedback* — the only confirmation a touch screen gives that the tap
+   * landed — and taking it away in the name of calm leaves the person who
+   * asked for calm with an interface that ignores them. The hover lift is
+   * decoration on a pointer that can already see its own cursor move, so
+   * it is the half that goes.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    .pressable:hover {
+      transform: none;
+    }
+  }
+
   .panel-interactive {
     cursor: pointer;
   }
