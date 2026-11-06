@@ -124,7 +124,13 @@ export default async function ApplicationsPage({
             second question is the one that changes what someone does next,
             because an individual analysis only ever sees itself.
           */}
-          <AppCard tint="sky" icon={ChartNoAxesColumn} title="The shape of your search">
+          <AppCard
+            tint="sky"
+            icon={ChartNoAxesColumn}
+            title="The shape of your search"
+            collapsible
+            note="Where everything is, and how it scored"
+          >
             <PortfolioOverview applications={applications} />
           </AppCard>
 
