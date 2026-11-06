@@ -20,6 +20,7 @@ import {
   MessageSquare,
   Settings,
   User as UserIcon,
+  Compass,
 } from "lucide-react";
 import { Wordmark } from "@/components/marketing/chrome";
 import { Badge } from "@/components/ui/primitives";
@@ -431,6 +432,10 @@ function UserMenu({
 
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
 
+          {/* For the reader who does not yet know which question to ask. */}
+          <MenuLink href="/start" icon={<Compass className="size-3.5" />}>
+            Where to start
+          </MenuLink>
           <MenuLink href="/profile" icon={<UserIcon className="size-3.5" />}>
             My profile
           </MenuLink>

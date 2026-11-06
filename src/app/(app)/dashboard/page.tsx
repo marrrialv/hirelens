@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ChevronDown, Compass } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import {
   findAnalysis,
@@ -204,6 +204,32 @@ export default async function DashboardPage() {
         }
         description={contextLine}
       />
+
+      {/*
+        The way out for someone who is stuck.
+
+        Shown when the evidence says so rather than always: several things
+        sent and nothing at interview stage is exactly the person the one
+        job-at-a-time answer cannot help, and exactly the person who will
+        not think to go looking for a page called "Where to start".
+      */}
+      {live.length >= 3 && inConversation === 0 ? (
+        <Link
+          href="/start"
+          className="focus-ring tile mb-5 flex items-center gap-3 px-4 py-3.5 transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] hover:-translate-y-0.5"
+        >
+          <Compass className="size-4 shrink-0 text-accent" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block text-body font-semibold text-ink-strong">
+              Applied to {live.length} and heard nothing?
+            </span>
+            <span className="block text-caption text-ink-muted">
+              One question, and we will tell you which of the four things it is.
+            </span>
+          </span>
+          <ArrowRight className="size-4 shrink-0 text-ink-subtle" aria-hidden />
+        </Link>
+      ) : null}
 
       {/* An interview on the calendar outranks everything else on this page. */}
       {interviews.length ? (
