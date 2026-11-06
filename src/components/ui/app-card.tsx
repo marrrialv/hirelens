@@ -142,7 +142,7 @@ export function AppCard({
             )}
           >
             <ChevronDown
-              className="size-3.5 transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] group-open/card:rotate-180"
+              className="size-3.5 transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)] group-open/card:rotate-180"
               aria-hidden
             />
             <span className="group-open/card:hidden">Show me</span>

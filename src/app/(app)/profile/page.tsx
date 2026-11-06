@@ -31,7 +31,7 @@ export default async function ProfilePage() {
   const diff = linkedin ? diffProfile(linkedin, parsed) : null;
 
   return (
-    <div className="container max-w-3xl py-6 sm:py-12 lg:py-16">
+    <div className="container stagger max-w-3xl py-6 sm:py-12 lg:py-16">
       <PageHeader
         eyebrow="Your CV"
         title={<>Your profile</>}

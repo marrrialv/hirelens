@@ -19,7 +19,7 @@ export default async function InterviewIndexPage() {
   ]);
 
   return (
-    <div className="container py-6 sm:py-12 lg:py-16">
+    <div className="container stagger py-6 sm:py-12 lg:py-16">
       <PageHeader
         eyebrow="Coach"
         title={<>Rehearse before it counts.</>}

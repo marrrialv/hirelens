@@ -71,7 +71,7 @@ export default async function ApplicationsPage({
   const activeCount = applications.filter((a) => a.stage !== "rejected").length;
 
   return (
-    <div className="container py-6 sm:py-12 lg:py-16">
+    <div className="container stagger py-6 sm:py-12 lg:py-16">
       <PageHeader
         eyebrow="Your search"
         title={<>Applications</>}

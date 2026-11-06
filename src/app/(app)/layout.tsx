@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { TopNav } from "@/components/app/top-nav";
+import { SideNav } from "@/components/app/side-nav";
 import { requireUser, toPublicUser } from "@/lib/auth/session";
 import { signOut } from "@/app/(auth)/actions";
 
@@ -25,7 +26,13 @@ export default async function AppLayout({
   if (!user.onboarded) redirect("/onboarding");
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      {/*
+        The spine on a desktop; the top pill keeps the account menu and the
+        search, and the phone keeps its bottom tabs. See side-nav.
+      */}
+      <SideNav />
+      <div className="flex min-w-0 flex-1 flex-col">
       <TopNav user={toPublicUser(user)} signOutAction={signOut} />
       {/*
         Both bars float free of the document, so neither reserves space and the
@@ -45,6 +52,7 @@ export default async function AppLayout({
       <main id="main" className="app-shell flex-1 pt-[84px] pb-[calc(5rem+4.25rem+env(safe-area-inset-bottom))] md:pt-[104px] md:pb-24">
         {children}
       </main>
+      </div>
     </div>
   );
 }

@@ -62,7 +62,7 @@ export default async function InboxPage({
     .slice(0, 8);
 
   return (
-    <div className="container max-w-3xl py-6 sm:py-12 lg:py-16">
+    <div className="container stagger max-w-3xl py-6 sm:py-12 lg:py-16">
       <PageHeader
         eyebrow="Found for you"
         title="Inbox"

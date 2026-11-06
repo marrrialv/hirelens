@@ -194,7 +194,7 @@ export default async function DashboardPage() {
   const action = dashboardAction(user, analyses, applications);
 
   return (
-    <div className="container py-6 sm:py-12 lg:py-16">
+    <div className="container stagger py-6 sm:py-12 lg:py-16">
       <PageHeader
         eyebrow="Today"
         title={

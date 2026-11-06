@@ -13,7 +13,7 @@ export default async function ComparePage() {
   const analyses = await listAnalyses(user.id);
 
   return (
-    <div className="container py-6 sm:py-12 lg:py-16">
+    <div className="container stagger py-6 sm:py-12 lg:py-16">
       <PageHeader
         eyebrow="Side by side"
         title={<>Where is your next hour worth most?</>}

@@ -2156,6 +2156,49 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
 }
 
 /*
+ * ===================================================================
+ * STAGGER — THE ONE THING `.stack-in` WAS BUILT FOR AND NEVER DID
+ * ===================================================================
+ *
+ * `.stack-in` has read its delay from `--stagger-index` since the day it
+ * was written, and nothing in the product has ever set that variable. So
+ * every card carrying the class animated with a delay of zero, which is
+ * the definition of not staggering: eight surfaces arriving on the same
+ * frame, which the eye reads as one grey rectangle inflating rather than
+ * as a list of separate things.
+ *
+ * The index comes from `:nth-child` rather than a prop because these are
+ * server components. A prop would make every staggered page a client
+ * component, or make the author count their own cards by hand and
+ * renumber them whenever one moves. The selector already knows.
+ *
+ * Seven steps and then flat, matching the `min(…, 6)` cap `.stack-in`
+ * already applied: at 70ms each, the eighth card would otherwise wait
+ * half a second for a page that is already readable.
+ */
+.stagger > * {
+  animation: stack-in var(--dur-enter) var(--ease-out) both;
+  animation-delay: calc(min(var(--stagger-index, 0), 6) * 70ms);
+}
+.stagger > *:nth-child(1) { --stagger-index: 0; }
+.stagger > *:nth-child(2) { --stagger-index: 1; }
+.stagger > *:nth-child(3) { --stagger-index: 2; }
+.stagger > *:nth-child(4) { --stagger-index: 3; }
+.stagger > *:nth-child(5) { --stagger-index: 4; }
+.stagger > *:nth-child(6) { --stagger-index: 5; }
+.stagger > *:nth-child(n + 7) { --stagger-index: 6; }
+
+/*
+ * Reduced motion drops the travel and keeps nothing else: there is no
+ * fade here to preserve, because `.stack-in` is transform-only by
+ * design (a hidden tab freezes the timeline, and a frozen fade leaves
+ * the page blank).
+ */
+@media (prefers-reduced-motion: reduce) {
+  .stagger > * { animation: none; }
+}
+
+/*
  * A quantity filling its track.
  *
  * The one place a bar is allowed to animate: it is showing an amount, and the
@@ -2247,8 +2290,96 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
   }
 }
 
+@layer components {
+  /*
+   * ===================================================================
+   * DISCLOSURE — A SECTION THAT OPENS, RATHER THAN ONE THAT APPEARS
+   * ===================================================================
+   *
+   * There are six `<details>` in the product and every one of them was a
+   * jump cut: click, and a screen and a half of content exists where a
+   * line of text used to be. The page below it moves at the same instant,
+   * so the reader loses the thing they were looking at and has to find
+   * the summary again to work out what just happened. That is the exact
+   * failure the skill calls "preventing a jarring change", and it is the
+   * one case where animation is not decoration — the motion IS the
+   * explanation that the content came from behind that line.
+   *
+   * ## Why this is four lines of CSS and no JavaScript
+   *
+   * The usual way to animate a disclosure is to own the state in React,
+   * measure the panel with a ref, and write the pixel height into a style
+   * on every toggle. That buys the animation and loses, in order: opening
+   * before hydration, the browser's own keyboard and screen-reader
+   * behaviour, and Ctrl-F opening a closed section to land on a match
+   * inside it. All three were the stated reason these are native
+   * `<details>` in the first place.
+   *
+   * `::details-content` is the element the browser already generates
+   * around the body, so it can be animated without taking the state away
+   * from it. `interpolate-size: allow-keywords` (set on :root) is what
+   * makes `block-size: auto` a value the engine can interpolate towards,
+   * so the panel animates to its real height with no measurement
+   * anywhere. `content-visibility` has to come along with
+   * `allow-discrete`, or the content stays display-none for the whole
+   * opening transition and animates from nothing to nothing.
+   *
+   * An engine without `::details-content` discards this whole rule as an
+   * invalid selector and keeps today's instant open. That is the correct
+   * fallback and it needs no feature query.
+   *
+   * ## 240ms, --ease-out, and no exit curve of its own
+   *
+   * `--dur-fast`: it is the user's own click being answered, so it sits in
+   * the 150-250ms band, not the 300ms+ one. `--ease-out` rather than
+   * `--ease-snap` because this is an arrival — content coming onto the
+   * screen — and the front-loaded curve puts 22% of the height in the
+   * first 24ms, which is what makes a 240ms open read as instant-but-
+   * explained rather than slow.
+   *
+   * Closing runs the same transition backwards, which is the symmetry the
+   * skill asks for: it leaves the way it came, back behind its summary.
+   */
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      block-size var(--dur-fast) var(--ease-out),
+      opacity var(--dur-fast) var(--ease-out),
+      content-visibility var(--dur-fast) var(--ease-out) allow-discrete;
+  }
+
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+
+  /*
+   * Reduced motion keeps the crossfade and drops the travel. The fade
+   * still says "this is new content", which is the comprehension half of
+   * the job; it is the height change that causes the vestibular problem,
+   * so that is the half that goes.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    details::details-content {
+      transition:
+        opacity var(--dur-react) var(--ease-out),
+        content-visibility var(--dur-react) var(--ease-out) allow-discrete;
+    }
+  }
+}
 @layer base {
   :root {
+    /*
+     * Makes `auto` an interpolable length, which is what lets a disclosure
+     * animate to its own real height with nothing measuring it. Opt-in
+     * because it changes what `transition: block-size` means for any
+     * element that sizes to its content; nothing in this product
+     * transitions a content-driven size except the disclosure above.
+     */
+    interpolate-size: allow-keywords;
+
     /*
      * Motion tokens.
      *

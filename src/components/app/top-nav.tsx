@@ -144,7 +144,9 @@ export function TopNav({
   return (
     <>
       <MobileTabs pathname={pathname} />
-      <header className="pointer-events-none fixed inset-x-0 top-3 z-40 sm:top-4">
+      {/* From lg the sidebar owns the left 232px, so the bar starts after it
+          rather than floating over it. */}
+      <header className="pointer-events-none fixed inset-x-0 top-3 z-40 sm:top-4 lg:left-[232px]">
       <CommandPalette />
       <div className="container">
         <div
@@ -154,14 +156,24 @@ export function TopNav({
             // `@layer components` gets stripped from the compiled stylesheet,
             // and the bar ships translucent with nothing resolving behind it.
             "nav-glass pointer-events-auto relative mx-auto max-w-5xl overflow-hidden",
+            /*
+             * From lg the pill stops being a bar and becomes a control
+             * cluster. The sidebar is the frame now, and a 1,200px plate of
+             * glass holding a search box and an avatar at its far left is
+             * mostly empty bar — it reads as a thing that failed to load. At
+             * `w-fit` it shrinks to its two controls and sits at the right
+             * edge of the content column, which is where an account control
+             * belongs in a shell that has a spine.
+             */
+            "lg:mr-0 lg:w-fit lg:max-w-none",
             "backdrop-blur-[28px] backdrop-saturate-[1.8]",
             // The glass resolves harder once the page is under it. Utilities,
             // not a component class — see the note in globals.css.
             lifted ? "bg-surface/76 shadow-float" : "bg-surface/66",
           )}
         >
-          <div className="flex h-[52px] items-center justify-between gap-4 pl-5 pr-3 sm:h-[54px] sm:pl-6 sm:pr-4">
-            <Wordmark name={false} className="text-lead" />
+          <div className="flex h-[52px] items-center justify-between gap-4 pl-5 pr-3 sm:h-[54px] sm:pl-6 sm:pr-4 lg:h-[46px] lg:pl-3">
+            <Wordmark name={false} className="text-lead lg:hidden" />
 
             {/*
               The places on either side, the action in the middle — the same
@@ -169,7 +181,9 @@ export function TopNav({
               idea at two sizes. The button is the only filled thing on the
               glass, which is what makes it the first thing the eye lands on.
             */}
-            <nav className="hidden items-center gap-1 md:flex">
+            {/* md only: from lg the sidebar carries these, and two copies of
+                the same links on one screen is a navigation bug. */}
+            <nav className="hidden items-center gap-1 md:flex lg:hidden">
               {DESKTOP_LEFT.map((link) => (
                 <NavLink key={link.href} href={link.href} label={link.label} pathname={pathname} reduced={Boolean(reduced)} />
               ))}
