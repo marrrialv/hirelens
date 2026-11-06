@@ -723,12 +723,44 @@
   /*
    * The mesh — the hero's ground, with colour in it.
    *
-   * Four pools of the tints above over the page's own off-white: lavender,
-   * pink, peach, sky. Each drifts on its own period on `transform` only, the
-   * same way `.living-field` does, and none of them ever sits under text
-   * that is not on an opaque surface or in the hero's own two-colour
-   * headline, which was checked against the palest and the deepest point of
-   * every pool. Grain from `.grain` on the section keeps it from banding.
+   * Four pools over the page's own off-white. Each drifts on its own period
+   * on `transform` only, the same way `.living-field` does, and none of them
+   * ever sits under text that is not on an opaque surface or in the hero's
+   * own two-colour headline, which was checked against the palest and the
+   * deepest point of every pool.
+   *
+   * ## One family, not four
+   *
+   * These were lavender 258, pink 336, orange 26 and sky 206 — four hues
+   * spread across 310 degrees of the wheel, which is to say every hue. A
+   * field with no centre of gravity is the thing that reads as a stock
+   * gradient: it is what you get by picking pleasant colours rather than by
+   * choosing one, and the orange sitting opposite the violet was the pair
+   * doing the most damage.
+   *
+   * Every reference the brief names runs on a single family — Origin on sky
+   * blue, OneSpace on warm orange, Aovancy on orange over near-black — and
+   * that is most of why each page looks like somebody decided something.
+   *
+   * So the field is now a 200-288 ramp centred on the brand's own 219:
+   * sky, brand blue, violet, orchid. It is the mark's colour diffused across
+   * the page rather than a decoration that happens to be behind it, and the
+   * white cards and tinted bentos read as *placed on* something instead of
+   * floating over a swatch.
+   *
+   * Alphas come down with the hues. Four colours at 0.7 needed to be loud to
+   * be distinguishable from each other; four neighbours do not, and a
+   * quieter field lets the cards carry the page.
+   *
+   * ## The violet is at 0.66 for a measurable reason
+   *
+   * The deepest pixel of the field is this pool at its centre, over the
+   * off-white canvas, at the 0.85 the page-level mesh applies. `ink-muted`
+   * — the page description under every title, which sits on the field and
+   * not on a card — measured 4.25:1 against that pixel before this pass and
+   * 4.41:1 after, both under the 4.5 AA needs for body text. 0.66 is the
+   * first step that clears it, at 4.56:1, and the difference between it and
+   * 0.72 is not visible.
    */
   .mesh {
     position: absolute;
@@ -748,22 +780,22 @@
   }
   .mesh > i:nth-child(1) {
     width: 58vw; height: 58vw; max-width: 900px; max-height: 900px; left: 8%; top: -14%;
-    background: radial-gradient(circle at 50% 50%, hsl(258 90% 82% / 0.75), transparent 68%);
+    background: radial-gradient(circle at 50% 50%, hsl(252 88% 83% / 0.66), transparent 68%);
     animation: living-a 29s cubic-bezier(0.4, 0, 0.6, 1) infinite alternate;
   }
   .mesh > i:nth-child(2) {
     width: 50vw; height: 50vw; max-width: 760px; max-height: 760px; right: -6%; top: 2%;
-    background: radial-gradient(circle at 50% 50%, hsl(336 90% 84% / 0.7), transparent 68%);
+    background: radial-gradient(circle at 50% 50%, hsl(288 80% 85% / 0.62), transparent 68%);
     animation: living-b 37s cubic-bezier(0.4, 0, 0.6, 1) infinite alternate;
   }
   .mesh > i:nth-child(3) {
     width: 62vw; height: 40vw; max-width: 980px; max-height: 620px; left: 20%; bottom: -8%;
-    background: radial-gradient(ellipse at 50% 50%, hsl(26 100% 82% / 0.7), transparent 70%);
+    background: radial-gradient(ellipse at 50% 50%, hsl(224 95% 84% / 0.60), transparent 70%);
     animation: living-c 33s cubic-bezier(0.4, 0, 0.6, 1) infinite alternate;
   }
   .mesh > i:nth-child(4) {
     width: 40vw; height: 40vw; max-width: 620px; max-height: 620px; left: -8%; bottom: 6%;
-    background: radial-gradient(circle at 50% 50%, hsl(206 100% 82% / 0.7), transparent 68%);
+    background: radial-gradient(circle at 50% 50%, hsl(200 100% 84% / 0.66), transparent 68%);
     animation: living-a 41s cubic-bezier(0.4, 0, 0.6, 1) infinite alternate-reverse;
   }
   .dark .mesh > i { opacity: 0.45; }
