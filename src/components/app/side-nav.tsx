@@ -143,7 +143,7 @@ export function SideNav() {
         {GROUPS.map((group) => (
           <React.Fragment key={group.label ?? "top"}>
             {group.label ? (
-              <p className="microlabel relative z-10 px-3 pb-1 pt-5 text-ink-subtle">{group.label}</p>
+              <p className="microlabel relative z-10 px-3 pb-1 pt-5 text-ink-muted">{group.label}</p>
             ) : null}
             {group.items.map((item) => {
               const on = isActive(item.href);

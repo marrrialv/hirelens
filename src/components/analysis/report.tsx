@@ -112,9 +112,26 @@ export function AnalysisReport({
             ("Coloured is earned…", "score out of 100"), and a caption up here
             describing them was a third copy to keep in sync — the last one was
             still describing the column chart this replaced. */}
+        {/*
+          No tint on the working.
+
+          Four sections ran down this page in four different pastels —
+          lavender, white, lime, pink — three of them closed. Stacked
+          vertically that is not a bento, it is colour-coding with no key:
+          nothing tells a reader what lavender means as against lime, and
+          four tints in a column read as decoration applied at random,
+          which is the same fault as a four-hue background.
+
+          `AppCard` already states the rule and this page had drifted from
+          it: tint for the sections that *answer* a question, white for the
+          ones that *list* things. The sum, the requirement table and the
+          strengths are all evidence. The page keeps two tints — the sky
+          hero that states the score, and the pink card that says what to
+          do about it — and a reader can now tell colour is carrying
+          meaning, because it appears twice rather than everywhere.
+        */}
         <Section
           title="Where the score came from"
-          tint="lavender"
           icon="sigma"
           collapsible
           aside="The whole sum, part by part"
@@ -152,7 +169,6 @@ export function AnalysisReport({
         <Reveal>
           <Section
             title="What's working"
-            tint="lime"
             icon="check"
             collapsible
             aside={`${t.strengths.length} proven in a job`}

@@ -63,8 +63,8 @@ export default async function ApplicationDetailPage({
           <h1 className="display-lg text-balance text-[2.125rem] leading-[1.1] tracking-[-0.022em] text-ink-strong sm:text-section">
             {heading.title}
           </h1>
-          <p className={heading.named ? "mt-1 text-lead text-ink-muted" : "mt-1 text-body text-ink-subtle"}>{heading.subtitle}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-ink-subtle">
+          <p className={heading.named ? "mt-1 text-lead text-ink-muted" : "mt-1 text-body text-ink-muted"}>{heading.subtitle}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-ink-muted">
             {application.location ? <span>{application.location}</span> : null}
             {application.appliedAt ? (
               <span>Applied {formatDate(application.appliedAt)}</span>

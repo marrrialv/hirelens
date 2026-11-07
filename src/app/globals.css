@@ -752,6 +752,26 @@
    * be distinguishable from each other; four neighbours do not, and a
    * quieter field lets the cards carry the page.
    *
+   * ## NOTHING BELOW `ink-muted` SITS DIRECTLY ON THIS FIELD
+   *
+   * `ink-subtle` is a token for white and for raised grey. Measured
+   * against the real painted pixel — not against the page canvas, which
+   * is lighter than the field everywhere — it lands between 3.45:1 and
+   * 4.31:1 wherever it sits on the field itself, and every one of those
+   * is under AA. `ink-muted` measures 4.70:1 at the darkest point of the
+   * field and 5.86:1 at the palest, so it clears everywhere.
+   *
+   * This caught: the sidebar's group labels, every page eyebrow, the
+   * hero's free-check line, the employer-marquee caption, and the
+   * location and applied-date on an application. All of them looked
+   * fine, and none of them were.
+   *
+   * An audit that walks up the DOM for a background cannot see this —
+   * the field is a fixed *sibling*, so the walk steps past it onto the
+   * canvas and reports a pass. `scratchpad/contrast2.mjs` hides every
+   * glyph, screenshots the page and reads the pixel under each line,
+   * which is the only method that has not lied.
+   *
    * ## The violet is at 0.66 for a measurable reason
    *
    * The deepest pixel of the field is this pool at its centre, over the
@@ -1821,6 +1841,70 @@
   @media (prefers-reduced-motion: reduce) {
     .pressable:hover {
       transform: none;
+    }
+  }
+
+  /*
+   * ===================================================================
+   * A CLOSED CARD SHOULD LOOK CLOSED
+   * ===================================================================
+   *
+   * The analysis page runs three collapsible sections in a row, and each
+   * one was a full-weight white card — drop shadow, hairline, 24px of
+   * padding — wrapped around a title and the word "Show me". Three of
+   * those stacked read as three cards that failed to load their content,
+   * not as three drawers a reader can open. The weight promises
+   * substance the card does not currently have.
+   *
+   * So a card whose only body is a *closed* disclosure drops to a
+   * hairline on a near-transparent ground: present, obviously a thing,
+   * obviously not currently holding anything. Opening it restores the
+   * surface, which is the whole point — the card arrives with its
+   * content rather than having been sitting there empty.
+   *
+   * `:has()` rather than a prop, because the state lives in the native
+   * `<details>` and nothing in React knows about it. That is the same
+   * reason the disclosure is native in the first place: it works before
+   * hydration, and so does this.
+   *
+   * `> details` and not a descendant, so a card that merely *contains*
+   * a disclosure somewhere inside its own content is untouched.
+   */
+  .panel:has(> details:not([open])) {
+    /*
+     * 0.78, and the number is measured rather than chosen.
+     *
+     * A translucent card lets the field through, and the field is
+     * coloured. Over its deepest pixel, `ink-subtle` — which is what the
+     * card's note is set in — measures 4.18:1 at 0.55 and 4.56:1 at 0.78.
+     * The shadow removal is doing most of the work of saying "closed"
+     * anyway; the transparency only has to say "lighter", and it can say
+     * that without taking the note below AA.
+     *
+     * Worth knowing: a contrast audit that walks up the DOM for a
+     * background will *not* catch this. The field is a fixed sibling
+     * layer, not an ancestor, so the walk lands on the page canvas and
+     * reports a pass.
+     */
+    background: hsl(var(--surface) / 0.78);
+    box-shadow: 0 0 0 1px hsl(var(--ink) / 0.06);
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out);
+  }
+
+  /* A tinted card keeps its tint — the colour is the meaning there, not
+     the elevation — but loses the same shadow for the same reason. */
+  .panel:has(> details[open]) {
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .panel:has(> details:not([open])),
+    .panel:has(> details[open]) {
+      transition: none;
     }
   }
 

@@ -68,9 +68,10 @@ export default async function ExamplePage() {
         </div>
 
         <div className="container py-12 sm:py-16">
-          <p className="mb-8 w-full text-caption text-ink-subtle">
+          {/* On the field, not on a card — see the rule beside `.mesh`. */}
+          <p className="mb-8 w-full text-caption text-ink-muted">
             {analysis.job.company}
-            <span className="text-ink-subtle"> — {analysis.job.title}</span>
+            <span className="text-ink-muted"> — {analysis.job.title}</span>
           </p>
 
           <AnalysisReport

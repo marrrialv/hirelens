@@ -395,7 +395,7 @@ export function PageHeader({
           already used for the labels above figures. The eyebrow was the
           one place still doing it differently.
         */}
-        {eyebrow ? <p className="microlabel mb-2.5 sm:mb-3">{eyebrow}</p> : null}
+        {eyebrow ? <p className="microlabel mb-2.5 text-ink-muted sm:mb-3">{eyebrow}</p> : null}
         {/*
           The iOS large title: 34px, tight, on a phone; the section scale
           from `sm`, tightened a step further.

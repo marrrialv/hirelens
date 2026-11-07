@@ -199,7 +199,7 @@ export function HeroPlayful({ ticker }: { ticker: React.ReactNode }) {
           </Link>
         </motion.div>
 
-        <motion.p className="mt-5 text-caption text-ink-subtle" {...enter(1.1)}>
+        <motion.p className="mt-5 text-caption text-ink-muted" {...enter(1.1)}>
           One free check every month. No card needed. Delete everything in one
           click.
         </motion.p>
@@ -219,7 +219,7 @@ export function HeroPlayful({ ticker }: { ticker: React.ReactNode }) {
         className="relative w-full min-w-0 overflow-hidden pb-8 sm:pb-10"
         {...enter(1.2)}
       >
-        <p className="mb-4 px-6 text-center text-caption text-ink-subtle">
+        <p className="mb-4 px-6 text-center text-caption text-ink-muted">
           Companies people apply to with HireLens. They are not our customers or partners.
         </p>
         {ticker}
