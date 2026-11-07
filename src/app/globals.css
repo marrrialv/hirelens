@@ -2347,18 +2347,21 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
   }
 }
 
-@keyframes route-in {
-  from { transform: translateY(6px); }
-  to { transform: none; }
-}
-
-.route-enter {
-  animation: route-in var(--dur-base) var(--ease-out) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .route-enter { animation: none; }
-}
+/*
+ * The route transition is no longer here.
+ *
+ * `.route-enter` and `@keyframes route-in` ran on mount, which meant they
+ * also ran when only a query string changed — so filtering the
+ * application list re-entered the whole screen. The signed-in layout is
+ * dynamic, so a stable React key does not prevent the remount; the
+ * animation had to stop depending on mounting at all. It lives in
+ * `components/app/route-transition.tsx` now, as a WAAPI call fired only
+ * when the pathname actually differs.
+ *
+ * Deleted rather than left in place: a class that nothing applies is
+ * indistinguishable from a class that does nothing, which is how
+ * `.stack-in` went months without staggering.
+ */
 
 /*
  * The staggered entrance for a group of sibling surfaces.

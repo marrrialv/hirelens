@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { TopNav } from "@/components/app/top-nav";
 import { SideNav } from "@/components/app/side-nav";
+import { RouteTransition } from "@/components/app/route-transition";
 import { requireUser, toPublicUser } from "@/lib/auth/session";
 import { signOut } from "@/app/(auth)/actions";
 
@@ -50,7 +51,9 @@ export default async function AppLayout({
       {/* `app-shell` caps every page's container at the nav pill's width, so
           the bar and the content share one column edge — see globals.css. */}
       <main id="main" className="app-shell flex-1 pt-[84px] pb-[calc(5rem+4.25rem+env(safe-area-inset-bottom))] md:pt-[104px] md:pb-24">
-        {children}
+        {/* Keyed on the pathname, so filtering a list does not re-enter the
+            whole screen — see route-transition. */}
+        <RouteTransition>{children}</RouteTransition>
       </main>
       </div>
     </div>
