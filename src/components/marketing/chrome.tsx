@@ -58,8 +58,24 @@ export function MinimalHeader({ action }: { action?: React.ReactNode }) {
     /* The same floating pill as the marketing and app bars, so the sign-in
        screen is not the one page with a different top edge. */
     <header className="pointer-events-none fixed inset-x-0 top-3 z-40 px-4 sm:top-4">
-      <div className="nav-glass pointer-events-auto mx-auto flex h-[52px] max-w-5xl items-center justify-between gap-4 bg-surface/66 px-4 backdrop-blur-[28px] backdrop-saturate-[1.8] sm:px-5">
-        <Wordmark name={false} />
+      <div
+        className={cn(
+          "nav-glass pointer-events-auto mx-auto flex h-[52px] items-center justify-between gap-4 bg-surface/66 px-4 backdrop-blur-[28px] backdrop-saturate-[1.8] sm:px-5",
+          /*
+            With nothing on the right, the bar shrinks to the mark.
+            
+            Onboarding, the 404 and the error page all render this with no
+            action, and at `max-w-5xl` that is a thousand pixels of empty
+            white glass with one 20px logo at its left edge — which is what
+            an interface looks like when something has failed to load. It is
+            also the first screen a new account ever sees. A pill the width
+            of its own contents is a badge; a pill the width of the page
+            with nothing in it is a mistake.
+          */
+          action ? "max-w-5xl" : "w-fit",
+        )}
+      >
+        <Wordmark name={!action} />
         {action}
       </div>
     </header>
