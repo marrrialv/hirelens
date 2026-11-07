@@ -191,7 +191,6 @@ export function AnalysisReport({
         <Reveal>
           <Section
             title="What's costing you"
-            tint="pink"
             icon="down"
             aside={
               t.rewrites.length

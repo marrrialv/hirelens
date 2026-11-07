@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Archivo } from "next/font/google";
 import { BRAND } from "@/lib/brand";
 import { siteOrigin } from "@/lib/site";
 import { ThemeProvider, ThemeScript } from "@/components/theme/theme-provider";
@@ -8,50 +8,43 @@ import { RevealScript } from "@/components/motion/reveal";
 import "./globals.css";
 
 /**
- * Inter, everywhere, as the actual face — not as a fallback.
+ * Archivo, everywhere. One family, carrying headings, labels, data and prose.
  *
- * ## What changed and why
+ * ## Why this face and not the one that was here
  *
- * This stack used to lead with `-apple-system`, so Inter only ever rendered on
- * Windows and Android. Two faces meant two products: the type scale was tuned
- * to SF Pro's optical tracking curve, and every machine without SF got those
- * numbers applied to a face they were not measured on. One face, tuned for
- * that face, is the whole point of this pass.
+ * The product is a scorecard now, and a scorecard is a printed object: ruled
+ * columns, tracked small caps across the head, and figures that have to line
+ * up down a column whatever digits they contain. Archivo was drawn for
+ * exactly that — a grotesque for print and signage, squarer and more
+ * mechanical than a screen-humanist, with a real variable weight axis and
+ * tabular figures that are the default rather than an opt-in feature.
  *
- * ## `opsz` is the reason this can replace SF at all
+ * Inter was here before and was the right answer for the previous world: it
+ * is drawn to disappear. This world does not want the type to disappear. The
+ * card's structure *is* the design, and the face has to be able to print it.
  *
- * The old note here claimed no webfont reproduces SF's Text/Display optical
- * switch. That stopped being true with Inter v4, which carries a real `opsz`
- * axis (14-32) — verified against the file Google actually serves, not assumed.
- * It was simply never requested: without `axes`, next/font asks for `wght`
- * alone and the delivered woff2 has one axis.
+ * ## One family, on purpose
  *
- * With the axis present, `font-optical-sizing: auto` (globals.css) has the
- * browser interpolate it from the rendered size, so display sizes get the
- * tighter apertures and narrower spacing automatically and small text keeps its
- * open ones. That is the mechanism the scale in `tailwind.config.ts` was
- * approximating by hand.
+ * Product UI does not need a display/body pairing; a second face in a
+ * scorecard would be a costume. Hierarchy comes from the weight axis, from
+ * size, and from the two inks — printed structure against filled-in figures.
  *
- * ## Do not re-add the "cv02, cv03, cv04, cv11" trick
+ * ## No optical-size axis, and nothing lost
  *
- * That recipe circulates as the way to make Inter look like SF. Google Fonts'
- * build of Inter has **no `cvXX` features at all** — its GSUB carries only
- * `ccmp locl calt pnum tnum dnom numr frac`. Setting them was dead CSS that
- * looked like a decision. If those alternates are ever genuinely wanted, they
- * need the rsms.me/@fontsource build, not a feature-settings line.
+ * Archivo has no `opsz`, so `font-optical-sizing` does nothing here and the
+ * tracking is set per step in `tailwind.config.ts` instead. That is the
+ * honest arrangement: the previous note in this file described an `opsz`
+ * mechanism doing work that the scale now does explicitly.
  *
- * ## Loading
+ * One variable file, self-hosted by next/font at build time, with no request
+ * to Google at runtime and no render-blocking stylesheet.
  *
- * One variable file covers 400/500/600, self-hosted by next/font at build time
- * with no request to Google at runtime and no render-blocking stylesheet.
- * `display: "swap"` pairs with next/font's automatic metric-matched fallback
- * (`adjustFontFallback`, on by default), so the swap costs no layout shift.
- * Preloading is automatic because the subset is declared and the font is used
- * in the root layout.
+ * If the whole app ever renders in Arial again, the font did not load — the
+ * cache is stale, not the CSS. Check `document.fonts` before touching a
+ * stylesheet.
  */
-const sans = Inter({
+const sans = Archivo({
   subsets: ["latin"],
-  axes: ["opsz"],
   variable: "--font-sans",
   display: "swap",
 });
@@ -119,6 +112,43 @@ export default function RootLayout({
       </head>
       <body>
         {/*
+          The direction contract, emitted as a real HTML comment.
+
+          A JSX comment is stripped by the compiler, so it cannot be audited
+          in the built output; this one survives `next build` and greps by its
+          seed key. `hidden` keeps the wrapper out of layout and out of the
+          accessibility tree.
+        */}
+        <div
+          hidden
+          aria-hidden
+          dangerouslySetInnerHTML={{
+            __html: `<!--
+  THESIS  The score is not a verdict handed down, it is a card you can add up
+          yourself. Refuses the dashboard of rounded cards, score donut and
+          status chips this category always ships.
+  OWN-WORLD
+          A pre-printed scorecard in two inks. Cool grey-green card stock
+          (#F4F5F3); the structure printed in graphite-green hairlines and
+          small tracked caps; this round's figures filled in near-black and
+          #0356EB; corrections in red pen. Ruled registers, never cards.
+          Square corners, no drop shadows, tabular Archivo throughout.
+  STORY   A reader sees the total, sees which rows earned it, and can follow
+          any row to the quoted job line and the quoted CV line behind it —
+          then knows what to rewrite tonight and what it is worth.
+  FIRST VIEWPORT
+          Card header strip (company, role, date). TOTAL boxed top-left at
+          display scale with /100 beside it and the band beneath. To its
+          right, seven dimension rows ruled: name, scored, of-available,
+          earned bar. The primary action sits on the heavy rule.
+  FORM    The Scorecard — candidate 7 of 7 on the grounded list, assigned by
+          concept-seed key 3789a632 (scope direction, mode operate).
+  FINISH  unreviewed and undocumented is unfinished; this build ends with the
+          finish review, the verdict, and DESIGN.md
+-->`,
+          }}
+        />
+        {/*
           The first thing a keyboard reaches. Invisible until focused, then a
           pill at the top-left that jumps past the navigation to the page's
           own content. Every route's <main> carries id="main" for it.
@@ -127,17 +157,16 @@ export default function RootLayout({
           Skip to content
         </a>
         {/*
-          The ground, on every route. Four pools of colour fixed behind the
-          document — the landing page's field, and now the product's too, so
-          signing up does not feel like walking into a different building.
-          Decorative: hidden from assistive tech, still under reduced motion.
+          The ground, on every route.
+
+          Four drifting pools of pastel used to live here. The page is the
+          card now: flat stock, with grain and a ruled margin, and nothing
+          moving behind the content. A field of colour under a scorecard
+          would be the one thing on screen that is not printed.
+
+          Decorative, so it is hidden from assistive tech.
         */}
-        <div aria-hidden className="mesh mesh-page">
-          <i />
-          <i />
-          <i />
-          <i />
-        </div>
+        <div aria-hidden className="stock" />
         <ThemeProvider>
           <ToastProvider>{children}</ToastProvider>
         </ThemeProvider>

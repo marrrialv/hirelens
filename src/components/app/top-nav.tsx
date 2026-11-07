@@ -166,10 +166,9 @@ export function TopNav({
              * belongs in a shell that has a spine.
              */
             "lg:mr-0 lg:w-fit lg:max-w-none",
-            "backdrop-blur-[28px] backdrop-saturate-[1.8]",
             // The glass resolves harder once the page is under it. Utilities,
             // not a component class — see the note in globals.css.
-            lifted ? "bg-surface/76 shadow-float" : "bg-surface/66",
+            lifted ? "bg-surface/76" : "bg-surface/66",
           )}
         >
           <div className="flex h-[52px] items-center justify-between gap-4 pl-5 pr-3 sm:h-[54px] sm:pl-6 sm:pr-4 lg:h-[46px] lg:pl-3">
@@ -190,7 +189,7 @@ export function TopNav({
               <Link
                 href="/analyze"
                 aria-current={pathname.startsWith("/analyze") ? "page" : undefined}
-                className="focus-ring group mx-2 inline-flex h-10 items-center gap-1.5 rounded-pill bg-accent-fill px-4 text-body font-semibold text-on-accent shadow-float transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] hover:-translate-y-0.5 active:translate-y-0"
+                className="focus-ring group mx-2 inline-flex h-10 items-center gap-1.5 rounded-pill bg-accent-fill px-4 text-body font-semibold text-on-accent transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] hover:-translate-y-0.5 active:translate-y-0"
               >
                 <Plus className="size-4" strokeWidth={2.4} />
                 Analyze a job
@@ -289,13 +288,20 @@ function MobileTabs({ pathname }: { pathname: string }) {
     <nav
       aria-label="Primary"
       className={cn(
-        "pointer-events-none fixed inset-x-0 z-40 px-3 md:hidden",
-        // The home indicator on a modern iPhone overlaps the bottom ~34px;
-        // the pill floats above it with a gutter of its own.
-        "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]",
+        /*
+          Flush to the edge, not floating above it.
+
+          This was a rounded glass pill hovering 12px off the bottom with
+          a drop shadow — the same borrowed material as the top bar, and
+          the single most recognisable thing left from the old world on a
+          phone. A card's controls are printed at the foot of the sheet:
+          full width, a rule along the top, and the safe-area inset paid
+          as padding inside the strip rather than as a gap beneath it.
+        */
+        "pointer-events-none fixed inset-x-0 bottom-0 z-40 md:hidden",
       )}
     >
-      <ul className="nav-glass pointer-events-auto mx-auto grid max-w-md grid-cols-5 bg-surface/76 px-1 backdrop-blur-[28px] backdrop-saturate-[1.8] shadow-float">
+      <ul className="pointer-events-auto grid grid-cols-5 border-t-2 border-line-heavy bg-raised pb-[env(safe-area-inset-bottom)]">
         {LINKS.map((link) => {
           const active =
             pathname === link.href || pathname.startsWith(`${link.href}/`);
@@ -308,18 +314,24 @@ function MobileTabs({ pathname }: { pathname: string }) {
              * the whole column, not just the circle.
              */
             return (
-              <li key={link.href} className="relative">
+              /*
+                The inked cell.
+
+                A 56px circle standing 14px proud of the bar with a
+                coloured glow under it — the floating action button, the
+                one object on a phone that says "app from 2019". On a
+                printed strip the primary action is the cell that has
+                been inked in: same shape as the other four, same size,
+                solid blue, the label reversed out of it. It is found by
+                weight, not by altitude.
+              */
+              <li key={link.href}>
                 <Link
                   href={link.href}
                   aria-current={active ? "page" : undefined}
-                  className="focus-ring flex h-14 flex-col items-center justify-end gap-1 rounded-pill pb-1.5 text-meta text-accent"
+                  className="focus-ring flex h-[58px] flex-col items-center justify-center gap-1 bg-accent-fill text-meta text-on-accent transition-colors duration-[var(--dur-instant)] active:bg-accent-hover"
                 >
-                  <span
-                    aria-hidden
-                    className="absolute -top-[18px] left-1/2 flex size-14 -translate-x-1/2 items-center justify-center rounded-full bg-accent-fill text-on-accent shadow-[0_8px_24px_-6px_hsl(var(--accent-fill)/0.6)] ring-4 ring-surface transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] active:scale-95"
-                  >
-                    <Icon className="size-6" strokeWidth={2.6} />
-                  </span>
+                  <Icon className="size-[22px]" strokeWidth={2.2} aria-hidden />
                   <span className="max-w-full truncate font-semibold leading-none tracking-tight">{link.label}</span>
                 </Link>
               </li>
@@ -331,9 +343,14 @@ function MobileTabs({ pathname }: { pathname: string }) {
                 href={link.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "focus-ring flex h-14 flex-col items-center justify-center gap-1 rounded-pill",
-                  "text-meta transition-colors active:bg-ink/[0.04]",
-                  active ? "text-ink-strong" : "text-ink-subtle",
+                  "focus-ring relative flex h-[58px] flex-col items-center justify-center gap-1",
+                  "text-meta transition-colors active:bg-ink/[0.06]",
+                  /* The selected tab is marked by the rule above it going
+                     solid, the way a tab on a form sits under the line. */
+                  "before:absolute before:inset-x-0 before:-top-[2px] before:h-[2px] before:transition-colors",
+                  active
+                    ? "font-semibold text-ink-strong before:bg-accent-fill"
+                    : "text-print before:bg-transparent",
                 )}
               >
                 <Icon

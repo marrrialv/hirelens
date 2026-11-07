@@ -113,7 +113,6 @@ export default async function CompanyPage({
   return (
     <div className="space-y-5">
       <AppCard
-        tint="lavender"
         icon={Building2}
         level={1}
         title="Inside the company"
@@ -186,7 +185,6 @@ export default async function CompanyPage({
 
           {intel.conversationTopics.length ? (
             <AppCard
-              tint="peach"
               icon={MessageSquareText}
               title="Potential conversation topics"
               description="Things worth raising that show you have thought about their actual problems."
@@ -201,7 +199,7 @@ export default async function CompanyPage({
             </AppCard>
           ) : null}
 
-          <AppCard tint="pink" icon={TriangleAlert} title="Worth being aware of">
+          <AppCard icon={TriangleAlert} title="Worth being aware of">
             <ul className="grid gap-2">
               {intel.watchOuts.map((watchOut) => (
                 <li key={watchOut} className="tile px-4 py-3 text-body leading-relaxed text-ink">

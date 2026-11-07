@@ -7,7 +7,7 @@ import { AnimatedNumber } from "@/components/motion/animated-number";
 import type { DimensionScore } from "@/lib/types";
 import { BAND_LABEL, type ScoreBand } from "@/lib/types";
 import { ArrowRight, Building2, Check, FileText, ListChecks, MessageSquareText, PenLine, Sigma, Sparkles, TrendingDown, UserRound } from "lucide-react";
-import { AppCard, type Tint } from "@/components/ui/app-card";
+import { AppCard } from "@/components/ui/app-card";
 import { cn } from "@/lib/utils";
 
 /**
@@ -59,31 +59,47 @@ export function Answer({
   const gain = Math.max(0, ceiling - score);
 
   return (
+    /*
+      THE TOTAL BOX.
+
+      A scorecard puts its total in a ruled box, and that box is the
+      largest thing on the sheet — not because the number is dramatic but
+      because it is the one figure everything else adds up to. The band
+      is written under it the way a card prints the result in words
+      beneath the figure, and the recoverable points sit in their own
+      cell beside it in the red pen of a correction, because that is what
+      they are: what this round left on the table.
+
+      No ring, no donut, no arc. The promise of this product is that you
+      can add the card up yourself, and an arc cannot be added up.
+    */
     <section>
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <p className="flex items-baseline">
+      <div className="flex flex-wrap items-stretch gap-px bg-line-heavy">
+        <div className="flex items-baseline bg-canvas px-5 py-4 sm:px-7 sm:py-5">
           <AnimatedNumber
             value={score}
             duration={reduced ? 0 : 0.9}
-            className="tabular display text-figure-xl text-ink-strong"
+            className="tabular text-figure-xl font-semibold leading-[0.85] tracking-[-0.04em] text-ink-strong"
           />
-          <span className="tabular ml-1.5 text-h2 font-normal text-ink-subtle">/100</span>
-        </p>
+          <span className="tabular ml-2 text-h3 font-normal text-print">/100</span>
+        </div>
 
         {gain > 0 ? (
-          <p className="mb-3.5 flex items-baseline gap-1.5">
-            <span className="tabular text-h3 font-normal text-positive">+{gain}</span>
-            <span className="text-body text-ink-muted">recoverable</span>
-          </p>
+          <div className="flex flex-col justify-end bg-canvas px-5 py-4 sm:px-6 sm:py-5">
+            <p className="tabular text-h2 font-semibold leading-none text-negative">+{gain}</p>
+            <p className="microlabel mt-2 text-print">Left on the table</p>
+          </div>
         ) : null}
       </div>
 
-      <h1 className="display mt-6 text-h2 text-ink-strong">{BAND_LABEL[band]}</h1>
-      <p className="mt-2.5 max-w-[46ch] text-lead leading-relaxed text-ink-muted">
+      <h1 className="mt-5 text-h2 font-semibold tracking-[-0.022em] text-ink-strong">
+        {BAND_LABEL[band]}
+      </h1>
+      <p className="mt-2.5 max-w-[52ch] text-lead leading-relaxed text-ink-muted">
         {headline}
       </p>
 
-      {actions ? <div className="mt-8 flex flex-wrap gap-2.5">{actions}</div> : null}
+      {actions ? <div className="mt-7 flex flex-wrap gap-2">{actions}</div> : null}
 
       <Contribution dimensions={dimensions} percentile={percentile} reduced={Boolean(reduced)} />
     </section>
@@ -186,7 +202,6 @@ function Contribution({
 export function Section({
   title,
   aside,
-  tint,
   icon,
   description,
   collapsible,
@@ -196,7 +211,6 @@ export function Section({
 }: {
   title: string;
   aside?: React.ReactNode;
-  tint?: Tint;
   /** Evidence rather than answer: render the body closed. */
   collapsible?: boolean;
   defaultOpen?: boolean;
@@ -212,7 +226,6 @@ export function Section({
 }) {
   return (
     <AppCard
-      tint={tint}
       icon={icon ? SECTION_ICONS[icon] : undefined}
       title={title}
       note={aside}

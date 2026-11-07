@@ -33,7 +33,6 @@ export default async function InterviewPrepPage({
   return (
     <div className="space-y-5">
       <AppCard
-        tint="peach"
         icon={MessageSquareText}
         level={1}
         title="Your interview"

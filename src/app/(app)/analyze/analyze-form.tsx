@@ -147,7 +147,6 @@ export function AnalyzeForm({ cv, lead }: { cv: ExistingCv; lead?: LeadPrefill }
   return (
     <div className="space-y-5">
       <AppCard
-        tint="sky"
         icon={ListChecks}
         title="The job"
         description="Paste the description, or give us a link and we’ll fetch it."

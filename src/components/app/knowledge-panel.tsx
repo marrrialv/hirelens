@@ -72,7 +72,6 @@ export function KnowledgePanel({ knowledge }: { knowledge: Knowledge }) {
 
       {unknown.length ? (
         <AppCard
-          tint="peach"
           icon={HelpCircle}
           title="What we still don't know"
           description="This is the part worth your time. Each one costs you points on every job you apply for — not just one."

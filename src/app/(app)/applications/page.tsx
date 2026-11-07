@@ -125,7 +125,6 @@ export default async function ApplicationsPage({
             because an individual analysis only ever sees itself.
           */}
           <AppCard
-            tint="sky"
             icon={ChartNoAxesColumn}
             title="The shape of your search"
             collapsible
@@ -139,7 +138,10 @@ export default async function ApplicationsPage({
             title="Every application"
             note={`${visible.length} of ${applications.length}`}
           >
-          <nav className="flex flex-wrap gap-1.5">
+          {/* The tabs sit on a rule, and the rule is what the active tab
+              marks. Without it the strip is six chips; with it, one
+              object with a position. */}
+          <nav className="flex flex-wrap gap-0.5 border-b border-line-strong">
             <FilterPill href="/applications" active={!activeGroup} count={applications.length}>
               All
             </FilterPill>
@@ -155,7 +157,7 @@ export default async function ApplicationsPage({
             ))}
           </nav>
 
-          <div className="mt-5">
+          <div className="mt-4">
           {visible.length ? (
             <ApplicationsList applications={visible} readiness={readiness} />
           ) : (

@@ -198,7 +198,6 @@ export function CompareView({ analyses }: { analyses: AnalysisResult[] }) {
 
       {/* Dimension chart */}
       <AppCard
-        tint="lavender"
         icon={ChartNoAxesColumn}
         title="Where they differ"
         description="The same seven parts of the score, each one measured against what that job asks for."
@@ -282,7 +281,7 @@ function Verdict({ analyses }: { analyses: AnalysisResult[] }) {
   }).sort((a, b) => b.spread * b.weight - a.spread * a.weight)[0];
 
   return (
-    <AppCard tint="lime" icon={Sparkles} title="The verdict">
+    <AppCard icon={Sparkles} title="The verdict">
       {/* No tile: the tint is already the surface — see the dashboard. */}
       <div className="space-y-2">
         <p className="text-lead leading-relaxed text-ink">

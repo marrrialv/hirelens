@@ -1,0 +1,109 @@
+{
+  "title": "Choose the world HireLens gets rebuilt in",
+  "question": "The roll assigned The Scorecard. Keep it, take an alternate, or re-roll. Light mode and the #0356EB mark are fixed either way.",
+  "options": [
+    {
+      "id": "assigned",
+      "label": "The Scorecard",
+      "kicker": "THE ROLL",
+      "lineage": "Golf and cricket scorecards — a total earned stroke by stroke, auditable after the round",
+      "thesis": "The score is not a verdict handed down; it is a card you can add up yourself.",
+      "palette": [
+        "#F4F5F3",
+        "#1A1C1A",
+        "#0356EB",
+        "#8A9089"
+      ],
+      "materials": [
+        "pre-printed card stock",
+        "hairline rules",
+        "tabular figures",
+        "filled-in ink"
+      ],
+      "viewport": "A ruled card: the total boxed top-left at huge scale, seven dimension rows beneath it with points earned against points available, and a double rule above the sum.",
+      "risk": "A grid can read as a spreadsheet if the printed structure and the filled-in numbers are not clearly two different inks.",
+      "case": "Every figure in this product is earned increment by increment and must reconcile — which is exactly what a scorecard is for. Dense by nature, so it cannot drift arty.",
+      "sketch": ".impeccable/sketches/assigned.webp",
+      "board": "https://impeccable.style/worlds/cards/digital-design-canon-monochrome-product-marketing.webp"
+    },
+    {
+      "id": "challenger-wayfinding",
+      "label": "Terminal Wayfinding",
+      "lineage": "Airport sign systems — Schiphol's yellow bands, black humanist sans, monumental gate numbers",
+      "thesis": "At every junction, one band tells you the single next decision and how far it is.",
+      "palette": [
+        "#FFD500",
+        "#111111",
+        "#FFFFFF",
+        "#0356EB"
+      ],
+      "materials": [
+        "hung sign bands",
+        "edge-locked arrows",
+        "pictograms",
+        "split-flap updates"
+      ],
+      "viewport": "A yellow band across the top carrying one instruction, the score set monumentally beneath it like a gate number.",
+      "risk": "Saturated yellow has to live beside a fixed brand blue, and two strong colours can end up arguing.",
+      "case": "Fuses well: the phone scene really is 'the single next decision', and a monumental gate number is a better score than a ring. Honest risk — yellow versus the fixed blue.",
+      "sketch": ".impeccable/sketches/challenger-wayfinding.webp",
+      "hero": "https://impeccable.style/worlds/cards/wayfinding-cartography-signage-terminal-yellow-wayfinding-hero.webp"
+    },
+    {
+      "id": "challenger-monochrome",
+      "label": "Claim and Proof",
+      "lineage": "Monochrome product marketing — one neutral scale, an accent spent four times a page",
+      "thesis": "Every sentence is immediately followed by the thing that proves it.",
+      "palette": [
+        "#FAFAFA",
+        "#0A0A0A",
+        "#0356EB",
+        "#6B6B6B"
+      ],
+      "materials": [
+        "fine neutral scale",
+        "hairline ghost buttons",
+        "framed detail shots"
+      ],
+      "viewport": "Claim, then proof, alternating down the page: the verdict sentence, then the quoted CV line that produced it.",
+      "risk": "Near-white plus one accent is the most common look a machine produces; it can end up invisible rather than restrained.",
+      "case": "Fuses almost too cleanly — 'show the working' already is this grammar. Weak on identification: it is also what every other tool looks like.",
+      "sketch": ".impeccable/sketches/challenger-monochrome.webp",
+      "hero": "https://impeccable.style/worlds/cards/digital-design-canon-monochrome-product-marketing-hero.webp"
+    },
+    {
+      "id": "challenger-datamatics",
+      "label": "Datamatics",
+      "lineage": "Ikeda — barcode columns, sine lattices, pure black and white, monospace at density",
+      "thesis": "The CV and the job as two data fields, scanned against each other.",
+      "palette": [
+        "#000000",
+        "#FFFFFF",
+        "#0356EB"
+      ],
+      "materials": [
+        "hairline bar fields",
+        "monospace numerics",
+        "full-frame inversion"
+      ],
+      "viewport": "A wall of hairline bars, one per requirement, with the matched ones pulled to full weight and the numbers packed in the margin.",
+      "risk": "Pure black and white with no grey is hostile to read on a phone at night, and it has nowhere to put the brand blue.",
+      "case": "Fuses poorly: it delivers the density you want, but it drops light mode, drops grey, and treats a tired reader as a spectator.",
+      "sketch": ".impeccable/sketches/challenger-datamatics.webp",
+      "hero": "https://impeccable.style/worlds/cards/ikeda-datamatics-hero.webp"
+    }
+  ],
+  "reroll": true,
+  "canon": true,
+  "canonCard": {
+    "label": "The category standard",
+    "lineage": "What every CV and ATS tool ships",
+    "thesis": "A clean SaaS dashboard — sidebar, cards, a donut chart, green and amber chips — executed impeccably.",
+    "palette": ["#FFFFFF", "#F1F5F9", "#0356EB", "#64748B"],
+    "materials": ["rounded cards", "soft shadows", "status chips"],
+    "viewport": "A score donut top-left, stat cards across, a filterable table beneath.",
+    "risk": "Nobody will remember it, and it is close to what you asked me to replace.",
+    "sketch": ".impeccable/sketches/canon.webp"
+  },
+  "steer": true
+}

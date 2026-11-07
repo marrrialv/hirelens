@@ -243,7 +243,7 @@ export default async function DashboardPage() {
         button. This is the answer to "what should I do now?", and it is the
         only thing on the page allowed a filled button besides the bar.
       */}
-      <AppCard tint="lime" icon={Sparkles} title="Your next move">
+      <AppCard icon={Sparkles} title="Your next move">
         {/*
           No tile inside the card.
 
@@ -277,7 +277,6 @@ export default async function DashboardPage() {
       {/* The queue: what needs you, ranked, with the head opened. */}
       {attention || queue.length ? (
         <AppCard
-          tint="pink"
           icon={LayoutGrid}
           title="What to do first"
           description="The ones where you can still gain the most, or where someone else is now waiting on you."
@@ -382,7 +381,6 @@ export default async function DashboardPage() {
       {/* Gaps that keep coming back — the one thing worth an evening. */}
       {gaps.length ? (
         <AppCard
-          tint="peach"
           icon={Target}
           collapsible
           note="Gaps that cost you on more than one job"
@@ -408,7 +406,7 @@ export default async function DashboardPage() {
             </span>
             <ChevronDown className="size-4 shrink-0 text-ink-subtle transition-transform duration-200 group-open:rotate-180" aria-hidden />
           </summary>
-          <AppCard tint="lavender" icon={ChartNoAxesColumn} title="How your search is going" className="mt-2">
+          <AppCard icon={ChartNoAxesColumn} title="How your search is going" className="mt-2">
             <div className="space-y-4">
               <SearchOverview stats={stats} />
               {applications.length >= 3 ? (

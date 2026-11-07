@@ -99,7 +99,7 @@ export default async function ApplicationDetailPage({
         of them mattered. A saved application and one at final stage need
         completely different things, and the page knew the stage all along.
       */}
-      <AppCard tint="lime" icon={Sparkles} title="What to do now" className="mt-6 sm:mt-8">
+      <AppCard icon={Sparkles} title="What to do now" className="mt-6 sm:mt-8">
         <div className="tile px-4 py-4 sm:px-5 sm:py-5">
           <NextActionPanel action={applicationAction(application, analysis ?? null)} eyebrow="" />
         </div>
@@ -136,7 +136,6 @@ export default async function ApplicationDetailPage({
 
           {analysis ? (
             <AppCard
-              tint="sky"
               icon={Target}
               title="What this application is built on"
               description="Everything from the analysis stays attached, so picking this up in three weeks costs you nothing."
@@ -173,7 +172,7 @@ export default async function ApplicationDetailPage({
               </div>
             </AppCard>
           ) : (
-            <AppCard tint="sky" icon={Target} title="No analysis attached">
+            <AppCard icon={Target} title="No analysis attached">
               <div className="tile p-4 sm:p-6">
               <p className="text-body font-semibold text-ink">
                 Nothing to build on yet

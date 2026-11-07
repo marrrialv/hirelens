@@ -107,7 +107,15 @@ export function CardFooter({
  * what a chip always is.
  */
 const badgeVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-pill px-2.5 py-1 text-meta font-normal leading-none",
+    /*
+   * A mark in the margin, not a chip.
+   *
+   * These were full-radius pastel capsules. On a scorecard a state is
+   * written beside the row it belongs to, in tracked caps, underlined by
+   * the ink of its own meaning — the way a marker annotates a card. The
+   * 2px box keeps it an object without making it a button.
+   */
+  "inline-flex items-center gap-1.5 rounded-[2px] px-2 py-[3px] text-meta font-medium uppercase leading-none tracking-[0.07em]",
   {
     variants: {
       tone: {
@@ -355,10 +363,14 @@ export function PageHeader({
   className,
 }: {
   /**
-   * One small coloured line above the title — "Today", "Your search",
-   * "Coach". The product pages this shell now matches open every section
-   * with one, and a page has exactly one, so it stays a signpost rather than
-   * the cadence it became when every section carried it.
+   * Accepted and ignored.
+   *
+   * Every page opened with a small coloured line above its title —
+   * "Today", "Your search", "Side by side". A kicker above a heading is
+   * a label telling you how to read the heading, which a heading that
+   * works does not need; it also reads as a link sitting where a link
+   * would be. The prop stays in the signature so the screens keep
+   * compiling, and the next edit to each screen removes the argument.
    */
   eyebrow?: React.ReactNode;
   title: React.ReactNode;
@@ -366,54 +378,31 @@ export function PageHeader({
   action?: React.ReactNode;
   className?: string;
 }) {
+  void eyebrow;
   return (
     /*
-      `items-start`, and a smaller bottom margin.
+      The head of the card, not a hero.
 
-      The action used to be bottom-aligned, so beside a two-line description it
-      sank to the baseline of the second line and sat marooned in the top right
-      with white space on every side. Aligning it to the title puts the primary
-      call to action level with the thing it belongs to.
-
-      `mb-8` also stacked on top of the first section own top margin, which on
-      the dashboard added up to 152px of nothing between the greeting and any
-      content. The header owns a smaller share of that gap now.
+      A scorebook page opens with a match header: who, what, and the date,
+      set against a heavy rule with the sheet's business starting
+      immediately under it. There is no empty space above the first row
+      because a printed form does not waste a sheet on a title.
     */
-    <div className={cn("mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 sm:mb-6", className)}>
+    <div
+      className={cn(
+        "mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b-2 border-line-heavy pb-3.5 sm:mb-8",
+        className,
+      )}
+    >
       <div className="min-w-0 max-w-2xl">
-        {/*
-          A tracked, uppercase, quiet label — not a coloured sentence.
-
-          "Today", "Your search", "Side by side" were set in brand blue at
-          caption size in sentence case, which reads as a *link* above a
-          heading and competes with the title for the first look. Every
-          reference page the brief names opens the same way and none of
-          them does this: the label is small caps, widely tracked and the
-          quietest thing in the block, so it signposts without arguing.
-
-          `.microlabel` is that treatment, already in the system and
-          already used for the labels above figures. The eyebrow was the
-          one place still doing it differently.
-        */}
-        {eyebrow ? <p className="microlabel mb-2.5 text-ink-muted sm:mb-3">{eyebrow}</p> : null}
-        {/*
-          The iOS large title: 34px, tight, on a phone; the section scale
-          from `sm`, tightened a step further.
-
-          -0.028em rather than the scale's -0.022em, and only at display
-          size. Inter's own curve keeps tightening as size grows and the
-          token stops at the section step; the references all set their
-          page titles tighter still, which is most of why theirs read as
-          set and this one read as default.
-        */}
-        <h1 className="display-lg text-balance text-[2.125rem] leading-[1.06] tracking-[-0.024em] text-ink-strong sm:text-section sm:tracking-[-0.028em]">
+        <h1 className="text-balance text-h1 font-semibold leading-[1.04] tracking-[-0.026em] text-ink-strong">
           {title}
         </h1>
         {description ? (
-          <p className="mt-3 max-w-[46ch] text-body leading-relaxed text-ink-muted sm:text-lead">{description}</p>
+          <p className="mt-2 max-w-[62ch] text-body leading-relaxed text-ink-muted">{description}</p>
         ) : null}
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? <div className="shrink-0 pb-0.5">{action}</div> : null}
     </div>
   );
 }
@@ -455,11 +444,22 @@ export function FilterPill({
   className?: string;
   children: React.ReactNode;
 }) {
+  /*
+   * A tab on the card's edge, not a capsule.
+   *
+   * These were full-radius chips, the active one a solid black lozenge.
+   * On a printed form a filter is a tab: a label along a rule, and the
+   * one you are reading is the one the rule runs under. The selection
+   * is drawn by a 2px mark beneath the label, in the ink of the thing
+   * being filtered, so the strip reads as one object with a position
+   * rather than as six objects with one highlighted.
+   */
   const classes = cn(
-    "focus-ring inline-flex items-center rounded-full px-3.5 py-1.5 text-body transition-colors duration-150",
+    "focus-ring relative inline-flex items-center gap-1.5 rounded-[2px] px-2.5 py-1.5 text-body transition-colors duration-150",
+    "after:absolute after:inset-x-1 after:-bottom-px after:h-[2px] after:transition-colors after:duration-150",
     active
-      ? "bg-dark text-ink-inverted"
-      : "text-ink-muted hover:bg-raised hover:text-ink-strong",
+      ? "font-semibold text-ink-strong after:bg-accent-fill"
+      : "text-print after:bg-transparent [@media(hover:hover)]:hover:text-ink-strong",
     disabled && "pointer-events-none opacity-40",
     className,
   );

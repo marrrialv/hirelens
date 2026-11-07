@@ -92,7 +92,6 @@ export default async function CvOptimisationPage({
   return (
     <div className="space-y-5">
       <AppCard
-        tint="sky"
         icon={PenLine}
         level={1}
         title="A version of your CV written for this job"
@@ -237,7 +236,6 @@ export default async function CvOptimisationPage({
       ) : null}
 
       <AppCard
-        tint="lime"
         icon={Sparkles}
         title="The rewrites"
         note={changed.length ? `${countOf(changed.length, "line")}` : undefined}

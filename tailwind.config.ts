@@ -198,6 +198,16 @@ const config: Config = {
         line: {
           DEFAULT: "hsl(var(--line) / <alpha-value>)",
           strong: "hsl(var(--line-strong) / <alpha-value>)",
+          /* The rule above a total, and the card's own edge. */
+          heavy: "hsl(var(--line-heavy) / <alpha-value>)",
+        },
+        /*
+         * The card's printed ink — a different pen from `ink`, not a
+         * lighter one. Column heads, row labels, par values, units.
+         */
+        print: {
+          DEFAULT: "hsl(var(--print) / <alpha-value>)",
+          faint: "hsl(var(--print-faint) / <alpha-value>)",
         },
         tint: {
           pink: "hsl(var(--tint-pink) / <alpha-value>)",

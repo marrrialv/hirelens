@@ -103,7 +103,7 @@ export function SideNav() {
   return (
     <nav
       aria-label="Sections"
-      className="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col gap-1 overflow-y-auto border-r border-ink/[0.06] px-3 py-4 lg:flex"
+      className="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col overflow-y-auto px-4 py-5 lg:flex"
     >
       {/*
         The mark lives here on a desktop, because the header's copy of it is
@@ -112,7 +112,7 @@ export function SideNav() {
       */}
       <Link
         href="/dashboard"
-        className="focus-ring mb-4 flex min-h-9 items-center gap-2 self-start rounded-lg px-3 text-lead font-semibold text-ink-strong"
+        className="focus-ring mb-5 flex min-h-9 items-center gap-2 self-start rounded-[2px] text-lead font-semibold tracking-[-0.012em] text-ink-strong"
       >
         <LogoMark className="size-5 text-brand-mark" />
         {BRAND.name}
@@ -120,13 +120,18 @@ export function SideNav() {
 
       <Link
         href="/analyze"
-        className="focus-ring mb-3 flex h-10 items-center justify-center gap-2 rounded-pill bg-accent-fill px-4 text-body font-semibold text-on-accent shadow-float transition-transform duration-[var(--dur-react)] ease-[var(--ease-snap)] [@media(hover:hover)]:hover:-translate-y-px"
+        /*
+          The one stamped control on the card. Square, inked solid, and it
+          presses in rather than lifting — a floating pill with a drop
+          shadow is the object this world exists to refuse.
+        */
+        className="focus-ring mb-5 flex h-10 items-center justify-center gap-2 rounded-[2px] bg-accent-fill px-4 text-body font-medium tracking-[0.01em] text-on-accent transition-[background-color,transform] duration-[var(--dur-react)] ease-[var(--ease-snap)] active:translate-y-px [@media(hover:hover)]:hover:bg-accent-hover"
       >
         <Plus className="size-4" aria-hidden />
         Analyze a job
       </Link>
 
-      <div ref={listRef} className="relative flex flex-col gap-0.5">
+      <div ref={listRef} className="relative flex flex-col">
         {/*
           The travelling indicator. `transform` only, so it never reflows the
           list it sits behind; `top` is set once per item and the movement is
@@ -135,7 +140,14 @@ export function SideNav() {
         {marker ? (
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-x-0 rounded-xl bg-accent-soft motion-safe:transition-[transform,height] motion-safe:duration-[220ms] motion-safe:ease-[var(--ease-in-out)]"
+            /*
+              The reading mark. A scorebook is kept with a rule drawn
+              down the margin beside the line you are on, not a filled
+              lozenge behind it — so this is a 2px bar at the spine edge
+              plus the faintest wash, and it travels rather than
+              crossfading.
+            */
+            className="pointer-events-none absolute inset-x-0 border-l-2 border-accent bg-accent/[0.055] motion-safe:transition-[transform,height] motion-safe:duration-[200ms] motion-safe:ease-[var(--ease-in-out)]"
             style={{ height: marker.height, transform: `translateY(${marker.top}px)` }}
           />
         ) : null}
@@ -143,7 +155,7 @@ export function SideNav() {
         {GROUPS.map((group) => (
           <React.Fragment key={group.label ?? "top"}>
             {group.label ? (
-              <p className="microlabel relative z-10 px-3 pb-1 pt-5 text-ink-muted">{group.label}</p>
+              <p className="microlabel relative z-10 mb-1 mt-5 border-b border-line pb-1 pl-3 text-print">{group.label}</p>
             ) : null}
             {group.items.map((item) => {
               const on = isActive(item.href);
@@ -155,8 +167,8 @@ export function SideNav() {
                   data-active={on}
                   aria-current={on ? "page" : undefined}
                   className={cn(
-                    "focus-ring relative z-10 flex items-center gap-2.5 rounded-xl px-3 py-2 text-body transition-colors duration-150",
-                    on ? "font-semibold text-accent" : "text-ink-muted [@media(hover:hover)]:hover:text-ink-strong",
+                    "focus-ring relative z-10 flex items-center gap-2.5 rounded-[2px] py-[7px] pl-3 pr-2 text-body transition-colors duration-150",
+                    on ? "font-semibold text-ink-strong" : "text-print [@media(hover:hover)]:hover:text-ink-strong",
                   )}
                 >
                   <Icon className="size-4 shrink-0" aria-hidden />

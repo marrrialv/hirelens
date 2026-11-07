@@ -68,8 +68,7 @@ export function AnalysisToolbar({
             /* No max-width. The toolbar has to share an edge with the report
                beneath it, and the report now fills the container — a second cap
                here is what made both of them sit inside the page's own nav. */
-            "nav-glass flex items-center gap-3 bg-surface/92 px-2 py-2",
-            "backdrop-blur-[20px] backdrop-saturate-[1.8]",
+            "nav-glass flex items-center gap-3 px-2 py-2",
           )}
         >
           <Link
@@ -118,15 +117,18 @@ export function AnalysisToolbar({
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "focus-ring relative flex min-h-11 items-center justify-center rounded-full px-3.5 text-caption lg:min-h-0 lg:py-1.5",
+                    "focus-ring relative flex min-h-11 items-center justify-center rounded-[2px] px-3.5 text-caption lg:min-h-0 lg:py-1.5",
                     "transition-colors duration-[var(--dur-react)] ease-[var(--ease-snap)]",
-                    active ? "text-ink-strong" : "text-ink-muted hover:text-ink-strong",
+                    active ? "font-semibold text-ink-strong" : "text-print [@media(hover:hover)]:hover:text-ink-strong",
                   )}
                 >
                   {active ? (
                     <motion.span
                       layoutId="analysis-view-indicator"
-                      className="absolute inset-0 rounded-full bg-sunken"
+                      /* A tab mark on the rule, not a filled lozenge —
+                         the same object as the filter strip, so the two
+                         ways of changing what you are looking at agree. */
+                      className="absolute inset-x-1 bottom-0 h-[2px] rounded-[1px] bg-accent-fill"
                       transition={
                         reduced
                           ? { duration: 0 }

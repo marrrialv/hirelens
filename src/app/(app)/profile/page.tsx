@@ -43,7 +43,6 @@ export default async function ProfilePage() {
           exactly two children to count — the heading and one box. */}
       <div className="stagger space-y-5">
         <AppCard
-          tint="sky"
           icon={FileText}
           title="Your CV"
           description="Replace it whenever you update it — past analyses keep the version they were run against."
@@ -85,7 +84,6 @@ export default async function ProfilePage() {
 
         {parsed ? (
           <AppCard
-            tint="lavender"
             icon={ScanSearch}
             title="The detail, as we read it"
             description="The raw fields behind the summary above."

@@ -50,7 +50,20 @@ import { cn } from "@/lib/utils";
  * the spinner is inserted and tells a screen reader nothing.
  */
 const buttonVariants = cva(
-  "focus-ring relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill font-normal transition-[background-color,border-color,color,opacity,transform] duration-[var(--dur-react)] ease-[var(--ease-snap)] active:scale-[0.97] active:opacity-80 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0 motion-reduce:active:scale-100",
+    /*
+   * A stamped control, not a pill.
+   *
+   * Every button in the product was a full-radius capsule — the single
+   * most recognisable thing about the look being replaced. On a printed
+   * card the equivalent object is a stamp or a franked box: a rectangle
+   * with 2px of relief on its corners, a weight of ink, and a label in
+   * tracked caps. It presses in rather than lifting.
+   *
+   * `font-medium` and the tracking are on the base because a control's
+   * label is printed, not typed: it is the one place in the system where
+   * every button agrees on its voice.
+   */
+  "focus-ring relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[2px] font-medium tracking-[0.01em] transition-[background-color,border-color,color,opacity,transform] duration-[var(--dur-react)] ease-[var(--ease-snap)] active:translate-y-px active:opacity-90 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0 motion-reduce:active:translate-y-0",
   {
     variants: {
       variant: {
@@ -68,9 +81,20 @@ const buttonVariants = cva(
          * colour, which is exactly the job: present, obviously pressable, and
          * never competing with the blue primary beside it.
          */
-        secondary: "glass-control text-ink-strong",
-        outline: "glass-control text-ink-strong",
-        ghost: "text-accent hover:bg-accent/[0.08]",
+        /*
+         * Secondary is an outlined box, not glass.
+         *
+         * Glass was the previous world's material: a blurred translucent
+         * capsule borrowed from an operating system. On a card a
+         * secondary action is a box ruled on the form and left empty for
+         * you to tick — a rule, the stock showing through, and ink that
+         * darkens when you press it.
+         */
+        secondary:
+          "bg-transparent text-ink-strong shadow-[inset_0_0_0_1px_hsl(var(--line-heavy))] [@media(hover:hover)]:hover:bg-ink/[0.04]",
+        outline:
+          "bg-transparent text-ink-strong shadow-[inset_0_0_0_1px_hsl(var(--line-heavy))] [@media(hover:hover)]:hover:bg-ink/[0.04]",
+        ghost: "text-accent [@media(hover:hover)]:hover:bg-accent/[0.08]",
         /* A text link, in link blue, with Apple's chevron affordance left to
            the caller — they never underline until hover. */
         link: "text-accent underline-offset-4 hover:underline active:opacity-60",

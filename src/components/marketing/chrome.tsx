@@ -60,7 +60,7 @@ export function MinimalHeader({ action }: { action?: React.ReactNode }) {
     <header className="pointer-events-none fixed inset-x-0 top-3 z-40 px-4 sm:top-4">
       <div
         className={cn(
-          "nav-glass pointer-events-auto mx-auto flex h-[52px] items-center justify-between gap-4 bg-surface/66 px-4 backdrop-blur-[28px] backdrop-saturate-[1.8] sm:px-5",
+          "nav-glass pointer-events-auto mx-auto flex h-[52px] items-center justify-between gap-4 px-4 sm:px-5",
           /*
             With nothing on the right, the bar shrinks to the mark.
             

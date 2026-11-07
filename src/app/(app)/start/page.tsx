@@ -80,7 +80,7 @@ export default async function StartPage({
 
       {plan ? (
         <>
-          <AppCard tint="sky" icon={Compass} title="What the numbers say" className="mt-5">
+          <AppCard icon={Compass} title="What the numbers say" className="mt-5">
             <p className="text-lead leading-relaxed text-tint-sky-ink">{plan.verdict}</p>
           </AppCard>
 

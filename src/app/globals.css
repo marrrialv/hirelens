@@ -7,29 +7,72 @@
     /*
      * Cool neutrals, and one blue.
      *
-     * These were warm — 40deg, a paper off-white — and against white surfaces
-     * the tint read as beige rather than as warmth. A neutral grey at 225-240deg
-     * is what sits correctly beneath white cards and beside system blue, and it
-     * is the ground every Apple surface uses.
+     * ===================================================================
+     * TWO INKS ON ONE CARD
+     * ===================================================================
      *
-     * The saturation is 4-12%: enough that the greys are not dead, low enough
-     * that nothing here reads as a colour.
+     * The whole system is one idea: a pre-printed scorecard carries two
+     * inks, and they must never be mistaken for each other.
+     *
+     *   PRINTED   the card's own structure — rules, column heads, the par
+     *             values, the row labels. Graphite with a green cast,
+     *             because that is what a scorebook is actually printed in.
+     *             It was on the card before this round and will be there
+     *             after it.
+     *   FILLED-IN what today's round produced — the figures, the marks, the
+     *             total. Near-black for the fact, brand blue for the thing
+     *             to act on, red pen for what was lost.
+     *
+     * That separation is also the stated risk of this direction: a ruled
+     * grid reads as a spreadsheet the moment the two inks converge. Every
+     * value below is chosen to hold them apart.
+     *
+     * ## The stock is cool, not cream
+     *
+     * 100deg at 4% — a grey-green, the colour of a scorebook page and
+     * accounting stock. Deliberately not the warm cream that every
+     * generated "paper" interface lands on; warm paper plus a serif is the
+     * single most common machine-made look there is, and this world is
+     * printed, not bookish.
      */
-    --canvas: 240 11% 96.5%;    /* cool light grey — the page */
-    --surface: 0 0% 100%;       /* white — a card on it */
-    --raised: 240 14% 98.4%;    /* between the two, for quiet strips */
-    --sunken: 240 12% 93%;      /* tracks, wells, filled fields */
-    --dark: 225 6% 10%;         /* near-black — inverted surfaces */
+    --canvas: 100 6% 95.5%;     /* the card stock — the page is the card */
+    --surface: 90 10% 98.6%;    /* a fresh field, where a value is written */
+    --raised: 100 7% 93.4%;     /* a printed panel: column heads, totals box */
+    --sunken: 100 6% 89%;       /* a track waiting to be filled */
+    --dark: 110 8% 9%;          /* the inverted strip — a stamped header */
 
-    --ink-strong: 225 8% 10%;   /* near-black — 17.8:1 on white */
-    --ink: 225 6% 19%;          /* 12.6:1 */
-    --ink-muted: 225 5% 35%;    /* 7.3:1 */
-    --ink-subtle: 225 4% 45%;   /* 5.0:1 on white, 4.7:1 on a raised strip */
-    --ink-inverted: 0 0% 100%;
+    /* Filled-in ink. */
+    --ink-strong: 110 10% 8%;   /* the figure itself */
+    --ink: 110 7% 17%;
+    --ink-muted: 110 6% 33%;
+    /* 41%, not 43%. The raised stock is the ground this sits on most
+       often, and two points of lightness is the difference between
+       4.26:1 and 4.60:1 there — measured against the painted pixel, not
+       against white. */
+    --ink-subtle: 108 5% 41%;
+    --ink-inverted: 90 14% 97%;
 
-    /* Two dividers, and they are used sparingly. */
-    --line: 240 12% 90.5%;
-    --line-strong: 240 10% 83%;
+    /*
+     * Printed ink, and it is a different colour, not a lighter grey.
+     *
+     * A column head set in 45%-grey is the same ink faded; set in
+     * graphite-green it is a different pen. The distinction is what stops
+     * the register reading as a spreadsheet, so this token exists even
+     * though `--ink-muted` is numerically close.
+     */
+    --print: 112 9% 38%;        /* row labels, column heads, par values */
+    --print-faint: 110 8% 52%;  /* the smallest printed marginalia */
+
+    /*
+     * Rules. A scorecard has three weights and uses all three.
+     *
+     *   hairline  between rows, almost not there
+     *   rule      under a column head, around a field
+     *   heavy     the one above a total, and the card's own edge
+     */
+    --line: 105 9% 85%;
+    --line-strong: 108 10% 72%;
+    --line-heavy: 110 11% 46%;
 
     /*
      * There is no accent hue.
@@ -209,10 +252,15 @@
    * black on light, off-white on dark.
    */
   .dark {
-    --canvas: 228 10% 6%;       /* cool near-black — the page */
-    --surface: 228 8% 11%;      /* a card on it */
-    --raised: 228 7% 15%;
-    --sunken: 228 7% 20%;
+    /* The same card, photographed under a darkroom safelight: the stock
+       goes near-black and keeps its green cast, and the two inks swap —
+       printed structure becomes a dim graphite-green, filled-in figures
+       become light. The separation survives the inversion, which is the
+       only thing that matters here. */
+    --canvas: 110 9% 6%;        /* the stock, unlit */
+    --surface: 112 8% 10%;      /* a field */
+    --raised: 112 7% 14%;
+    --sunken: 112 7% 19%;
 
     /*
      * `--dark` and `--ink-inverted` are a *pair*: an inverted surface and
@@ -223,13 +271,19 @@
     --dark: 240 14% 95%;
     --ink-inverted: 225 8% 10%;
 
-    --ink-strong: 240 14% 95%;
-    --ink: 235 10% 86%;
-    --ink-muted: 232 7% 67%;
-    --ink-subtle: 230 7% 62%;  /* 4.9:1 on the quote surface, the floor here */
+    --ink-strong: 100 14% 95%;
+    --ink: 105 9% 86%;
+    --ink-muted: 108 7% 67%;
+    --ink-subtle: 108 7% 62%;  /* 4.9:1 on the quote surface, the floor here */
 
-    --line: 228 7% 19%;
-    --line-strong: 228 7% 27%;
+    /* Printed ink, unlit. Still a different pen from the figures, not a
+       dimmer one: the hue separation is what carries it here. */
+    --print: 112 11% 60%;
+    --print-faint: 112 9% 48%;
+
+    --line: 112 8% 18%;
+    --line-strong: 112 9% 27%;
+    --line-heavy: 112 11% 44%;
 
     /*
      * Two blues, because on a black page one cannot do both jobs.
@@ -782,6 +836,58 @@
    * first step that clears it, at 4.56:1, and the difference between it and
    * 0.72 is not visible.
    */
+  /*
+   * ===================================================================
+   * THE STOCK
+   * ===================================================================
+   *
+   * The page is the card, so the ground is paper rather than a field of
+   * colour. Two things are printed on it and nothing else:
+   *
+   *   grain   the tooth of the stock. Without it a flat fill is a CSS
+   *           colour; with it the surface has a material, which is the
+   *           difference between every reference page in the brief and a
+   *           default.
+   *   margin  a single vertical rule down the left, where a scorebook is
+   *           bound. It is the only decorative line in the product and
+   *           it earns its place by telling you which edge is the spine
+   *           — the sidebar sits against it.
+   *
+   * Nothing here moves. The previous ground drifted on four animation
+   * timers; a printed card does not drift, and motion behind content a
+   * reader is adding up is the opposite of what this world is for.
+   */
+  .stock {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: hsl(var(--canvas));
+  }
+
+  .stock::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0.055;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23g)'/%3E%3C/svg%3E");
+  }
+
+  /* The binding rule, at the sidebar's own edge. Desktop only: a phone
+     has no spine, it has a screen. */
+  @media (min-width: 1024px) {
+    .stock::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      left: 232px;
+      width: 1px;
+      background: hsl(var(--line-strong));
+    }
+  }
+
+  .dark .stock::after { opacity: 0.04; }
+
   .mesh {
     position: absolute;
     inset: -12%;
@@ -1593,36 +1699,46 @@
    * fight the text with. The edge alpha rises a touch so the shape still
    * has a boundary against a busy page.
    */
+  /*
+   * ===================================================================
+   * A RULED STRIP, NOT A PANE OF GLASS
+   * ===================================================================
+   *
+   * This was the product's signature material: a translucent capsule at
+   * 66% with a 28px backdrop blur, a lit top rim and a float shadow —
+   * an operating system's material, borrowed. Four surfaces wore it,
+   * so it is also the fastest single change available here.
+   *
+   * A card has no glass. What it has at the top of a column is a
+   * printed strip: the stock, slightly more inked than the field below
+   * it, closed by a rule. It does not float, it does not blur what is
+   * behind it, and it does not announce itself — the strip's job is to
+   * hold the controls at a fixed edge while the sheet scrolls past.
+   *
+   * The backdrop blur stays on exactly one axis of its old job: content
+   * scrolling under a strip needs *something*, and 92% opacity with a
+   * small blur keeps the text underneath from showing through as noise
+   * without the strip becoming a lens.
+   */
   .nav-glass {
     position: relative;
-    border-radius: theme(borderRadius.pill);
-    border: 1px solid hsl(var(--nav-edge) / 0.1);
-    box-shadow:
-      0 1px 1px hsl(240 3% 12% / 0.04),
-      0 8px 24px -8px hsl(240 3% 12% / 0.14),
-      inset 0 0 0 1px hsl(0 0% 100% / 0.35);
+    border-radius: 3px;
+    background: hsl(var(--raised) / 0.94);
+    border: 1px solid hsl(var(--line-strong));
+    border-bottom-color: hsl(var(--line-heavy));
+    box-shadow: none;
     transition:
       background-color var(--dur-fast) var(--ease-snap),
-      border-color var(--dur-fast) var(--ease-snap),
-      box-shadow var(--dur-fast) var(--ease-snap);
+      border-color var(--dur-fast) var(--ease-snap);
   }
 
-  /* The lit rim. One pixel, brightest at the centre, gone at the ends. */
-  .nav-glass::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    height: 1px;
-    border-radius: inherit;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      hsl(var(--nav-sheen) / 0.9) 22%,
-      hsl(var(--nav-sheen) / 0.9) 78%,
-      transparent
-    );
-    pointer-events: none;
-  }
+  /*
+   * The lit rim is gone with the glass.
+   *
+   * A one-pixel highlight fading at both ends is how a translucent
+   * object catches light. Printed stock does not catch light, and the
+   * highlight left on a flat strip reads as a rendering artefact.
+   */
 
   /*
    * Scrolled: the same object, resolved harder.
@@ -1662,15 +1778,7 @@
   }
 
 
-  .dark .nav-glass::before {
-    background: linear-gradient(
-      90deg,
-      transparent,
-      hsl(0 0% 100% / 0.1) 22%,
-      hsl(0 0% 100% / 0.1) 78%,
-      transparent
-    );
-  }
+
 
   /*
    * A surface is white sitting on grey. That is the whole mechanism.
@@ -1705,10 +1813,25 @@
    * set of things rather than a table. On a white card the tile drops to the
    * raised step so it still stands off its ground.
    */
+  /*
+   * ===================================================================
+   * A FIELD ON THE CARD
+   * ===================================================================
+   *
+   * `.tile` was a white rounded rectangle with a drop shadow — the
+   * floating card this world exists to refuse. On a scorecard the
+   * equivalent object is a *field*: a boxed area of the printed form
+   * where one value gets written. It is defined by its rule, not by its
+   * elevation, and it does not float, because nothing on a card floats.
+   *
+   * 2px of radius, not 12. A printed box has corners; rounding them is
+   * how the previous world announced itself, and a 2px break is enough
+   * to stop the corners looking like a rendering error.
+   */
   .tile {
-    border-radius: theme(borderRadius.xl);
+    border-radius: 2px;
     background: hsl(var(--surface));
-    box-shadow: var(--shadow-card), 0 0 0 1px hsl(var(--ink) / 0.04);
+    box-shadow: 0 0 0 1px hsl(var(--line-strong));
     /*
      * A tile is usually a grid or flex item, and one with a truncating
      * line inside would otherwise refuse to shrink below that line's full
@@ -1728,9 +1851,17 @@
     .tile.px-5, .tile.p-5, .tile.px-6, .tile.p-6 { padding-left: 1rem; padding-right: 1rem; }
     .tile.py-5, .tile.p-5, .tile.py-6, .tile.p-6 { padding-top: 1rem; padding-bottom: 1rem; }
   }
+  /*
+   * A field inside a card does not draw its own box on every side.
+   *
+   * Nested boxes are how the old world produced boxes inside boxes. Here
+   * the enclosing card already rules the area, so an inner field is
+   * distinguished by its ground alone — the fresh white of somewhere a
+   * value gets written, against the printed stock around it.
+   */
   .panel .tile {
-    background: hsl(var(--raised));
-    box-shadow: none;
+    background: hsl(var(--surface));
+    box-shadow: inset 0 0 0 1px hsl(var(--line));
   }
 
   .panel {
@@ -1744,13 +1875,68 @@
      * scrollable.
      */
     min-width: 0;
-    border-radius: 1.5rem;
-    background: hsl(var(--surface));
-    box-shadow: var(--shadow-card), 0 0 0 1px hsl(var(--ink) / 0.05);
+    /*
+     * ===================================================================
+     * THE CARD ITSELF
+     * ===================================================================
+     *
+     * A 24px-radius white rectangle with a drop shadow was the previous
+     * world's one idea, repeated eleven times down a page. This is a
+     * printed card: it sits *on* the stock rather than floating above it,
+     * it is bounded by a rule rather than by a shadow, and its corners
+     * are square because a card's corners are square.
+     *
+     * The ground is the stock, not white. White is reserved for a field
+     * where a value is written, which is what makes a written value
+     * findable: on this card, the lighter the area, the more recent the
+     * ink.
+     */
+    border-radius: 3px;
+    background: hsl(var(--raised));
+    box-shadow: 0 0 0 1px hsl(var(--line-strong));
     transition:
       background-color var(--dur-react) var(--ease-snap),
       box-shadow var(--dur-react) var(--ease-snap),
       opacity var(--dur-react) var(--ease-snap);
+  }
+
+  /*
+   * The printed head of a card: a rule under it, nothing above it.
+   *
+   * Every register on a scorecard opens the same way — a line of tracked
+   * small caps, then a rule, then the rows. The rule is the component;
+   * the heading is just text sitting on top of it.
+   */
+  .card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 0.625rem;
+    border-bottom: 1px solid hsl(var(--line-heavy));
+  }
+
+  /*
+   * A register: rows separated by a hairline, nothing else.
+   *
+   * This replaces `grid gap-2` lists of tiles. Gaps between boxes say
+   * "these are separate things"; a shared rule says "these are rows of
+   * one table", which is what a list of requirements or applications
+   * actually is.
+   */
+  .register > * + * {
+    border-top: 1px solid hsl(var(--line));
+  }
+
+  /*
+   * The rule above a sum. Two lines, because one line is a divider and
+   * two lines mean "everything above this adds up to what is below".
+   * This is the one piece of pure typographic convention in the system
+   * and it is doing real work: it tells a reader the figure is a total
+   * rather than another row.
+   */
+  .rule-total {
+    border-top: 3px double hsl(var(--line-heavy));
   }
 
 

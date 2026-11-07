@@ -66,7 +66,7 @@ export default async function AnalysisPage({
       actions={<NextActionInline action={analysisAction(analysis, PLAN_LIMITS[user.plan].cvRewrite)} />}
     >
       <Reveal>
-        <Section title="Next" tint="sky" icon="next">
+        <Section title="Next" icon="next">
           <div className="grid gap-2 sm:grid-cols-3">
             <NextRow
               href={`/analysis/${analysis.id}/cv`}

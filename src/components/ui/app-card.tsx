@@ -3,46 +3,36 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * The card every product section now sits on.
+ * A register on the card.
  *
- * Two registers, one shape. A *tinted* card is the landing page's bento
- * tile: a pastel ground, the title in the tint's own ink, and every piece
- * of data inside on a white tile. A *white* card is the landing page's
- * "one screen" panel: an icon in a small rounded square, the title beside
- * it, a note at the right edge, and the data on raised tiles. The product
- * uses both — tint for the sections that answer a question ("what is
- * costing you", "what is working"), white for the ones that list things
- * (applications, requirements) — so a page reads as a set of answers with
- * the evidence under them, which is the landing page's whole argument.
+ * ## What this replaces
  *
- * Both registers share the header: a title, an optional note on the right,
- * an optional one-line description under it. `level` picks the heading
- * element so a page keeps a sane outline; `1` is for the page's own title.
+ * A rounded white rectangle with a drop shadow, in one of six pastel
+ * tints, repeated eleven times down a page. The tints were meant as a
+ * bento — side by side, each colour meaning something — and the product
+ * stacked them vertically, where four pastels in a column read as
+ * colour-coding with no key.
  *
- * The tile that goes inside is `.tile` in globals.css: one class, so a tile
- * is one word everywhere.
+ * ## What it is now
+ *
+ * A section of a printed scorecard: a line of tracked small caps, a rule
+ * under it, and the rows beneath. The heading is not a label floating
+ * above a box; the *rule* is the component, and everything above it is
+ * the column head.
+ *
+ * There is no tint and no elevation. Emphasis is carried by `weight`,
+ * which controls how heavily the head is ruled — the way a scorebook
+ * prints its total line heavier than its over lines. One register per
+ * page may be `primary`; the rest are plain. A page where everything is
+ * emphasised has emphasised nothing, which is what six tints in a column
+ * were actually saying.
  */
+
 const COUNT_LENGTH = 20;
 
-export type Tint = "pink" | "mint" | "sky" | "lavender" | "peach" | "lime";
-
-/*
- * The softened text on a tinted card was at 80% of the tint ink, which put
- * the peach and lime cards at 3.9:1 and 4.2:1 — under AA for body text, on
- * the cards that carry "what to do now". 90% keeps the step down from the
- * title and clears 4.8:1 on the weakest tint.
- */
-const TINT: Record<Tint, { bg: string; ink: string; soft: string; icon: string }> = {
-  pink: { bg: "bg-tint-pink", ink: "text-tint-pink-ink", soft: "text-tint-pink-ink/90", icon: "bg-surface text-tint-pink-ink" },
-  mint: { bg: "bg-tint-mint", ink: "text-tint-mint-ink", soft: "text-tint-mint-ink/90", icon: "bg-surface text-tint-mint-ink" },
-  sky: { bg: "bg-tint-sky", ink: "text-tint-sky-ink", soft: "text-tint-sky-ink/90", icon: "bg-surface text-tint-sky-ink" },
-  lavender: { bg: "bg-tint-lavender", ink: "text-tint-lavender-ink", soft: "text-tint-lavender-ink/90", icon: "bg-surface text-tint-lavender-ink" },
-  peach: { bg: "bg-tint-peach", ink: "text-tint-peach-ink", soft: "text-tint-peach-ink/90", icon: "bg-surface text-tint-peach-ink" },
-  lime: { bg: "bg-tint-lime", ink: "text-tint-lime-ink", soft: "text-tint-lime-ink/90", icon: "bg-surface text-tint-lime-ink" },
-};
+export type Weight = "plain" | "primary";
 
 export function AppCard({
-  tint,
   icon: Icon,
   title,
   note,
@@ -50,28 +40,33 @@ export function AppCard({
   action,
   level = 2,
   id,
+  weight = "plain",
   collapsible,
   defaultOpen = false,
   className,
   bodyClassName,
   children,
 }: {
-  tint?: Tint;
   icon?: React.ComponentType<{ className?: string }>;
   title: React.ReactNode;
-  /** Right-aligned, quiet: a count, a source, a caveat. */
+  /** Right-aligned, in printed ink: a count, a source, a caveat. */
   note?: React.ReactNode;
   description?: React.ReactNode;
-  /** A control on the header's right, in place of the note. */
+  /** A control on the head's right, in place of the note. */
   action?: React.ReactNode;
   level?: 1 | 2 | 3;
   id?: string;
   /**
-   * Render the body closed, behind its own header.
+   * `primary` rules the head heavily and sets the title a step larger.
+   * At most one per page — see the note above.
+   */
+  weight?: Weight;
+  /**
+   * Render the rows closed, behind the head.
    *
-   * For the sections that are evidence rather than answer. The header still
-   * says what is inside and how much of it, so closing one never hides the
-   * fact that it exists.
+   * For the registers that are evidence rather than answer. The head
+   * still says what is inside and how much of it, so closing one never
+   * hides the fact that it exists.
    */
   collapsible?: boolean;
   defaultOpen?: boolean;
@@ -80,97 +75,101 @@ export function AppCard({
   children?: React.ReactNode;
 }) {
   const Heading = level === 1 ? "h1" : level === 3 ? "h3" : "h2";
-  const t = tint ? TINT[tint] : null;
+  const primary = weight === "primary";
+
+  const head = (
+    <header
+      className={cn(
+        "flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1.5 pb-2.5",
+        primary ? "border-b-2 border-line-heavy" : "border-b border-line-strong",
+      )}
+    >
+      <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
+        {Icon ? (
+          /* The icon sits on the baseline with the title, in printed ink —
+             a mark stamped beside a column head, not a coloured badge in a
+             rounded square. */
+          <Icon className="size-[15px] shrink-0 translate-y-[2px] text-print" aria-hidden />
+        ) : null}
+        <Heading
+          className={cn(
+            "min-w-0 text-balance font-semibold text-ink-strong",
+            primary ? "text-h3 tracking-[-0.018em]" : "text-lead tracking-[-0.012em]",
+          )}
+        >
+          {title}
+        </Heading>
+      </div>
+      {action ? (
+        <div className="shrink-0">{action}</div>
+      ) : note ? (
+        /*
+          A count sits at the right end of the head's rule. A sentence
+          takes its own line.
+          
+          Sharing the row with the title squeezed "The shape of your
+          search" to about 100px on a phone and broke it to one word per
+          line. Twenty characters is the cut, measured against every note
+          in the product: it holds "12 of 12", "15 tracked" and
+          "4 applications" on the line and drops the glosses below it.
+        */
+        <p
+          className={cn(
+            "text-caption text-print",
+            typeof note === "string" && note.length <= COUNT_LENGTH
+              ? "shrink-0 text-right"
+              : "order-last w-full sm:order-none sm:w-auto sm:shrink-0 sm:text-right",
+          )}
+        >
+          {note}
+        </p>
+      ) : null}
+    </header>
+  );
+
+  const body = children ? (
+    <div className={cn("mt-4", bodyClassName)}>{children}</div>
+  ) : null;
 
   return (
     <section
       id={id}
-      className={cn(
-        "relative rounded-[1.25rem] p-4 sm:rounded-3xl sm:p-6",
-        t ? t.bg : "panel",
-        id && "scroll-mt-24",
-        className,
-      )}
+      className={cn("relative px-4 py-5 sm:px-6 sm:py-6", "panel", id && "scroll-mt-24", className)}
     >
-      <header className="flex flex-wrap items-start gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          {Icon ? (
-            <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl", t ? cn(t.icon, "shadow-card") : "bg-raised text-ink")}>
-              <Icon className="size-4" />
-            </span>
-          ) : null}
-          <div className="min-w-0">
-            <Heading className={cn("display text-balance", tint ? "text-h2" : "text-h3", t ? t.ink : "text-ink-strong")}>{title}</Heading>
-            {description ? (
-              <p className={cn("mt-1.5 max-w-2xl text-body leading-relaxed", t ? t.soft : "text-ink-muted")}>{description}</p>
-            ) : null}
-          </div>
-        </div>
-        {/*
-          A short note — a count, "2 of 4", "12 of 12" — belongs on the
-          title's line at the right edge. A *sentence* does not.
-
-          Both used to go there from `sm` up, and on a desktop card that is
-          1,000px wide it put "Where everything is, and how it scored"
-          alone against the right rule, a quarter of a metre from the title
-          it describes and level with it, so the two read as two unrelated
-          headings rather than as a label and its gloss.
-
-          A sentence now always takes its own full-width line under the
-          header, where the eye already goes next. Twenty characters is
-          the cut, measured against every note in the product: it holds
-          "4 applications", "12 of 12", "15 tracked" and "Choose up to 3"
-          on the line, and drops "The whole sum, part by part" and
-          "nothing left to rewrite" below it.
-          The action keeps its place at every width, because it is a
-          control and controls belong where the hand expects them.
-        */}
-        {action ? (
-          <div className="shrink-0">{action}</div>
-        ) : note ? (
-          <p
-            className={cn(
-              "text-caption",
-              typeof note === "string" && note.length <= COUNT_LENGTH
-                ? "shrink-0 pt-1.5 text-right"
-                : "w-full",
-              t ? t.soft : "text-ink-subtle",
-            )}
-          >
-            {note}
-          </p>
-        ) : null}
-      </header>
-      {children && !collapsible ? (
-        <div className={cn("mt-4 sm:mt-5", bodyClassName)}>{children}</div>
+      {head}
+      {description ? (
+        /* Under the rule, not above it: on a printed form the gloss on a
+           column head is set below the line it explains. */
+        <p className="mt-3 max-w-[64ch] text-body leading-relaxed text-ink-muted">{description}</p>
       ) : null}
 
-      {/*
-        Closed by default, and the chevron is the only thing that moves.
-        `<details>` rather than state: it works before hydration, the
-        browser supplies the keyboard and screen-reader behaviour, and
-        Ctrl-F opens a closed section to land on a match inside it.
-      */}
-      {children && collapsible ? (
-        <details className="group/card mt-3" open={defaultOpen}>
+      {!collapsible ? body : null}
+
+      {collapsible && children ? (
+        <details className="group/card mt-3.5" open={defaultOpen}>
           <summary
             className={cn(
-              "focus-ring -mx-1 flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 py-1.5 text-caption font-medium transition-colors [&::-webkit-details-marker]:hidden",
-              t ? t.soft : "text-accent",
-              "hover:opacity-80",
+              "focus-ring -mx-1 flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-[2px] px-1 py-1",
+              "microlabel text-accent transition-colors [&::-webkit-details-marker]:hidden",
+              "[@media(hover:hover)]:hover:text-ink-strong",
             )}
           >
             <ChevronDown
               className="size-3.5 transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)] group-open/card:rotate-180"
               aria-hidden
             />
-            <span className="group-open/card:hidden">Show me</span>
+            <span className="group-open/card:hidden">Show the working</span>
             <span className="hidden group-open/card:inline">Hide</span>
           </summary>
-          <div className={cn("mt-4 sm:mt-5", bodyClassName)}>{children}</div>
+          <div className={cn("mt-4", bodyClassName)}>{children}</div>
         </details>
       ) : null}
     </section>
   );
 }
 
+/**
+ * The old tint names, kept so every call site keeps compiling while the
+ * screens are converted. A tint maps to nothing: the world has two inks.
+ */
+export type Tint = "pink" | "mint" | "sky" | "lavender" | "peach" | "lime";

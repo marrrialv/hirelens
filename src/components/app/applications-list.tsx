@@ -47,15 +47,24 @@ export function ApplicationsList({
   showNextAction?: boolean;
 }) {
   return (
-    <ul className="grid gap-2">
+    /*
+      A register, not a stack of cards.
+
+      Each row was a bordered tile with 8px of air around it, which says
+      "these are twelve separate objects". They are twelve rows of one
+      table — the same job, read down a column — so they share a hairline
+      and nothing else. It also buys back about 100px of height on a
+      phone, which is two more rows visible before a scroll.
+    */
+    <ul className="register">
       {applications.map((application) => {
         const named = hasNamedCompany(application.company);
         const r = readiness?.get(application.id);
         return (
-          <li key={application.id} className="tile overflow-hidden">
+          <li key={application.id} className="min-w-0">
             <Link
               href={`/applications/${application.id}`}
-              className="focus-ring group flex items-center gap-3 px-4 py-3 transition-colors duration-150 [@media(hover:hover)]:hover:bg-ink/[0.02] active:bg-ink/[0.05] active:duration-[var(--dur-instant)] sm:gap-4"
+              className="focus-ring group flex items-center gap-3 px-3 py-3 transition-colors duration-150 [@media(hover:hover)]:hover:bg-ink/[0.035] active:bg-ink/[0.06] active:duration-[var(--dur-instant)] sm:gap-4 sm:px-4"
             >
               {application.score !== null ? (
                 <ScoreRing score={application.score} size={44} />

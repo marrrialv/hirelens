@@ -44,23 +44,34 @@ export function Verdict({
 
   return (
     <div>
-      {/* The answer, on a card — the one tinted surface on the page, so the
-          score and the sentence under it are the first thing the eye lands
-          on, the way the landing page opens each of its sections. */}
-      <div className="rounded-3xl bg-tint-sky p-6 sm:p-8">
-        <div className="grid grid-cols-1 items-end gap-x-12 gap-y-8 lg:grid-cols-[auto_minmax(0,1fr)]">
-          <div>
+      {/*
+        THE TOTAL, IN ITS BOX.
+
+        This was a pale blue rounded card — the one tinted surface on the
+        page, which is a defensible way to say "read this first" and the
+        wrong object entirely for a scorecard. A card states its total in
+        a ruled box, heavier than anything else on the sheet, and prints
+        the result in words underneath. The box is drawn with a 2px rule
+        and sits on the stock; nothing is tinted and nothing floats.
+
+        The grid is a hairline-gapped pair of cells, so the total and the
+        verdict read as two columns of one header block rather than as a
+        figure with a paragraph beside it.
+      */}
+      <div className="border-y-2 border-line-heavy">
+        <div className="grid grid-cols-1 items-stretch gap-px bg-line-strong lg:grid-cols-[auto_minmax(0,1fr)]">
+          <div className="bg-canvas px-5 py-6 sm:px-7 lg:pr-10">
             <p className="flex items-baseline">
               <AnimatedNumber
                 value={triage.score}
                 duration={reduced ? 0 : 0.9}
-                className="tabular display text-figure-lg text-ink-strong"
+                className="tabular text-figure-lg font-semibold leading-[0.84] tracking-[-0.04em] text-ink-strong"
               />
-              <span className="tabular ml-1.5 text-h2 font-normal text-ink-subtle">
+              <span className="tabular ml-2 text-h3 font-normal text-print">
                 /100
               </span>
             </p>
-            <h1 className="display mt-4 text-h2 text-ink-strong">
+            <h1 className="mt-4 text-h3 font-semibold tracking-[-0.018em] text-ink-strong">
               {BAND_LABEL[band]}
             </h1>
           </div>
@@ -73,18 +84,22 @@ export function Verdict({
           this is the section that says *why* rather than reporting a number
           that reads as "this product has nothing for you".
         */}
-          <div className="lg:mb-1">
-            <p className="display text-h2 leading-snug text-ink-strong">
+          <div className="bg-canvas px-5 py-6 sm:px-7 lg:pl-10">
+            <p className="text-h3 font-semibold leading-snug tracking-[-0.016em] text-ink-strong">
               {triage.verdict.headline}
             </p>
-            <p className="mt-3 max-w-[52ch] text-lead leading-relaxed text-ink-muted">
+            <p className="mt-3 max-w-[56ch] text-body leading-relaxed text-ink-muted">
               {triage.verdict.detail}
             </p>
           </div>
         </div>
 
+        {/* The actions sit on the rule that closes the header, which is
+            where a form puts the thing you do after reading it. */}
         {actions ? (
-          <div className="mt-8 flex flex-wrap gap-2.5">{actions}</div>
+          <div className="flex flex-wrap gap-2 border-t border-line-strong bg-canvas px-5 py-4 sm:px-7">
+            {actions}
+          </div>
         ) : null}
       </div>
 

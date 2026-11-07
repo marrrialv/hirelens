@@ -82,7 +82,6 @@ export default async function InboxPage({
 
       {!dismissed ? (
         <AppCard
-          tint="mint"
           icon={Building2}
           title="Companies you watch"
           description="New roles on their boards land in your inbox with a first score."
