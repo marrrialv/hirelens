@@ -369,7 +369,7 @@ function MobileTabs({ pathname }: { pathname: string }) {
   );
 }
 
-function UserMenu({
+export function UserMenu({
   user,
   signOutAction,
 }: {

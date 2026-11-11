@@ -2604,6 +2604,173 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
     }
   }
 }
+@layer components {
+  /*
+   * ===================================================================
+   * THE HIGHLIGHTER
+   * ===================================================================
+   *
+   * The app's home is the reader's own CV, and a job is a lens laid over
+   * it. What the lens *does* is mark the page up, the way a person who
+   * had actually read it would: a stroke of highlighter over the line
+   * that proves something, a different colour over the word that is only
+   * claimed, a pencil line under the sentence that could say more.
+   *
+   * Three inks, and each means one thing everywhere it appears:
+   *
+   *   green   a job on this CV shows it
+   *   yellow  the CV says it, and shows it nowhere
+   *   pink    the job asks for it and the page has nothing
+   *
+   * They are saturated on purpose. These are highlighter colours, not
+   * tints: a pastel wash at 90% lightness reads as a background, and a
+   * mark has to read as something *done to* the page.
+   *
+   * ## Two mechanisms, because a line and a word wrap differently
+   *
+   * A whole line is a block, so its stroke is a pseudo-element scaled in
+   * from the left on `transform` — compositor-only, and correct however
+   * many times the text inside wraps. A single word is inline, and an
+   * absolutely positioned pseudo-element on an inline box follows only
+   * its first fragment, so "distributed systems" breaking across two
+   * lines would be half-marked. The word uses a background with
+   * `box-decoration-break: clone` instead, and sweeps its
+   * `background-size`: paint-only, on an area the size of one word.
+   *
+   * ## The sweep
+   *
+   * The strokes draw in left to right, 45ms apart, when a lens lands.
+   * It is the one authored moment on the screen and it is doing a job:
+   * the marks arriving in reading order is what says "this page was just
+   * read through that job", which a set of highlights that are simply
+   * *there* does not.
+   */
+  :root {
+    --hl-proven: 138 72% 80%;
+    --hl-once: 158 62% 86%;
+    --hl-listed: 49 100% 74%;
+    --hl-similar: 38 100% 80%;
+    --hl-missing: 338 88% 88%;
+    --hl-pencil: 219 97% 47%;
+  }
+
+  .dark {
+    --hl-proven: 142 46% 26%;
+    --hl-once: 160 38% 22%;
+    --hl-listed: 46 62% 28%;
+    --hl-similar: 32 60% 28%;
+    --hl-missing: 338 46% 28%;
+    --hl-pencil: 219 100% 72%;
+  }
+
+  .hl-proven { --hl: var(--hl-proven); }
+  .hl-once { --hl: var(--hl-once); }
+  .hl-listed { --hl: var(--hl-listed); }
+  .hl-similar { --hl: var(--hl-similar); }
+  .hl-missing { --hl: var(--hl-missing); }
+
+  /* A stroke over a whole line. */
+  .hl-line {
+    position: relative;
+    isolation: isolate;
+  }
+  .hl-line::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -3px -10px;
+    border-radius: 9px;
+    background: hsl(var(--hl, 0 0% 0% / 0));
+    transform-origin: left center;
+    transition: filter var(--dur-react) var(--ease-snap);
+  }
+
+  /* A stroke over one word. */
+  .hl-word {
+    border-radius: 6px;
+    padding: 1px 5px;
+    margin: 0 -3px;
+    background-image: linear-gradient(hsl(var(--hl)), hsl(var(--hl)));
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    transition: filter var(--dur-react) var(--ease-snap);
+  }
+
+  /*
+   * The pencil: a line that is true and could say more. A wavy rule in
+   * the brand blue rather than a fill, so it can sit on a line that is
+   * also highlighted — "this proves Python" and "this could say more"
+   * are both true of the same sentence often enough to matter.
+   */
+  .hl-pencil {
+    text-decoration-line: underline;
+    text-decoration-style: wavy;
+    text-decoration-color: hsl(var(--hl-pencil) / 0.75);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .hl-line:hover::before,
+    .hl-word:hover {
+      filter: saturate(1.25) brightness(0.97);
+    }
+  }
+  .hl-line:active::before,
+  .hl-word:active {
+    filter: saturate(1.3) brightness(0.94);
+    transition-duration: var(--dur-instant);
+  }
+
+  .hl-sweep .hl-line::before {
+    animation: hl-line-in 420ms var(--ease-out) backwards;
+    animation-delay: calc(min(var(--i, 0), 10) * 45ms);
+  }
+  .hl-sweep .hl-word {
+    animation: hl-word-in 420ms var(--ease-out) backwards;
+    animation-delay: calc(min(var(--i, 0), 10) * 45ms);
+  }
+
+  @keyframes hl-line-in {
+    from { transform: scaleX(0); }
+    to { transform: none; }
+  }
+  @keyframes hl-word-in {
+    from { background-size: 0% 100%; }
+    to { background-size: 100% 100%; }
+  }
+
+  /* The note that opens under a marked line. */
+  .note-in {
+    animation: note-in 220ms var(--ease-out) both;
+  }
+  @keyframes note-in {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /*
+   * Reduced motion keeps every mark and drops the drawing of them. The
+   * note still fades, because that fade is what says "this is new" —
+   * only its travel goes.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    .hl-sweep .hl-line::before,
+    .hl-sweep .hl-word {
+      animation: none;
+    }
+    .note-in {
+      animation: note-fade 160ms var(--ease-out) both;
+    }
+  }
+  @keyframes note-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+
 @layer base {
   :root {
     /*
