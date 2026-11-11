@@ -104,6 +104,7 @@ export function AnalysisReport({
         band={analysis.band}
         percentile={analysis.positioning.percentile}
         thresholdPercentile={analysis.positioning.thresholdPercentile}
+        dimensions={analysis.dimensions}
         actions={actions}
       />
 

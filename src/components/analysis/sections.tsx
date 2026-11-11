@@ -8,7 +8,7 @@ import { EASE_OUT } from "@/lib/motion";
 import { FindingCard } from "@/components/analysis/finding-card";
 import { PositionTrack } from "@/components/analysis/panels";
 import type { Triage } from "@/lib/analysis/triage";
-import { BAND_LABEL, type ScoreBand } from "@/lib/types";
+import { BAND_LABEL, type DimensionScore, type ScoreBand } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /**
@@ -32,12 +32,15 @@ export function Verdict({
   band,
   percentile,
   thresholdPercentile,
+  dimensions,
   actions,
 }: {
   triage: Triage;
   band: ScoreBand;
   percentile: number;
   thresholdPercentile: number | null;
+  /** The seven parts the total is made of. */
+  dimensions: DimensionScore[];
   actions?: React.ReactNode;
 }) {
   const reduced = useReducedMotion();
@@ -84,52 +87,112 @@ export function Verdict({
           this is the section that says *why* rather than reporting a number
           that reads as "this product has nothing for you".
         */}
-          <div className="bg-canvas px-5 py-6 sm:px-7 lg:pl-10">
-            <p className="text-h3 font-semibold leading-snug tracking-[-0.016em] text-ink-strong">
-              {triage.verdict.headline}
-            </p>
-            <p className="mt-3 max-w-[56ch] text-body leading-relaxed text-ink-muted">
-              {triage.verdict.detail}
-            </p>
+          {/*
+            THE SEVEN PARTS, BESIDE THE TOTAL.
+
+            This is the contract's first viewport and it was missing: a
+            headline and a paragraph stood here, which is a summary of the
+            card rather than the card itself. A scorecard's whole claim is
+            that the total is checkable, and a total you cannot see the
+            parts of is exactly the verdict-handed-down this world
+            refuses.
+
+            One row per dimension: what it measures, a bar whose length is
+            the fraction earned, the points earned, the points available,
+            and what it left on the table in red. The reader can add the
+            earned column and arrive at the figure on the left without
+            scrolling and without opening anything.
+          */}
+          <div className="bg-canvas">
+            <div className="flex items-baseline justify-between gap-4 border-b border-line-strong px-5 py-2.5 sm:px-7">
+              <p className="microlabel text-print">Where the points came from</p>
+              <p className="microlabel text-print">Earned · of · short</p>
+            </div>
+            <ul className="register">
+              {dimensions.map((dimension) => {
+                const available = dimension.weight * 100;
+                const earned = (dimension.score / 100) * available;
+                const short = available - earned;
+                return (
+                  <li key={dimension.key} className="flex items-center gap-3 px-5 py-[7px] sm:px-7">
+                    <span className="min-w-0 flex-1 truncate text-caption text-ink">
+                      {dimension.label}
+                    </span>
+                    <span aria-hidden className="hidden h-[6px] w-20 shrink-0 bg-sunken sm:block">
+                      <span
+                        className="block h-full bg-ink-strong"
+                        style={{ width: `${Math.round((earned / available) * 100)}%` }}
+                      />
+                    </span>
+                    <span className="tabular shrink-0 text-caption font-semibold text-ink-strong">
+                      {Math.round(earned)}
+                    </span>
+                    <span className="tabular w-11 shrink-0 text-right text-caption text-print">
+                      of {Math.round(available)}
+                    </span>
+                    <span
+                      className={cn(
+                        "tabular w-9 shrink-0 text-right text-caption",
+                        short >= 1 ? "text-negative" : "text-print-faint",
+                      )}
+                    >
+                      {short >= 1 ? `−${Math.round(short)}` : "—"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </div>
 
-        {/* The actions sit on the rule that closes the header, which is
-            where a form puts the thing you do after reading it. */}
-        {actions ? (
-          <div className="flex flex-wrap gap-2 border-t border-line-strong bg-canvas px-5 py-4 sm:px-7">
-            {actions}
-          </div>
-        ) : null}
+        {/*
+          The action sits on the heavy rule that closes the header — where
+          a printed form puts the thing you do after reading it, and what
+          the contract promised. The verdict sentence sits beside it, so
+          the instruction and its reason are one line rather than a
+          paragraph with three boxes restating it underneath.
+        */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t-2 border-line-heavy bg-canvas px-5 py-4 sm:px-7">
+          {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+          <p className="min-w-0 flex-1 text-caption leading-relaxed text-ink-muted">
+            {triage.verdict.headline}
+          </p>
+        </div>
       </div>
 
-      {/* Three quantities, and each one is a different question. */}
-      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <Figure
-          label="You can gain"
-          value={`+${triage.recoverable}`}
-          tone="positive"
-          detail={
-            triage.rewrites.length
-              ? `points, by rewriting ${triage.rewrites.length} ${triage.rewrites.length === 1 ? "line" : "lines"} — about ${triage.minutes} minutes`
-              : "Nothing here is a wording problem"
-          }
-        />
-        <Figure
-          label="You haven't done"
-          value={String(triage.gaps.length)}
-          detail={
-            triage.gaps.length
-              ? `${triage.gaps.length === 1 ? "thing this job asks for. No rewrite fixes it" : "things this job asks for. No rewrite fixes them"}`
-              : "Every requirement has something behind it"
-          }
-        />
-        <Figure
-          label="You've already proved"
-          value={String(triage.strengths.length)}
-          detail={`${triage.strengths.length === 1 ? "thing, backed by a line" : "things, each backed by a line"} in a job you listed`}
-        />
-      </div>
+      {/*
+        The three quantities, as one printed line.
+
+        They were three equal bordered boxes, each a big figure over a
+        small label — the hero-metric template, three times, restating
+        what the header had already said. A scorecard writes its summary
+        as a line of the card: figures inline, each in the ink that says
+        what it is.
+      */}
+      <dl className="flex flex-wrap items-baseline gap-x-7 gap-y-2 border-b border-line-strong px-5 py-3 sm:px-7">
+        <div className="flex items-baseline gap-2">
+          <dt className="microlabel text-print">Can gain</dt>
+          <dd className="tabular text-body font-semibold text-ink-strong">
+            +{triage.recoverable}
+            {triage.rewrites.length ? (
+              <span className="ml-1.5 font-normal text-print">
+                by rewriting {triage.rewrites.length}{" "}
+                {triage.rewrites.length === 1 ? "line" : "lines"}, about {triage.minutes} min
+              </span>
+            ) : null}
+          </dd>
+        </div>
+        <div className="flex items-baseline gap-2">
+          <dt className="microlabel text-print">Not done</dt>
+          <dd className="tabular text-body font-semibold text-negative">{triage.gaps.length}</dd>
+        </div>
+        <div className="flex items-baseline gap-2">
+          <dt className="microlabel text-print">Proved</dt>
+          <dd className="tabular text-body font-semibold text-ink-strong">
+            {triage.strengths.length}
+          </dd>
+        </div>
+      </dl>
 
       {/*
         Where the rest of the missing points are.
@@ -158,33 +221,6 @@ export function Verdict({
           have no information about anyone else who applied.
         </p>
       </div>
-    </div>
-  );
-}
-
-function Figure({
-  label,
-  value,
-  detail,
-  tone,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  tone?: "positive";
-}) {
-  return (
-    <div className="tile px-5 py-5">
-      <p className="text-caption text-ink-subtle">{label}</p>
-      <p
-        className={cn(
-          "tabular display mt-2.5 text-h2 leading-none",
-          tone === "positive" ? "text-positive" : "text-ink-strong",
-        )}
-      >
-        {value}
-      </p>
-      <p className="mt-2 text-caption leading-snug text-ink-muted">{detail}</p>
     </div>
   );
 }

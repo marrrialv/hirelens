@@ -239,39 +239,45 @@ export default async function DashboardPage() {
       ) : null}
 
       {/*
-        THE ONE THING. A tinted card with a single sentence and a single
-        button. This is the answer to "what should I do now?", and it is the
-        only thing on the page allowed a filled button besides the bar.
-      */}
-      <AppCard icon={Sparkles} title="Your next move">
-        {/*
-          No tile inside the card.
+        ===================================================================
+        THE HEAD OF THE CARD
+        ===================================================================
 
-          A pastel card holding one white box holding one sentence is two
-          surfaces, two radii and two paddings spent on a single idea, and
-          a page of those reads as boxes inside boxes rather than as
-          answers. The tint is already a surface; the sentence can sit on
-          it. Tiles stay where they earn their keep — a *set* of
-          comparable things, where the box is what makes them countable.
-        */}
-        <NextActionPanel action={action} eyebrow="" />
-      </AppCard>
+        This was a card with a sparkle glyph holding one sentence, then
+        four same-size tiles each printing a big number over a small
+        label. A finish review named it exactly right: the old product
+        with its styling removed. Same-size cards as the page structure
+        and the big-number-small-label tile are both on the refuse list,
+        and three of the four figures were restating what the register
+        below already says.
 
-      {/*
-        AT A GLANCE. Four tiles a thumb can read without scrolling: how many
-        are live, how many are talking to you, your strongest, and what is
-        still on the table. Each one is a number the reader can act on.
+        A scorebook opens with a standings line, then the instruction.
+        Both are printed here: one ruled band of figures, and one ruled
+        band carrying the single next action. No boxes, no glyphs, no
+        tiles — the rules do the separating.
       */}
-      <div className="mt-5 grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Glance label="Live applications" value={String(live.length)} note="still open" href="/applications" />
-        <Glance label="At interview" value={String(inConversation)} note={inConversation ? "or further along" : "none yet"} href="/applications?stage=interviewing" />
-        <Glance
-          label="Strongest"
-          value={best ? <ScoreRing score={best.score} size={44} /> : "—"}
-          note={best ? best.company : "analyse a job"}
-          href={best?.analysisId ? `/analysis/${best.analysisId}` : "/analyze"}
+      <dl className="flex flex-wrap items-baseline gap-x-8 gap-y-2 border-b border-line-strong py-3">
+        <Standing label="Live" value={String(live.length)} href="/applications" />
+        <Standing
+          label="At interview"
+          value={String(inConversation)}
+          href="/applications?stage=interviewing"
         />
-        <Glance label="Points to gain" value={recoverable ? `+${recoverable}` : "0"} note={recoverable ? "by rewriting" : "nothing left to rewrite"} href="/applications" tone={recoverable ? "positive" : undefined} />
+        {best ? (
+          <Standing
+            label="Strongest"
+            value={`${best.score}`}
+            note={best.company}
+            href={best.analysisId ? `/analysis/${best.analysisId}` : "/analyze"}
+          />
+        ) : null}
+        {recoverable ? (
+          <Standing label="To gain" value={`+${recoverable}`} note="by rewriting" href="/applications" />
+        ) : null}
+      </dl>
+
+      <div className="border-b-2 border-line-heavy py-4">
+        <NextActionPanel action={action} eyebrow="" />
       </div>
 
       {/* The queue: what needs you, ranked, with the head opened. */}
@@ -458,28 +464,42 @@ export default async function DashboardPage() {
   );
 }
 
-/** One at-a-glance tile: a label, a figure, a note, and a place to go. */
-function Glance({
+/**
+ * One figure in the standings line.
+ *
+ * This was `Glance`: a 7rem-tall bordered tile holding a label, a big
+ * number and a note — four of them in a row across the top of the page.
+ * That is the hero-metric template, and a page built from four of them
+ * is built from the lazy container.
+ *
+ * A standings line prints the same four facts in a tenth of the height:
+ * label in the card's printed ink, figure in the filled-in ink, the
+ * qualifier small beside it. Each is still a link, because each still
+ * answers "show me these".
+ */
+function Standing({
   label,
   value,
   note,
   href,
-  tone,
 }: {
   label: string;
-  value: React.ReactNode;
-  note: string;
+  value: string;
+  note?: string;
   href: string;
-  tone?: "positive";
 }) {
   return (
-    <Link
-      href={href}
-      className="panel focus-ring flex min-h-[7rem] flex-col justify-between p-4 pressable"
-    >
-      <span className="text-caption text-ink-subtle">{label}</span>
-      <span className={cn("tabular display mt-2 text-h1 leading-none text-ink-strong", tone === "positive" && "text-positive")}>{value}</span>
-      <span className="mt-1.5 truncate text-caption text-ink-muted">{note}</span>
-    </Link>
+    <div className="flex items-baseline gap-2">
+      <dt className="microlabel text-print">{label}</dt>
+      <dd>
+        <Link
+          href={href}
+          className="focus-ring tabular rounded-[2px] text-lead font-semibold text-ink-strong [@media(hover:hover)]:hover:text-accent"
+        >
+          {value}
+        </Link>
+        {note ? <span className="ml-1.5 text-caption text-print">{note}</span> : null}
+      </dd>
+    </div>
   );
 }
