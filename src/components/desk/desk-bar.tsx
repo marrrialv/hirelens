@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
 import { CommandPalette } from "@/components/app/command-palette";
 import { UserMenu } from "@/components/app/top-nav";
+import { DeskNav } from "@/components/desk/desk-nav";
 import { LogoMark } from "@/components/brand/logo";
 import type { PublicUser } from "@/lib/types";
 import { BRAND } from "@/lib/brand";
@@ -32,12 +33,14 @@ export function DeskBar({ user }: { user: PublicUser }) {
       <CommandPalette />
       <div className="nav-glass pointer-events-auto mx-auto flex h-[52px] max-w-6xl items-center justify-between gap-3 bg-surface/70 pl-4 pr-1.5 backdrop-blur-[28px] backdrop-saturate-[1.8] sm:pl-5">
         <Link
-          href="/cv"
+          href="/home"
           className="focus-ring flex min-h-11 items-center gap-2 rounded-lg text-lead font-semibold text-ink-strong"
         >
           <LogoMark className="size-5 text-brand-mark" />
           {BRAND.name}
         </Link>
+
+        <DeskNav />
 
         <div className="flex items-center gap-1">
           <Link

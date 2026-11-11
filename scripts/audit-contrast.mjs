@@ -137,7 +137,7 @@ const SIGNIN =
   " document.querySelector('form').requestSubmit(); return true; })()";
 
 const ALL_ROUTES = [
-  "/", "/pricing", "/example", "/cv", "/cv?lens=anl_demo_stripe_payments", "/dashboard", "/applications", "/applications/app_demo_1",
+  "/", "/pricing", "/example", "/home", "/cv", "/cv?lens=anl_demo_stripe_payments", "/dashboard", "/applications", "/applications/app_demo_1",
   "/compare", "/profile", "/settings", "/inbox", "/interview", "/start?stage=no-replies",
   "/analysis/anl_demo_stripe_payments", "/analysis/anl_demo_stripe_payments/cv",
   "/analysis/anl_demo_stripe_payments/interview", "/analysis/anl_demo_stripe_payments/company",
@@ -171,7 +171,7 @@ try {
   if (await ev("!!document.querySelector('form input[type=email]')")) {
     await ev(SIGNIN);
     for (let i = 0; i < 80; i++) {
-      if (await ev("location.pathname.startsWith('/dashboard')")) break;
+      if (await ev("(location.pathname.startsWith('/home') || location.pathname.startsWith('/dashboard'))")) break;
       await sleep(500);
     }
     await sleep(2000);

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { DeskBar } from "@/components/desk/desk-bar";
+import { RouteTransition } from "@/components/app/route-transition";
 import { requireUser, toPublicUser } from "@/lib/auth/session";
 
 /**
@@ -22,7 +23,7 @@ export default async function DeskLayout({ children }: { children: React.ReactNo
     <div className="min-h-screen">
       <DeskBar user={toPublicUser(user)} />
       <main id="main" className="pb-20 pt-[84px] sm:pt-[96px]">
-        {children}
+        <RouteTransition>{children}</RouteTransition>
       </main>
     </div>
   );

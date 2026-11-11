@@ -15,5 +15,5 @@ import { redirect } from "next/navigation";
  * found and re-pointed by hand.
  */
 export default function DashboardPage() {
-  redirect("/cv");
+  redirect("/home");
 }
