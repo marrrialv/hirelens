@@ -128,7 +128,12 @@ export function AnalyzeForm({ cv, lead }: { cv: ExistingCv; lead?: LeadPrefill }
     } catch {
       /* Nothing to clean up if storage was unavailable. */
     }
-    router.push(`/analysis/${result.analysisId}`);
+    /*
+     * A checked job comes back as a lens on your CV, not as a report on a
+     * screen of its own. The CV is the home; the job is what you look at
+     * it through.
+     */
+    router.push(`/cv?lens=${result.analysisId}`);
   }
 
   /*

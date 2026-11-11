@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { TopNav } from "@/components/app/top-nav";
-import { SideNav } from "@/components/app/side-nav";
+import { DeskBar } from "@/components/desk/desk-bar";
 import { RouteTransition } from "@/components/app/route-transition";
 import { requireUser, toPublicUser } from "@/lib/auth/session";
-import { signOut } from "@/app/(auth)/actions";
 
 /**
  * Nothing behind sign-in is ever indexed. robots.txt already disallows these
@@ -15,6 +13,21 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+/**
+ * The shell for every screen that is not the home.
+ *
+ * ## What changed
+ *
+ * This used to mount a sidebar of seven places on a desktop, a pill of five
+ * links on a tablet and a five-tab bar on a phone. The app is organised
+ * around the reader's CV now — `/cv`, with each job as a lens laid over it
+ * — so these screens are details you open *from* the CV, not places with a
+ * map of their own.
+ *
+ * They get the same single bar as the home: the mark goes back to the CV,
+ * one button checks a new job, and the account menu holds everything you
+ * reach for only now and then. One way of getting around, at every width.
+ */
 export default async function AppLayout({
   children,
 }: {
@@ -27,35 +40,15 @@ export default async function AppLayout({
   if (!user.onboarded) redirect("/onboarding");
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row">
-      {/*
-        The spine on a desktop; the top pill keeps the account menu and the
-        search, and the phone keeps its bottom tabs. See side-nav.
-      */}
-      <SideNav />
-      <div className="flex min-w-0 flex-1 flex-col">
-      <TopNav user={toPublicUser(user)} signOutAction={signOut} />
-      {/*
-        Both bars float free of the document, so neither reserves space and the
-        page has to leave room for both.
-
-        Top: a 16px gap plus the 52px bubble. Mobile used to need 132px for a
-        second row of tabs inside the header; that row is now a bottom bar, so
-        the top inset is the same on every size.
-
-        Bottom: the tab bar is a 56px pill floating 12px above the
-        home-indicator inset, and the last card on a page must not sit under
-        it. `pb-24` alone left content readable but untappable behind the bar
-        on a phone.
-      */}
-      {/* `app-shell` caps every page's container at the nav pill's width, so
-          the bar and the content share one column edge — see globals.css. */}
-      <main id="main" className="app-shell flex-1 pt-[84px] pb-[calc(5rem+4.25rem+env(safe-area-inset-bottom))] md:pt-[104px] md:pb-24">
-        {/* Keyed on the pathname, so filtering a list does not re-enter the
-            whole screen — see route-transition. */}
+    <div className="min-h-screen">
+      <DeskBar user={toPublicUser(user)} />
+      {/* `app-shell` caps every page's container, so the bar and the content
+          share one column edge — see globals.css. */}
+      <main id="main" className="app-shell pb-20 pt-[84px] sm:pt-[96px]">
+        {/* Animates on a real change of screen, never on a filter tick —
+            see route-transition. */}
         <RouteTransition>{children}</RouteTransition>
       </main>
-      </div>
     </div>
   );
 }

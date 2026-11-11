@@ -446,25 +446,38 @@ export function UserMenu({
 
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
 
-          {/* For the reader who does not yet know which question to ask. */}
+          {/*
+            Everything that is not the CV.
+
+            The app's home is the reader's CV and its navigation is the
+            strip of jobs above it, so there is no sidebar and no tab bar
+            to hold these any more. They are the things you reach for now
+            and then rather than every visit, which is exactly what an
+            account menu is for — one place, at every screen size.
+          */}
+          <MenuLink href="/applications" icon={<Layers className="size-3.5" />}>
+            Track my applications
+          </MenuLink>
+          <MenuLink href="/interview" icon={<MessageSquare className="size-3.5" />}>
+            Practise interviews
+          </MenuLink>
+          <MenuLink href="/compare" icon={<Columns2 className="size-3.5" />}>
+            Compare two jobs
+          </MenuLink>
+          <MenuLink href="/inbox" icon={<Inbox className="size-3.5" />}>
+            Jobs found for you
+          </MenuLink>
           <MenuLink href="/start" icon={<Compass className="size-3.5" />}>
             Where to start
           </MenuLink>
+
+          <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <MenuLink href="/profile" icon={<UserIcon className="size-3.5" />}>
-            My profile
+            Change my CV
           </MenuLink>
           <MenuLink href="/settings" icon={<Settings className="size-3.5" />}>
             Settings
           </MenuLink>
-          {/* The comparison table has no tab on a phone; it lives here. */}
-          <div className="md:hidden">
-            <MenuLink href="/compare" icon={<Columns2 className="size-3.5" />}>
-              Compare applications
-            </MenuLink>
-            <MenuLink href="/inbox" icon={<Inbox className="size-3.5" />}>
-              Inbox
-            </MenuLink>
-          </div>
 
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <form action={signOutAction}>

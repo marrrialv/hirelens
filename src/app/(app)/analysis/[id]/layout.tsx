@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
-import { findAnalysis, listApplications } from "@/lib/db/store";
+import { findAnalysis } from "@/lib/db/store";
 import { AnalysisToolbar } from "@/components/analysis/analysis-toolbar";
 
 /**
@@ -40,23 +40,15 @@ export default async function AnalysisLayout({
   const analysis = await findAnalysis(id, user.id);
   if (!analysis) notFound();
 
-  /*
-   * The analysis and the tracker entry are two records for one real thing, and
-   * the link only ran one way until this existed: the application page linked
-   * to every analysis view and nothing came back. Back goes to the tracker
-   * entry when there is one, and to the list when there is not.
-   */
-  const applications = await listApplications(user.id);
-  const applicationId =
-    applications.find((application) => application.analysisId === analysis.id)?.id ?? null;
-
   return (
     <div className="pb-24">
       <AnalysisToolbar
         id={analysis.id}
         company={analysis.job.company}
         role={analysis.job.title}
-        backHref={applicationId ? `/applications/${applicationId}` : "/applications"}
+        /* Back goes to the CV, still looking through this job — the
+           breakdown is a detail of the lens, not a place of its own. */
+        backHref={`/cv?lens=${analysis.id}`}
       />
       <div className="container pt-10 sm:pt-14">{children}</div>
     </div>
