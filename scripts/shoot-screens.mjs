@@ -14,11 +14,29 @@
  *
  * Windows path to Edge is the default; set EDGE_PATH to override.
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+/*
+ * Close the browser and every process it started.
+ *
+ * `edge.kill()` ends only the parent on Windows: the renderers, the GPU
+ * and network processes and the crash handler outlive it and keep running.
+ * Run after run they piled up — 249 of them once held the machine at 97%
+ * CPU and made the dev server take a minute and a half per page. `taskkill
+ * /T` takes the whole tree while the parent is still there to walk from.
+ */
+const closeBrowser = (child) => {
+  if (!child || child.exitCode !== null) return;
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  } else {
+    child.kill();
+  }
+};
 
 const EDGE = process.env.EDGE_PATH ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "public", "screens");
@@ -111,7 +129,7 @@ try {
   // Phone: a browser that is really phone-sized. See `launch`.
   const { cookies } = await send("Network.getCookies", { urls: [BASE] }).then((r) => r.result);
   try { ws.close(); } catch {}
-  edge.kill(); await closed();
+  closeBrowser(edge); await closed();
   const PHONE_PROFILE = PROFILE + "-phone-" + Date.now();
   edge = launch(390, 844, PHONE_PROFILE);
   await connect();
@@ -170,4 +188,4 @@ try {
   await phonePage(`${BASE}${base}/interview`);
   await waitFor("document.body.innerText.length > 400"); await waitFor(tabs); await sleep(600);
   await shot("phone-interview", await phoneClip()); await normalise("phone-interview");
-} catch (e) { console.error("shoot error:", e.message); } finally { try { ws?.close(); } catch {} edge.kill(); }
+} catch (e) { console.error("shoot error:", e.message); } finally { try { ws?.close(); } catch {} closeBrowser(edge); }

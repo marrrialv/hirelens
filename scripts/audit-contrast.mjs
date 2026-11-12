@@ -22,8 +22,26 @@
  * Needs the dev server on :3010. Run it with no arguments: Git Bash on
  * Windows rewrites a /route argument into C:/Program Files/Git/route.
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import path from "node:path";
+
+/*
+ * Close the browser and every process it started.
+ *
+ * `edge.kill()` ends only the parent on Windows: the renderers, the GPU
+ * and network processes and the crash handler outlive it and keep running.
+ * Run after run they piled up — 249 of them once held the machine at 97%
+ * CPU and made the dev server take a minute and a half per page. `taskkill
+ * /T` takes the whole tree while the parent is still there to walk from.
+ */
+const closeBrowser = (child) => {
+  if (!child || child.exitCode !== null) return;
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  } else {
+    child.kill();
+  }
+};
 
 const EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const PROFILE = path.join(process.env.TEMP, "hl-c2-" + Date.now());
@@ -213,5 +231,5 @@ try {
   console.error(e.stack);
 } finally {
   try { ws && ws.close(); } catch {}
-  edge.kill();
+  closeBrowser(edge);
 }
