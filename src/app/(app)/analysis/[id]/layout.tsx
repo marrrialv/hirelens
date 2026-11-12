@@ -50,7 +50,9 @@ export default async function AnalysisLayout({
            breakdown is a detail of the lens, not a place of its own. */
         backHref={`/cv?lens=${analysis.id}`}
       />
-      <div className="container pt-10 sm:pt-14">{children}</div>
+      {/* The width of every other screen the hub opens, so moving between
+          them never shifts the page's edges. */}
+      <div className="mx-auto w-full max-w-6xl px-4 pt-5 sm:px-6 sm:pt-6">{children}</div>
     </div>
   );
 }

@@ -43,6 +43,7 @@ const TINT: Record<Tint, { bg: string; ink: string; soft: string; icon: string }
 
 export function AppCard({
   tint,
+  largeTitle,
   icon: Icon,
   title,
   note,
@@ -75,6 +76,13 @@ export function AppCard({
    */
   collapsible?: boolean;
   defaultOpen?: boolean;
+  /**
+   * The tinted card's old heading size. Only the public example page asks
+   * for it: inside the app every card title is `text-h3`, the one size a
+   * row or card title has, so a tinted card no longer shouts over a white
+   * one beside it.
+   */
+  largeTitle?: boolean;
   className?: string;
   bodyClassName?: string;
   children?: React.ReactNode;
@@ -100,7 +108,7 @@ export function AppCard({
             </span>
           ) : null}
           <div className="min-w-0">
-            <Heading className={cn("display text-balance", tint ? "text-h2" : "text-h3", t ? t.ink : "text-ink-strong")}>{title}</Heading>
+            <Heading className={cn("display text-balance", tint && largeTitle ? "text-h2" : "text-h3", t ? t.ink : "text-ink-strong")}>{title}</Heading>
             {description ? (
               <p className={cn("mt-1.5 max-w-2xl text-body leading-relaxed", t ? t.soft : "text-ink-muted")}>{description}</p>
             ) : null}

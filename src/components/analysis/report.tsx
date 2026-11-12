@@ -62,11 +62,18 @@ import type { AnalysisResult } from "@/lib/types";
 export function AnalysisReport({
   analysis,
   actions,
+  hero,
   children,
 }: {
   analysis: AnalysisResult;
   /** The beat-one call to action — the next-action panel, or a signup CTA. */
   actions?: React.ReactNode;
+  /**
+   * Replaces the whole first beat. The signed-in breakdown opens with the
+   * hub's blue tile; the public example keeps the original verdict card,
+   * because it belongs to the signed-out site and that is not redesigned.
+   */
+  hero?: React.ReactNode;
   /** Whatever this surface offers after the analysis. */
   children?: React.ReactNode;
 }) {
@@ -99,13 +106,15 @@ export function AnalysisReport({
         </div>
       ) : null}
 
-      <Verdict
-        triage={t}
-        band={analysis.band}
-        percentile={analysis.positioning.percentile}
-        thresholdPercentile={analysis.positioning.thresholdPercentile}
-        actions={actions}
-      />
+      {hero ?? (
+        <Verdict
+          triage={t}
+          band={analysis.band}
+          percentile={analysis.positioning.percentile}
+          thresholdPercentile={analysis.positioning.thresholdPercentile}
+          actions={actions}
+        />
+      )}
 
       <Reveal>
         {/* No `aside`: the panel labels both of its encodings in place
@@ -192,6 +201,7 @@ export function AnalysisReport({
           <Section
             title="What's costing you"
             tint="pink"
+            largeTitle={!hero}
             icon="down"
             aside={
               t.rewrites.length

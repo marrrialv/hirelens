@@ -2379,10 +2379,24 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
  *
  * `--stagger-index` is set per item by the caller; the cap keeps a twelve-item
  * grid from making the last one wait a second and a half.
+ *
+ * ## `translate`, never `transform`
+ *
+ * This animated `transform`, and with `both` fill a *finished* animation
+ * keeps applying its last keyframe — `transform: none` — forever after,
+ * above every ordinary declaration. Any element that arrived this way could
+ * never be transformed again: the hub's tiles had a lean toward the
+ * pointer, a lift on hover and a sink under a press, all written into
+ * `transform`, and all three were silently dead. Measured: a tile with its
+ * tilt variables set still computed to the identity matrix.
+ *
+ * The individual `translate` property composes with `transform` instead of
+ * replacing it, so the entrance and anything the element does afterwards
+ * no longer compete for the same property.
  */
 @keyframes stack-in {
-  from { transform: translateY(10px); }
-  to { transform: none; }
+  from { translate: 0 10px; }
+  to { translate: none; }
 }
 
 .stack-in {
@@ -2431,6 +2445,75 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
  */
 @media (prefers-reduced-motion: reduce) {
   .stagger > * { animation: none; }
+}
+
+/*
+ * ===================================================================
+ * TILES THAT SETTLE AS THEY SCROLL IN
+ * ===================================================================
+ *
+ * The lean and the light on a tile need a mouse, so on a phone the hub
+ * had almost no motion beyond a press. This is the phone's half: a tile
+ * coming up the screen grows into place, driven by the scroll itself
+ * rather than by a timer — it is exactly as far along as the tile is far
+ * into view, it reverses if you scroll back, and it costs nothing on the
+ * main thread. Tiles in the job rail settle the same way as you swipe the
+ * rail sideways.
+ *
+ * Desktop gets it too: tiles below the fold used to have already finished
+ * arriving by the time anyone scrolled to them.
+ *
+ * ## Why this sits outside `@layer`, and why it names `.stagger` itself
+ *
+ * `.stagger > *` is unlayered and sets the `animation` shorthand, and an
+ * unlayered rule beats any layered rule whatever the specificity. A tile
+ * inside a stagger container therefore needs *both* animations declared
+ * in one place, or one silently cancels the other.
+ *
+ * ## `scale`, never `transform`
+ *
+ * The tile's lean, lift and press are written to `transform`. This uses
+ * the individual `scale` property, which composes with it — the same
+ * lesson as `stack-in`, whose `transform` fill froze every tile flat.
+ *
+ * No opacity: a tile is always fully there, only smaller while it is
+ * still arriving. Browsers without scroll-driven animation skip the whole
+ * block and show the tiles at rest.
+ */
+@keyframes tile-settle {
+  from { scale: 0.9; }
+  to { scale: 1; }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hub-tile {
+      animation: tile-settle linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+
+    /* Only a direct child: a tile wrapped in a list item rises with its
+       item, and giving it its own rise as well would play it twice. */
+    .stagger > .hub-tile {
+      animation:
+        stack-in var(--dur-enter) var(--ease-out) both,
+        tile-settle linear both;
+      animation-timeline: auto, view();
+      animation-range: normal, entry 0% entry 80%;
+      animation-delay: calc(min(var(--stagger-index, 0), 6) * 70ms), 0s;
+    }
+
+    /* The rail scrolls sideways, so its tiles settle against that. */
+    .hub-rail > .hub-tile {
+      animation:
+        stack-in var(--dur-enter) var(--ease-out) both,
+        tile-settle linear both;
+      animation-timeline: auto, view(inline);
+      animation-range: normal, entry 0% entry 100%;
+      animation-delay: calc(min(var(--stagger-index, 0), 6) * 70ms), 0s;
+    }
+  }
 }
 
 /*
@@ -2818,7 +2901,8 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
       translateY(var(--lift, 0px)) scale(var(--press, 1));
     transition:
       transform 260ms var(--ease-out),
-      box-shadow 260ms var(--ease-out);
+      box-shadow 260ms var(--ease-out),
+      background-color 260ms var(--ease-out);
     will-change: transform;
   }
 
@@ -2855,6 +2939,17 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
   .hub-tile:active {
     --press: 0.98;
     transition-duration: var(--dur-instant);
+  }
+
+  /*
+   * A finger has no hover, so the light comes on where it lands and stays
+   * while it is held. On a phone this and the press are the tile's whole
+   * answer to a touch; together they say "this, here" before the screen
+   * changes. The light is not motion, so it stays under reduced motion.
+   */
+  .hub-tile[data-pressed]::after {
+    opacity: 1;
+    transition-duration: 60ms;
   }
 
   /* Reduced motion keeps the press and drops the lean. */

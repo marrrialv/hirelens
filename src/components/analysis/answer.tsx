@@ -191,10 +191,13 @@ export function Section({
   description,
   collapsible,
   defaultOpen,
+  largeTitle,
   children,
   className,
 }: {
   title: string;
+  /** See `AppCard`: the public example's larger tinted heading. */
+  largeTitle?: boolean;
   aside?: React.ReactNode;
   tint?: Tint;
   /** Evidence rather than answer: render the body closed. */
@@ -219,6 +222,7 @@ export function Section({
       description={description}
       collapsible={collapsible}
       defaultOpen={defaultOpen}
+      largeTitle={largeTitle}
       className={cn("mt-5", className)}
     >
       {children}

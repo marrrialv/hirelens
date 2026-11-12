@@ -1,39 +1,52 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Columns2, Plus } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { listAnalyses } from "@/lib/db/store";
-import { Button } from "@/components/ui/button";
-import { EmptyState, PageHeader } from "@/components/ui/primitives";
-import { CompareView } from "@/components/analysis/compare-view";
+import { HeroAction, ScreenHero } from "@/components/desk/screen-hero";
+import { CompareBoard } from "@/components/desk/compare-board";
 
 export const metadata: Metadata = { title: "Compare" };
 
 export default async function ComparePage() {
   const user = await requireUser();
-  const analyses = await listAnalyses(user.id);
+  const all = await listAnalyses(user.id);
+
+  /* One tile per job, newest check first — the same job checked twice is
+     not two things to compare. */
+  const seen = new Set<string>();
+  const analyses = [...all]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .filter((a) => {
+      const key = `${a.job.company ?? ""}|${a.job.title}`.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+  const enough = analyses.length >= 2;
 
   return (
-    <div className="container stagger py-6 sm:py-12 lg:py-16">
-      <PageHeader
-        eyebrow="Side by side"
-        title={<>Where is your next hour worth most?</>}
-        description={<>The same seven parts of the score across every job you&rsquo;ve analysed,
-          so your effort goes where it counts.</>}
+    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+      <ScreenHero
+        tint="peach"
+        icon={Columns2}
+        title="Compare your jobs"
+        line={
+          enough
+            ? "Put two or three side by side and see which one your next hour is worth most on, and exactly where they differ."
+            : "Check at least two jobs and this is where you see which one deserves your next hour."
+        }
+        actions={
+          enough ? null : (
+            <HeroAction href="/analyze">
+              <Plus className="size-4" aria-hidden />
+              Check a job
+            </HeroAction>
+          )
+        }
       />
 
-      {analyses.length < 2 ? (
-        <EmptyState
-          title="Not enough to compare yet."
-          description="Analyse at least two jobs and this page will show you which one deserves your next hour, and exactly where they differ."
-          action={
-            <Button asChild>
-              <Link href="/analyze">Analyze a job</Link>
-            </Button>
-          }
-        />
-      ) : (
-        <CompareView analyses={analyses} />
-      )}
+      {enough ? <CompareBoard analyses={analyses} /> : null}
     </div>
   );
 }

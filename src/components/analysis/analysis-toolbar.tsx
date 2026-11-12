@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { ChevronLeft } from "lucide-react";
 import { jobHeading } from "@/lib/types";
+import { TINT, tintFor } from "@/components/desk/tints";
 import { cn } from "@/lib/utils";
 
 /**
@@ -60,38 +61,49 @@ export function AnalysisToolbar({
   const reduced = useReducedMotion();
   const base = `/analysis/${id}`;
 
+  const heading = jobHeading(company, role);
+  const tint = TINT[tintFor(heading.title)];
+
   return (
-    <div className="sticky top-[76px] z-30 sm:top-[80px]">
-      <div className="container">
+    <div className="sticky top-[76px] z-30 sm:top-[84px]">
+      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
         <div
           className={cn(
-            /* No max-width. The toolbar has to share an edge with the report
-               beneath it, and the report now fills the container — a second cap
-               here is what made both of them sit inside the page's own nav. */
-            "nav-glass flex items-center gap-3 bg-surface/92 px-2 py-2",
-            "backdrop-blur-[20px] backdrop-saturate-[1.8]",
+            /* The same glass as the phone's tab bar, and the same width as
+               the screen beneath it, so the two share an edge. */
+            "nav-glass flex items-center gap-2 rounded-[1.75rem] bg-surface/85 p-1.5 shadow-float",
+            "backdrop-blur-[28px] backdrop-saturate-[1.8]",
           )}
         >
           <Link
             href={backHref}
-            aria-label="Back"
+            aria-label="Back to your CV"
             className={cn(
-              "focus-ring grid size-9 shrink-0 place-items-center rounded-full text-ink-muted",
-              "transition-colors duration-[var(--dur-react)] ease-[var(--ease-out)]",
-              "hover:bg-sunken/70 hover:text-ink-strong active:opacity-70",
+              "focus-ring pressable grid size-11 shrink-0 place-items-center rounded-full text-ink-strong",
+              "bg-ink/[0.05] [@media(hover:hover)]:hover:bg-ink/[0.09]",
             )}
           >
-            <ChevronLeft className="size-[18px]" />
+            <ChevronLeft className="size-5" aria-hidden />
           </Link>
 
           {/*
-            The title truncates rather than wrapping. A toolbar that changes
-            height as the job title gets longer is not a toolbar.
+            The job, in its colour: the same initial and tint as its card on
+            the hub, so you can see which job this is without reading. It
+            truncates rather than wrapping — a toolbar that grows taller as
+            the job title gets longer is not a toolbar.
           */}
-          <div className="hidden min-w-0 flex-1 lg:block">
-            <p className="truncate text-caption text-ink-strong">
-              {jobHeading(company, role).title}
-              <span className="text-ink-subtle"> — {jobHeading(company, role).subtitle}</span>
+          <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
+            <span
+              className={cn(
+                "grid size-9 shrink-0 place-items-center rounded-full text-body font-semibold",
+                tint.chip,
+              )}
+            >
+              {heading.title.charAt(0).toUpperCase()}
+            </span>
+            <p className="min-w-0 truncate text-body">
+              <span className="font-semibold text-ink-strong">{heading.title}</span>
+              <span className="text-ink-muted"> · {heading.subtitle}</span>
             </p>
           </div>
 
@@ -118,19 +130,21 @@ export function AnalysisToolbar({
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "focus-ring relative flex min-h-11 items-center justify-center rounded-full px-3.5 text-caption lg:min-h-0 lg:py-1.5",
-                    "transition-colors duration-[var(--dur-react)] ease-[var(--ease-snap)]",
-                    active ? "text-ink-strong" : "text-ink-muted hover:text-ink-strong",
+                    "focus-ring relative flex h-11 items-center justify-center rounded-full px-4 text-caption active:scale-95 sm:text-body",
+                    "transition-[color,transform] duration-150",
+                    active
+                      ? "font-semibold text-on-accent"
+                      : "text-ink-muted [@media(hover:hover)]:hover:text-ink-strong",
                   )}
                 >
                   {active ? (
                     <motion.span
                       layoutId="analysis-view-indicator"
-                      className="absolute inset-0 rounded-full bg-sunken"
+                      className="absolute inset-0 rounded-full bg-accent-fill shadow-float"
                       transition={
                         reduced
                           ? { duration: 0 }
-                          : { type: "spring", stiffness: 480, damping: 40 }
+                          : { type: "spring", duration: 0.42, bounce: 0.24 }
                       }
                     />
                   ) : null}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { DeskBar } from "@/components/desk/desk-bar";
+import { DeskTabs } from "@/components/desk/desk-nav";
 import { RouteTransition } from "@/components/app/route-transition";
 import { requireUser, toPublicUser } from "@/lib/auth/session";
 
@@ -44,11 +45,12 @@ export default async function AppLayout({
       <DeskBar user={toPublicUser(user)} />
       {/* `app-shell` caps every page's container, so the bar and the content
           share one column edge — see globals.css. */}
-      <main id="main" className="app-shell pb-20 pt-[84px] sm:pt-[96px]">
+      <main id="main" className="app-shell pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[84px] sm:pt-[96px] md:pb-20">
         {/* Animates on a real change of screen, never on a filter tick —
             see route-transition. */}
         <RouteTransition>{children}</RouteTransition>
       </main>
+      <DeskTabs />
     </div>
   );
 }

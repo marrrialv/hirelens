@@ -14,9 +14,10 @@ import {
   Plus,
   ScanSearch,
 } from "lucide-react";
-import { ScoreRing } from "@/components/ui/score-ring";
 import type { MatchStrength } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { BlankMarks, JobTile, Marks, Tile, type JobCardData } from "@/components/desk/tile";
+import { RiseWords } from "@/components/desk/screen-hero";
 
 /**
  * The hub: the first screen after sign-in.
@@ -50,168 +51,13 @@ import { cn } from "@/lib/utils";
  * is for and how it is gated.
  */
 
-export interface HubJob {
-  id: string;
-  href: string;
-  name: string;
-  role: string;
-  stage: string;
-  score: number | null;
-  /** One entry per thing the job asks for. Empty when it is not checked yet. */
-  states: MatchStrength[];
-}
+export type HubJob = JobCardData;
 
 export interface HubAction {
   label: string;
   href: string;
   because: string;
   alternatives: { label: string; href: string }[];
-}
-
-const TINTS = [
-  { tile: "bg-tint-sky", ink: "text-tint-sky-ink" },
-  { tile: "bg-tint-peach", ink: "text-tint-peach-ink" },
-  { tile: "bg-tint-lavender", ink: "text-tint-lavender-ink" },
-  { tile: "bg-tint-mint", ink: "text-tint-mint-ink" },
-  { tile: "bg-tint-pink", ink: "text-tint-pink-ink" },
-  { tile: "bg-tint-lime", ink: "text-tint-lime-ink" },
-];
-const tintFor = (name: string) =>
-  TINTS[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % TINTS.length];
-
-const BAR: Record<MatchStrength, string> = {
-  strong: "bg-[hsl(var(--hl-proven))]",
-  partial: "bg-[hsl(var(--hl-once))]",
-  weak: "bg-[hsl(var(--hl-similar))]",
-  "needs-evidence": "bg-[hsl(var(--hl-listed))]",
-  missing: "bg-[hsl(var(--hl-missing))]",
-};
-
-/* ------------------------------------------------------------------ Tile --- */
-
-/**
- * A tile that answers the hand.
- *
- * The lean and the light are two CSS variables written on pointer move;
- * the stylesheet does the rest, and gates both to real pointers and to
- * people who have not asked for less motion.
- *
- * The bars inside a tile are drawn with the Web Animations API rather
- * than a CSS animation, for one reason: their resting state has to be the
- * *finished* state. A CSS entrance holds its first frame while a tab is
- * hidden, and a job card whose marks are frozen at zero width is showing
- * the wrong thing. Here the marks are simply there, and the drawing is
- * something that happens to them — once when the tile scrolls into view,
- * and again each time it is pointed at.
- */
-function Tile({
-  href,
-  className,
-  children,
-  label,
-}: {
-  href: string;
-  className?: string;
-  children: React.ReactNode;
-  label?: string;
-}) {
-  const ref = React.useRef<HTMLAnchorElement>(null);
-
-  const draw = React.useCallback(() => {
-    const el = ref.current;
-    if (!el || document.visibilityState !== "visible") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    el.querySelectorAll<HTMLElement>("[data-bar]").forEach((bar, i) => {
-      bar.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], {
-        duration: 460,
-        delay: i * 38,
-        easing: "cubic-bezier(0.23, 1, 0.32, 1)",
-        fill: "backwards",
-      });
-    });
-  }, []);
-
-  /* Once, when the tile first comes into view. */
-  React.useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          draw();
-          io.disconnect();
-        }
-      },
-      { threshold: 0.35 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [draw]);
-
-  const onMove = (event: React.PointerEvent<HTMLAnchorElement>) => {
-    if (event.pointerType !== "mouse") return;
-    const el = event.currentTarget;
-    const box = el.getBoundingClientRect();
-    const x = (event.clientX - box.left) / box.width;
-    const y = (event.clientY - box.top) / box.height;
-    el.style.setProperty("--mx", `${(x * 100).toFixed(1)}%`);
-    el.style.setProperty("--my", `${(y * 100).toFixed(1)}%`);
-    el.style.setProperty("--ry", `${((x - 0.5) * 7).toFixed(2)}deg`);
-    el.style.setProperty("--rx", `${((0.5 - y) * 7).toFixed(2)}deg`);
-    el.setAttribute("data-tracking", "");
-  };
-
-  const onLeave = (event: React.PointerEvent<HTMLAnchorElement>) => {
-    const el = event.currentTarget;
-    el.removeAttribute("data-tracking");
-    el.style.setProperty("--rx", "0deg");
-    el.style.setProperty("--ry", "0deg");
-  };
-
-  return (
-    <Link
-      ref={ref}
-      href={href}
-      aria-label={label}
-      onPointerMove={onMove}
-      onPointerLeave={onLeave}
-      onPointerEnter={(event) => {
-        if (event.pointerType === "mouse") draw();
-      }}
-      className={cn("hub-tile focus-ring block min-w-0 rounded-3xl", className)}
-    >
-      {children}
-    </Link>
-  );
-}
-
-/* ----------------------------------------------------------- The drawing --- */
-
-/**
- * A job, drawn as the marks it leaves on your CV.
- *
- * One bar per thing the job asks for, in the colour of its verdict: green
- * where a line proves it, yellow where it is only listed, pink where the
- * page has nothing. It is the marked-up CV at thumbnail size, so two jobs
- * can be compared at a glance without a number being read — and opening
- * the tile shows the same marks at full size on the real document.
- */
-function Marks({ states, seed }: { states: MatchStrength[]; seed: string }) {
-  /* Bar lengths vary like lines of text, and the same job always draws the same. */
-  const base = [...seed].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
-  const rows = states.slice(0, 9);
-  return (
-    <div aria-hidden className="flex h-full flex-col justify-center gap-[7px]">
-      {rows.map((state, i) => (
-        <span
-          key={i}
-          data-bar
-          className={cn("block h-[9px] origin-left rounded-full", BAR[state])}
-          style={{ width: `${52 + ((base + i * 37) % 44)}%` }}
-        />
-      ))}
-    </div>
-  );
 }
 
 /* -------------------------------------------------------------- The hub --- */
@@ -255,16 +101,7 @@ export function Hub({
             </p>
             {/* The one large line on the page. Each word rises in turn. */}
             <h1 className="display-lg mt-3 max-w-[18ch] text-balance text-h1 leading-[1.08] text-on-accent">
-              {action.label.split(" ").map((word, i) => (
-                <span
-                  key={i}
-                  className="stack-in inline-block"
-                  style={{ "--stagger-index": i } as React.CSSProperties}
-                >
-                  {word}
-                  {" "}
-                </span>
-              ))}
+              <RiseWords text={action.label} />
             </h1>
             {/* Full white, and the pools of light are kept off the words: at
                 90% over the lighter pool this sentence measured 4.3:1. */}
@@ -288,11 +125,7 @@ export function Hub({
               {cvMarks.length ? (
                 <Marks states={cvMarks} seed="your-cv" />
               ) : (
-                <div aria-hidden className="flex h-full flex-col justify-center gap-[7px]">
-                  {[78, 92, 64, 86, 58, 74].map((w, i) => (
-                    <span key={i} data-bar className="block h-[9px] origin-left rounded-full bg-sunken" style={{ width: `${w}%` }} />
-                  ))}
-                </div>
+                <BlankMarks />
               )}
               <span className="hub-icon absolute bottom-3 right-3 grid size-10 place-items-center rounded-2xl bg-accent-fill text-on-accent shadow-float">
                 <Highlighter className="size-5" aria-hidden />
@@ -425,68 +258,9 @@ function JobsRail({ jobs }: { jobs: HubJob[] }) {
       </div>
 
       <div ref={rail} className="hub-rail stagger -mx-4 mt-3 px-4 sm:-mx-6 sm:px-6">
-        {jobs.map((job) => {
-          const tint = tintFor(job.name);
-          return (
-            <Tile
-              key={job.id}
-              href={job.href}
-              className={cn("w-[236px] p-4 shadow-card sm:w-[264px]", tint.tile)}
-            >
-              <div className={cn("relative z-[2] flex h-full flex-col", tint.ink)}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="hub-icon grid size-9 place-items-center rounded-full bg-surface text-body font-semibold">
-                    {job.name.charAt(0).toUpperCase()}
-                  </span>
-                  <span className="rounded-pill bg-surface/75 px-2.5 py-1 text-caption font-medium">
-                    {job.stage}
-                  </span>
-                </div>
-
-                {/* The job's picture: its marks on your CV. */}
-                <div className="mt-4 h-[132px] rounded-2xl bg-surface px-4 py-3">
-                  {job.states.length ? (
-                    <Marks states={job.states} seed={job.id} />
-                  ) : job.score !== null ? (
-                    /*
-                      A score with no marks behind it: the job was scored
-                      once and only the number was kept. The picture is a
-                      blank page — true to what we hold — rather than the
-                      words "not checked yet" beside a score, which is two
-                      statements that cannot both be right.
-                    */
-                    <div aria-hidden className="flex h-full flex-col justify-center gap-[7px]">
-                      {[72, 88, 60, 80, 54, 76, 64].map((w, i) => (
-                        <span
-                          key={i}
-                          data-bar
-                          className="block h-[9px] origin-left rounded-full bg-sunken"
-                          style={{ width: `${w}%` }}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="grid h-full place-items-center rounded-xl border border-dashed border-line-strong">
-                      <p className="text-caption font-medium text-ink-muted">Not checked yet</p>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-4 flex items-end justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="truncate text-lead font-semibold">{job.name}</h3>
-                    <p className="truncate text-caption opacity-90">{job.role}</p>
-                  </div>
-                  {job.score !== null ? (
-                    <span className="shrink-0 rounded-full bg-surface p-1">
-                      <ScoreRing score={job.score} size={44} />
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-            </Tile>
-          );
-        })}
+        {jobs.map((job) => (
+          <JobTile key={job.id} job={job} className="w-[236px] sm:w-[264px]" />
+        ))}
 
         <Tile
           href="/analyze"

@@ -1,20 +1,36 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { LayoutGrid, Plus } from "lucide-react";
+import { LayoutGrid, Layers, Plus } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
-import { listAnalyses, listApplications, listSimulations } from "@/lib/db/store";
-import { readinessFor } from "@/lib/readiness";
-import { PLAN_LIMITS } from "@/lib/pricing";
-import { Button } from "@/components/ui/button";
-import { Caveat, EmptyState, FilterPill, PageHeader } from "@/components/ui/primitives";
-import { AppCard } from "@/components/ui/app-card";
-import { Briefcase, ChartNoAxesColumn } from "lucide-react";
-import { ApplicationsList } from "@/components/app/applications-list";
-import { PortfolioOverview } from "@/components/app/portfolio-overview";
-import { type Stage } from "@/lib/types";
+import { listAnalyses, listApplications } from "@/lib/db/store";
+import { HeroAction, ScreenHero } from "@/components/desk/screen-hero";
+import { JobsBoard, type BoardJob } from "@/components/desk/jobs-board";
+import { STAGE_LABEL, jobHeading, type Stage } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Applications" };
+export const metadata: Metadata = { title: "Your jobs" };
 
+/*
+ * Filters are groups, not raw stages.
+ *
+ * There are eight stages, and nobody thinks "show me my assessments"; they
+ * think "what am I waiting on" and "what is live". Every stage belongs to
+ * exactly one of these.
+ */
+const GROUPS: { key: string; label: string; stages: Stage[] }[] = [
+  { key: "preparing", label: "Not sent", stages: ["saved", "preparing"] },
+  { key: "waiting", label: "Waiting", stages: ["applied"] },
+  { key: "interviewing", label: "Interviewing", stages: ["assessment", "interview", "final"] },
+  { key: "offers", label: "Offers", stages: ["offer"] },
+  { key: "rejected", label: "Rejected", stages: ["rejected"] },
+];
+
+/**
+ * Your jobs: the tracker, as cards.
+ *
+ * The same card as the job rail on the hub, so a job looks the same
+ * wherever you meet it — its colour, its marks on your CV, its stage and
+ * its score. Opening one goes to its tracking record, where its stage,
+ * notes and timeline live.
+ */
 export default async function ApplicationsPage({
   searchParams,
 }: {
@@ -22,163 +38,72 @@ export default async function ApplicationsPage({
 }) {
   const user = await requireUser();
   const { stage } = await searchParams;
-  const [applications, analyses, simulations] = await Promise.all([
+  const [applications, analyses] = await Promise.all([
     listApplications(user.id),
     listAnalyses(user.id),
-    listSimulations(user.id),
   ]);
   const byId = new Map(analyses.map((a) => [a.id, a]));
-  const plan = PLAN_LIMITS[user.plan];
-  const readiness = new Map(
-    applications.map((a) => [a.id, readinessFor(a, a.analysisId ? (byId.get(a.analysisId) ?? null) : null, simulations, plan)]),
-  );
 
-  /*
-   * Filters are groups, not raw stages.
-   *
-   * There are eight stages, so the filter row was nine chips — one per stage
-   * plus All — and most carried a count of zero or one. That is a state machine
-   * rendered as navigation. Nobody thinks "show me my assessments"; they think
-   * "what am I waiting on" and "what is live".
-   *
-   * The groups below are the four questions someone actually asks of their own
-   * pipeline, and every stage belongs to exactly one of them.
-   */
-  const GROUPS = [
-    { key: "preparing", label: "Not sent", stages: ["saved", "preparing"] },
-    { key: "waiting", label: "Waiting", stages: ["applied"] },
-    { key: "interviewing", label: "Interviewing", stages: ["assessment", "interview", "final"] },
-    { key: "offers", label: "Offers", stages: ["offer"] },
-    { key: "rejected", label: "Rejected", stages: ["rejected"] },
-  ] as const satisfies ReadonlyArray<{
-    key: string;
-    label: string;
-    stages: ReadonlyArray<Stage>;
-  }>;
+  /* One card per job, newest record first — a repeat is never two cards. */
+  const seen = new Set<string>();
+  const jobs: BoardJob[] = [...applications]
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .filter((a) => {
+      const key = `${a.company}|${a.role}`.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((a) => {
+      const analysis = a.analysisId ? byId.get(a.analysisId) : undefined;
+      const heading = jobHeading(a.company, a.role);
+      return {
+        id: a.id,
+        href: `/applications/${a.id}`,
+        name: heading.title,
+        role: heading.subtitle,
+        stage: STAGE_LABEL[a.stage],
+        score: analysis ? analysis.score : a.score,
+        states: analysis ? analysis.skillRows.map((row) => row.match) : [],
+        group: GROUPS.find((g) => g.stages.includes(a.stage))?.key ?? "preparing",
+      };
+    });
 
-  const activeGroup = GROUPS.find((group) => group.key === stage) ?? null;
-  const visible = activeGroup
-    ? applications.filter((application) =>
-        (activeGroup.stages as ReadonlyArray<Stage>).includes(application.stage),
-      )
-    : applications;
+  const open = jobs.filter((j) => j.group !== "rejected").length;
+  const talking = jobs.filter((j) => j.group === "interviewing" || j.group === "offers").length;
 
-  const countFor = (stages: ReadonlyArray<Stage>) =>
-    applications.filter((application) => stages.includes(application.stage)).length;
-
-  // "Active" is everything still in play. A rejection is closed; an offer is
-  // very much still a live decision.
-  const activeCount = applications.filter((a) => a.stage !== "rejected").length;
+  const line = jobs.length
+    ? talking
+      ? `${open} still open. ${talking} ${talking === 1 ? "has" : "have"} reached an interview or further.`
+      : `${open} still open. None has reached an interview yet.`
+    : "Nothing tracked yet. Check a job and it lands here, with its score and where it stands.";
 
   return (
-    <div className="container stagger py-6 sm:py-12 lg:py-16">
-      <PageHeader
-        eyebrow="Your search"
-        title={<>Applications</>}
-        description={
+    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+      <ScreenHero
+        tint="mint"
+        icon={Layers}
+        title="Track your jobs"
+        line={line}
+        actions={
           <>
-            {applications.length
-              ? `${activeCount} active ${activeCount === 1 ? "application" : "applications"}${
-                  applications.length > activeCount
-                    ? `, ${applications.length - activeCount} closed`
-                    : ""
-                }.`
-              : "Everything you analyse is tracked here."}
+            <HeroAction href="/analyze">
+              <Plus className="size-4" aria-hidden />
+              Check a job
+            </HeroAction>
+            <HeroAction href="/applications/board" quiet>
+              <LayoutGrid className="size-4" aria-hidden />
+              Board view
+            </HeroAction>
           </>
-        }
-        action={
-          <div className="flex gap-2">
-            <Button asChild variant="outline">
-              <Link href="/applications/board">
-                <LayoutGrid />
-                Board view
-              </Link>
-            </Button>
-            <Button asChild>
-              <Link href="/analyze">
-                <Plus />
-                Analyze a job
-              </Link>
-            </Button>
-          </div>
         }
       />
 
-      {applications.length === 0 ? (
-        <EmptyState
-          title="No applications yet."
-          description="Check your first job to see how well you match."
-          action={
-            <Button asChild>
-              <Link href="/analyze">Analyze a job</Link>
-            </Button>
-          }
-        />
-      ) : (
-        <div className="space-y-5">
-          {/*
-            The shape of the search, above the list of it.
-
-            A filter row and eleven rows answer "what is in here". Neither
-            answers "where is it stuck" or "was any of it strong" — and the
-            second question is the one that changes what someone does next,
-            because an individual analysis only ever sees itself.
-          */}
-          <AppCard
-            tint="sky"
-            icon={ChartNoAxesColumn}
-            title="The shape of your search"
-            collapsible
-            note="Where everything is, and how it scored"
-          >
-            <PortfolioOverview applications={applications} />
-          </AppCard>
-
-          <AppCard
-            icon={Briefcase}
-            title="Every application"
-            note={`${visible.length} of ${applications.length}`}
-          >
-          <nav className="flex flex-wrap gap-1.5">
-            <FilterPill href="/applications" active={!activeGroup} count={applications.length}>
-              All
-            </FilterPill>
-            {GROUPS.filter((group) => countFor(group.stages)).map((group) => (
-              <FilterPill
-                key={group.key}
-                href={`/applications?stage=${group.key}`}
-                active={activeGroup?.key === group.key}
-                count={countFor(group.stages)}
-              >
-                {group.label}
-              </FilterPill>
-            ))}
-          </nav>
-
-          <div className="mt-5">
-          {visible.length ? (
-            <ApplicationsList applications={visible} readiness={readiness} />
-          ) : (
-            <EmptyState
-              title="Nothing at this stage."
-              description="Move an application here as it progresses, or clear the filter to see everything."
-              action={
-                <Button asChild variant="secondary">
-                  <Link href="/applications">Show all</Link>
-                </Button>
-              }
-            />
-          )}
-          </div>
-          </AppCard>
-
-          <Caveat>
-            Scores describe how competitive an application is against that
-            specific listing. They are not predictions of a hiring decision.
-          </Caveat>
-        </div>
-      )}
+      <JobsBoard
+        jobs={jobs}
+        groups={GROUPS.map(({ key, label }) => ({ key, label }))}
+        initial={stage ?? null}
+      />
     </div>
   );
 }
-
