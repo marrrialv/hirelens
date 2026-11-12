@@ -114,15 +114,6 @@ const APPLICATION_SEEDS: Seed[] = [
     nextAction: "Follow up if no response by Friday",
   },
   {
-    company: "Ramp",
-    role: "Backend Engineer, Ledger",
-    location: "New York, NY",
-    score: 77,
-    stage: "applied",
-    days: 15,
-    nextAction: null,
-  },
-  {
     company: "Datadog",
     role: "Software Engineer, Metrics Pipeline",
     location: "New York, NY",
@@ -267,7 +258,7 @@ export async function buildDemoDatabase(): Promise<JsonDatabase> {
       yearsExperience: "6",
       location: "New York, NY",
       industries: ["Fintech / payments", "Developer tools / platform"],
-      targetCompanies: ["Stripe", "Linear", "Ramp"],
+      targetCompanies: ["Stripe", "Linear"],
     },
     cv: {
       fileName: "alex-morgan-cv.pdf",

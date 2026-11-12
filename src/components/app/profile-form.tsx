@@ -95,7 +95,7 @@ export function ProfileForm({
           id="targetCompanies"
           name="targetCompanies"
           defaultValue={profile?.targetCompanies.join(", ")}
-          placeholder="Stripe, Linear, Ramp"
+          placeholder="Stripe, Linear, Figma"
         />
       </Field>
 
