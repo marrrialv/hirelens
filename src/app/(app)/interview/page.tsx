@@ -1,32 +1,24 @@
 import type { Metadata } from "next";
-import { MessageSquare, Plus } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
-import { listAnalyses, listSimulations } from "@/lib/db/store";
-import { HeroAction, ScreenHero } from "@/components/desk/screen-hero";
-import { PracticeGrid, type PracticeJob } from "@/components/desk/practice-grid";
+import { listAnalyses } from "@/lib/db/store";
+import { PageHeader } from "@/components/shell/page-header";
+import { CoachRoom, type CoachJob } from "@/components/coach/coach";
 import { jobHeading } from "@/lib/types";
-import { relativeTime } from "@/lib/utils";
+import { PLAN_LIMITS } from "@/lib/pricing";
 
-export const metadata: Metadata = { title: "Practise interviews" };
+export const metadata: Metadata = { title: "Interview Coach" };
 
 /**
- * The practice room.
- *
- * One tile per job you have checked. Each opens the interview simulator
- * for that job, with the questions drawn from that job's own ad and your
- * CV — not a generic bank — so the tile says how many there are and how
- * well you did last time.
+ * The Interview Coach. The job it practises for defaults to the one you
+ * checked most recently; "Change" picks another without leaving the page.
  */
-export default async function InterviewIndexPage() {
+export default async function InterviewCoachPage() {
   const user = await requireUser();
-  const [analyses, simulations] = await Promise.all([
-    listAnalyses(user.id),
-    listSimulations(user.id),
-  ]);
+  const analyses = await listAnalyses(user.id);
 
-  /* One tile per job, newest check first. */
+  /* One entry per job, newest check first. */
   const seen = new Set<string>();
-  const jobs: PracticeJob[] = [...analyses]
+  const jobs: CoachJob[] = [...analyses]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .filter((a) => {
       const key = `${a.job.company ?? ""}|${a.job.title}`.toLowerCase();
@@ -35,46 +27,27 @@ export default async function InterviewIndexPage() {
       return true;
     })
     .map((a) => {
-      const sessions = simulations
-        .filter((s) => s.analysisId === a.id)
-        .sort((x, y) => y.startedAt.localeCompare(x.startedAt));
-      const best = sessions
-        .flatMap((s) => s.turns)
-        .reduce((max, turn) => Math.max(max, turn.evaluation.overall), 0);
       const heading = jobHeading(a.job.company, a.job.title);
       return {
         id: a.id,
-        href: `/interview/${a.id}`,
-        name: heading.title,
+        company: heading.title,
         role: heading.subtitle,
+        /* The things the job most insists on: required ones first. */
+        skills: [...a.skillRows]
+          .sort((x, y) => (x.importance === y.importance ? 0 : x.importance === "required" ? -1 : 1))
+          .slice(0, 3)
+          .map((row) => row.skill),
         questions: a.interview.questions.length,
-        best: best > 0 ? best : null,
-        last: sessions[0] ? relativeTime(sessions[0].startedAt) : null,
       };
     });
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
-      <ScreenHero
-        tint="lavender"
-        icon={MessageSquare}
-        title="Practise your interviews"
-        line={
-          jobs.length
-            ? "Pick a job. You get the questions it is most likely to ask, then you answer them out loud and hear how you did."
-            : "Check a job first. The questions come from that job's own ad and your CV, not from a list everyone gets."
-        }
-        actions={
-          jobs.length ? null : (
-            <HeroAction href="/analyze">
-              <Plus className="size-4" aria-hidden />
-              Check a job
-            </HeroAction>
-          )
-        }
+    <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 lg:px-8">
+      <PageHeader
+        title="Interview Coach"
+        line="Practise real interview questions out loud, with feedback on every answer."
       />
-
-      {jobs.length ? <PracticeGrid jobs={jobs} /> : null}
+      <CoachRoom jobs={jobs} canSpeak={PLAN_LIMITS[user.plan].simulator} />
     </div>
   );
 }

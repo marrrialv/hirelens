@@ -65,8 +65,8 @@ export function AnalysisToolbar({
   const tint = TINT[tintFor(heading.title)];
 
   return (
-    <div className="sticky top-[76px] z-30 sm:top-[84px]">
-      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+    <div className="sticky top-3 z-30">
+      <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 lg:px-8">
         <div
           className={cn(
             /* The same glass as the phone's tab bar, and the same width as

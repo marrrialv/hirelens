@@ -1,109 +1,176 @@
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth/session";
-import { listAnalyses, listApplications } from "@/lib/db/store";
+import { listAnalyses, listApplications, listLeads } from "@/lib/db/store";
 import { dashboardAction } from "@/lib/next-action";
-import { STAGE_LABEL, jobHeading, type MatchStrength } from "@/lib/types";
-import { Hub, type HubJob } from "@/components/desk/hub";
+import { triage } from "@/lib/analysis/triage";
+import { jobHeading } from "@/lib/types";
+import {
+  Dashboard,
+  type DashRecent,
+  type DashStat,
+} from "@/components/dashboard/dashboard";
 
-export const metadata: Metadata = { title: "Home" };
+export const metadata: Metadata = { title: "Dashboard" };
+
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+const WEEKS = 8;
+
+/** How many of these existed at the end of each of the last eight weeks. */
+function cumulative(dates: string[], now: number): number[] {
+  const times = dates.map((d) => Date.parse(d)).filter((t) => !Number.isNaN(t));
+  return Array.from({ length: WEEKS }, (_, i) => {
+    const end = now - (WEEKS - 1 - i) * WEEK;
+    return times.filter((t) => t <= end).length;
+  });
+}
+
+function thisMonth(dates: string[], now: Date): number {
+  return dates.filter((d) => {
+    const t = new Date(d);
+    return t.getFullYear() === now.getFullYear() && t.getMonth() === now.getMonth();
+  }).length;
+}
+
+const plus = (n: number) =>
+  n ? `+${n} this month` : "None new this month";
 
 /**
- * Home: the hub.
+ * The dashboard.
  *
- * Three rows of tiles — the next move, your jobs, the tools. Everything a
- * tile shows is read from what the account already holds; nothing on this
- * screen is computed for it alone, which is what keeps its figures the
- * same figures the rest of the product shows.
+ * Every figure is read from the account and is the same figure the rest
+ * of the product shows: the score on the recent check is the score on its
+ * breakdown, the count of applications is the count on the board.
  */
 export default async function HomePage() {
   const user = await requireUser();
-  const [analyses, applications] = await Promise.all([
+  const [analyses, applications, leads] = await Promise.all([
     listAnalyses(user.id),
     listApplications(user.id),
+    listLeads(user.id, ["new", "analysed", "dismissed"]),
   ]);
+  const now = new Date();
+  const ms = now.getTime();
+
+  const byDate = [...analyses].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const latest = byDate[byDate.length - 1];
+
+  /* Sent applications: anything past "saved" and "preparing". */
+  const sent = applications.filter((a) => a.stage !== "saved" && a.stage !== "preparing");
+  const sentDates = sent.map((a) => a.appliedAt ?? a.updatedAt);
+
+  const average = analyses.length
+    ? Math.round(analyses.reduce((sum, a) => sum + a.score, 0) / analyses.length)
+    : 0;
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  const before = analyses.filter((a) => a.createdAt < monthStart);
+  const during = analyses.filter((a) => a.createdAt >= monthStart);
+  const avgOf = (list: typeof analyses) =>
+    Math.round(list.reduce((sum, a) => sum + a.score, 0) / list.length);
+  const avgShift = before.length && during.length ? avgOf(analyses) - avgOf(before) : null;
+
+  const stats: DashStat[] = [
+    {
+      key: "checked",
+      label: "Jobs checked",
+      value: analyses.length,
+      series: cumulative(analyses.map((a) => a.createdAt), ms),
+      trend: plus(thisMonth(analyses.map((a) => a.createdAt), now)),
+      up: thisMonth(analyses.map((a) => a.createdAt), now) > 0,
+      tone: "lavender",
+    },
+    {
+      key: "matches",
+      label: "Job matches",
+      value: leads.length,
+      series: cumulative(leads.map((l) => l.capturedAt), ms),
+      trend: plus(thisMonth(leads.map((l) => l.capturedAt), now)),
+      up: thisMonth(leads.map((l) => l.capturedAt), now) > 0,
+      tone: "mint",
+    },
+    {
+      key: "average",
+      label: "Average match",
+      value: average,
+      suffix: "%",
+      /* The last eight scores in the order they were checked. */
+      series: byDate.slice(-WEEKS).map((a) => a.score),
+      trend:
+        avgShift === null
+          ? analyses.length
+            ? `Across ${analyses.length} ${analyses.length === 1 ? "job" : "jobs"}`
+            : "No jobs checked yet"
+          : avgShift > 0
+            ? `+${avgShift}% this month`
+            : avgShift < 0
+              ? `${avgShift}% this month`
+              : "Level this month",
+      up: avgShift !== null ? avgShift > 0 : null,
+      tone: "peach",
+    },
+    {
+      key: "applications",
+      label: "Applications",
+      value: sent.length,
+      series: cumulative(sentDates, ms),
+      trend: plus(thisMonth(sentDates, now)),
+      up: thisMonth(sentDates, now) > 0,
+      tone: "amber",
+    },
+  ];
+
+  let recent: DashRecent | null = null;
+  if (latest) {
+    const heading = jobHeading(latest.job.company, latest.job.title);
+    const t = triage(latest);
+    const workMode = latest.job.workMode
+      ? { onsite: "On-site", hybrid: "Hybrid", remote: "Remote" }[latest.job.workMode]
+      : null;
+    const insights: DashRecent["insights"] = [
+      ...t.strengths.slice(0, 2).map((s) => ({
+        kind: "good" as const,
+        text: `${s.name}: proven in a job you listed`,
+      })),
+    ];
+    if (t.rewrites[0]) {
+      insights.push({ kind: "warn", text: `Consider rewording how your CV shows ${t.rewrites[0].title}` });
+    } else if (t.gaps[0]) {
+      insights.push({ kind: "warn", text: `Not on your CV yet: ${t.gaps[0].title}` });
+    }
+    recent = {
+      id: latest.id,
+      initial: heading.title.charAt(0).toUpperCase(),
+      title: latest.job.title,
+      /* The location often carries the work mode already: "Austin, TX (Hybrid)". */
+      meta: [
+        latest.job.company,
+        latest.job.location,
+        workMode && !(latest.job.location ?? "").toLowerCase().includes(workMode.toLowerCase())
+          ? workMode
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      score: latest.score,
+      insights,
+    };
+  }
 
   const action = dashboardAction(user, analyses, applications);
-  const byId = new Map(analyses.map((a) => [a.id, a]));
-  const linked = new Set(applications.map((a) => a.analysisId).filter(Boolean));
-
-  /*
-   * One tile per job.
-   *
-   * Checking the same job twice is normal and must not put two identical
-   * cards in the rail — a row of repeats is what made this product look
-   * machine-made once before. The newest record of a job wins.
-   */
-  const seen = new Set<string>();
-  const unique = (company: string | null | undefined, role: string) => {
-    const key = `${company ?? ""}|${role}`.toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  };
-
-  type Ranked = HubJob & { rank: number };
-
-  const tracked: Ranked[] = [...applications]
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .filter((a) => unique(a.company, a.role))
-    .map((a) => {
-      const analysis = a.analysisId ? byId.get(a.analysisId) : undefined;
-      const heading = jobHeading(a.company, a.role);
-      return {
-        id: a.id,
-        href: analysis ? `/cv?lens=${analysis.id}` : `/applications/${a.id}`,
-        name: heading.title,
-        role: heading.subtitle,
-        stage: STAGE_LABEL[a.stage],
-        score: analysis ? analysis.score : a.score,
-        states: analysis ? analysis.skillRows.map((row) => row.match) : [],
-        /* Jobs you can open onto your CV come first, best match first. */
-        rank: analysis ? 1000 + analysis.score : 0,
-      };
-    });
-
-  /* A job that was checked but never saved to the tracker is still a job. */
-  const loose: Ranked[] = analyses
-    .filter((a) => !linked.has(a.id))
-    .filter((a) => unique(a.job.company, a.job.title))
-    .map((a) => {
-      const heading = jobHeading(a.job.company, a.job.title);
-      return {
-        id: a.id,
-        href: `/cv?lens=${a.id}`,
-        name: heading.title,
-        role: heading.subtitle,
-        stage: "Checked",
-        score: a.score,
-        states: a.skillRows.map((row) => row.match),
-        rank: 1000 + a.score,
-      };
-    });
-
-  const jobs: HubJob[] = [...tracked, ...loose]
-    .sort((a, b) => b.rank - a.rank)
-    .slice(0, 14)
-    .map((job) => ({
-      id: job.id,
-      href: job.href,
-      name: job.name,
-      role: job.role,
-      stage: job.stage,
-      score: job.score,
-      states: job.states,
-    }));
-
-  /* The CV tile wears the marks of the job you last checked. */
-  const latest = [...analyses].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-  const cvMarks: MatchStrength[] = latest ? latest.skillRows.map((row) => row.match) : [];
+  const best = analyses.length ? Math.max(...analyses.map((a) => a.score)) : null;
 
   return (
-    <Hub
-      firstName={user.name.split(" ")[0]}
-      action={action}
-      jobs={jobs}
-      cvMarks={cvMarks}
-      cvJobName={latest ? jobHeading(latest.job.company, latest.job.title).title : null}
+    <Dashboard
+      stats={stats}
+      recent={recent}
+      /* One sentence of the reason: the card is a pointer, the reasoning
+         lives where it leads. */
+      next={{
+        title: action.label,
+        line: action.because.split(/(?<=\.)\s/)[0],
+        href: action.href,
+      }}
+      bestScore={best}
+      improveHref={latest ? `/analysis/${latest.id}/cv` : "/profile"}
     />
   );
 }

@@ -77,7 +77,7 @@ export function CompareBoard({ analyses }: { analyses: AnalysisResult[] }) {
 
   return (
     <>
-      <section className="mt-8 sm:mt-10">
+      <section>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 className="text-h3 font-semibold text-ink-strong">Pick two or three jobs</h2>
           <p className="text-caption text-ink-muted">

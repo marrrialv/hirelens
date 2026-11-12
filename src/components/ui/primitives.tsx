@@ -348,7 +348,6 @@ export function SectionHeading({
  * level up in the hierarchy. A page has one of these; a section has the other.
  */
 export function PageHeader({
-  eyebrow,
   title,
   description,
   action,
@@ -395,7 +394,9 @@ export function PageHeader({
           already used for the labels above figures. The eyebrow was the
           one place still doing it differently.
         */}
-        {eyebrow ? <p className="microlabel mb-2.5 text-ink-muted sm:mb-3">{eyebrow}</p> : null}
+        {/* No eyebrow: the mockups (2026-11-12) open every screen with the
+            title alone. The prop is still accepted so callers need not
+            change, and ignored. */}
         {/*
           The iOS large title: 34px, tight, on a phone; the section scale
           from `sm`, tightened a step further.
@@ -406,11 +407,11 @@ export function PageHeader({
           page titles tighter still, which is most of why theirs read as
           set and this one read as default.
         */}
-        <h1 className="display-lg text-balance text-[2.125rem] leading-[1.06] tracking-[-0.024em] text-ink-strong sm:text-section sm:tracking-[-0.028em]">
+        <h1 className="text-balance text-[2rem] font-bold leading-tight tracking-[-0.03em] text-ink-strong sm:text-[2.25rem]">
           {title}
         </h1>
         {description ? (
-          <p className="mt-3 max-w-[46ch] text-body leading-relaxed text-ink-muted sm:text-lead">{description}</p>
+          <p className="mt-1.5 max-w-[60ch] text-body leading-relaxed text-ink-muted">{description}</p>
         ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}

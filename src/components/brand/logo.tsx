@@ -28,20 +28,42 @@ const PATHS = [
 export function LogoMark({
   className,
   title,
+  gradient,
 }: {
   className?: string;
   /** Give it a name when it stands alone; omit beside the wordmark. */
   title?: string;
+  /**
+   * Paint the mark in the app's blue-to-violet instead of one colour. The
+   * signed-in app's palette runs from blue into violet; the mark keeps its
+   * shape and its blue end, and takes the palette's sweep.
+   */
+  gradient?: boolean;
 }) {
+  /*
+   * Each copy gets its own gradient id. They were all "hl-mark-sweep", and a
+   * url(#id) resolves to the first element with that id in the document —
+   * which was inside the sidebar, hidden on a phone, so the phone's mark
+   * painted with a gradient that never renders and vanished.
+   */
+  const id = `hl-mark-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
     <svg
       viewBox="0 0 64 64"
       className={cn("block size-5", className)}
-      fill="currentColor"
+      fill={gradient ? `url(#${id})` : "currentColor"}
       role={title ? "img" : undefined}
       aria-hidden={title ? undefined : true}
     >
       {title ? <title>{title}</title> : null}
+      {gradient ? (
+        <defs>
+          <linearGradient id={id} x1="0" y1="64" x2="64" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#3D5AFE" />
+            <stop offset="1" stopColor="#7C4DFF" />
+          </linearGradient>
+        </defs>
+      ) : null}
       {PATHS.map((d) => (
         <path key={d.slice(0, 12)} d={d} />
       ))}

@@ -190,7 +190,11 @@ export function InterviewSimulator({
       */}
       {!result ? (
         /*
-          The room is dark, in either theme.
+          The room is light now, as in Maria's coach mockup (2026-11-12): a
+          pale lavender stage with a sphere of colour at its centre. What
+          follows explains the dark room it replaced.
+
+          The room was dark, in either theme.
 
           `dark` here is not a preference — it is a scope. Every colour in this
           system comes from a custom property, so putting the class on this
@@ -203,14 +207,14 @@ export function InterviewSimulator({
           the product that is a *place* rather than a document, and it should
           feel like the lights went down.
         */
-        <section className="dark relative overflow-hidden rounded-2xl border border-line bg-canvas px-5 py-10 sm:px-10 sm:py-12">
+        <section className="relative overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_30%_40%,hsl(248_100%_97%),hsl(var(--surface))_70%)] px-5 py-10 sm:px-10 sm:py-12">
           {/* A pool of light behind the sphere, so the room has a centre. */}
           <span
             aria-hidden="true"
             className="pointer-events-none absolute left-1/2 top-1/2 size-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
             style={{
               background:
-                "radial-gradient(circle, hsl(210 40% 70% / 0.10) 0%, transparent 62%)",
+                "radial-gradient(circle, hsl(250 100% 80% / 0.22) 0%, transparent 62%)",
             }}
           />
           {/*

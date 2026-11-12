@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { Columns2, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { listAnalyses } from "@/lib/db/store";
-import { HeroAction, ScreenHero } from "@/components/desk/screen-hero";
+import { HeaderAction, PageHeader } from "@/components/shell/page-header";
 import { CompareBoard } from "@/components/desk/compare-board";
 
 export const metadata: Metadata = { title: "Compare" };
@@ -26,10 +26,8 @@ export default async function ComparePage() {
   const enough = analyses.length >= 2;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
-      <ScreenHero
-        tint="peach"
-        icon={Columns2}
+    <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 lg:px-8">
+      <PageHeader
         title="Compare your jobs"
         line={
           enough
@@ -38,10 +36,10 @@ export default async function ComparePage() {
         }
         actions={
           enough ? null : (
-            <HeroAction href="/analyze">
+            <HeaderAction href="/analyze">
               <Plus className="size-4" aria-hidden />
               Check a job
-            </HeroAction>
+            </HeaderAction>
           )
         }
       />

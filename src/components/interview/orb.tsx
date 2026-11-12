@@ -180,7 +180,8 @@ export function Orb({
         }}
       />
 
-      {/* Body — matte black, and almost featureless on purpose. */}
+      {/* Body — a sphere of light, blue into violet, as in the coach mockup
+          (2026-11-12). It was matte black, an eclipse on a dark stage. */}
       <span
         ref={bodyRef}
         aria-hidden="true"
@@ -189,12 +190,12 @@ export function Orb({
           width: size * 0.86,
           height: size * 0.86,
           background:
-            "radial-gradient(circle at 50% 46%, hsl(220 12% 7%) 0%, hsl(220 14% 4%) 62%, hsl(220 16% 2%) 100%)",
+            "radial-gradient(circle at 34% 30%, hsl(200 100% 88%) 0%, transparent 34%), radial-gradient(circle at 70% 72%, hsl(285 95% 70%) 0%, transparent 52%), radial-gradient(circle at 50% 50%, hsl(236 95% 62%) 0%, hsl(252 90% 60%) 58%, hsl(268 85% 66%) 100%)",
           /*
            * One faint rim-light. Without it the body is a hole punched in the
            * glow rather than an object standing in front of it.
            */
-          boxShadow: `inset 0 0 0 1px hsl(${hue} / 0.14), inset 0 -18px 40px hsl(0 0% 0% / 0.6)`,
+          boxShadow: `inset 0 0 0 1px hsl(${hue} / 0.14), inset 0 -12px 40px hsl(270 90% 40% / 0.35), inset 0 10px 30px hsl(200 100% 92% / 0.5)`,
         }}
       />
 

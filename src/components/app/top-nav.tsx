@@ -372,35 +372,67 @@ function MobileTabs({ pathname }: { pathname: string }) {
 export function UserMenu({
   user,
   signOutAction,
+  variant = "avatar",
 }: {
   user: PublicUser;
   signOutAction: () => Promise<void>;
+  /**
+   * `avatar` is the round mark in a top bar. `sidebar` is the full-width
+   * row at the foot of the sidebar: the mark, the name and a chevron. Same
+   * menu either way.
+   */
+  variant?: "avatar" | "sidebar" | "plain";
 }) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        {/*
-          The avatar stays 28px; the thing you press is 44.
+        {variant === "sidebar" ? (
+          <button
+            className="focus-ring flex w-full min-h-12 items-center gap-3 rounded-xl px-2 text-left transition-colors hover:bg-ink/[0.04]"
+            aria-label="Account menu"
+          >
+            <span className="app-gradient flex size-9 shrink-0 items-center justify-center rounded-full text-caption font-semibold text-on-accent">
+              {initials(user.name)}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink-strong">
+              {user.name}
+            </span>
+            <ChevronDown className="size-4 shrink-0 text-ink-subtle" />
+          </button>
+        ) : variant === "plain" ? (
+          <button
+            className="focus-ring grid size-10 place-items-center rounded-full transition-opacity hover:opacity-85"
+            aria-label="Account menu"
+          >
+            <span className="flex size-9 items-center justify-center rounded-full bg-surface text-caption font-semibold text-ink-strong ring-1 ring-line">
+              {initials(user.name)}
+            </span>
+          </button>
+        ) : (
+          /*
+            The avatar stays 28px; the thing you press is 44.
 
-          Measured on a phone the trigger was 52×32, under the 44pt floor, and
-          it is the only way into settings, the plan and signing out. `min-h`
-          with the mark centred inside grows the target without growing the
-          mark — the bar is 52px tall, so a visibly larger avatar would crowd it.
-        */}
-        <button
-          className="focus-ring -my-2 flex min-h-11 items-center gap-1.5 rounded px-1 transition-opacity hover:opacity-80"
-          aria-label="Account menu"
-        >
-          <span className="flex size-7 items-center justify-center rounded-full bg-dark text-meta font-semibold text-ink-inverted">
-            {initials(user.name)}
-          </span>
-          <ChevronDown className="size-3.5 text-ink-subtle" />
-        </button>
+            Measured on a phone the trigger was 52×32, under the 44pt floor, and
+            it is the only way into settings, the plan and signing out. `min-h`
+            with the mark centred inside grows the target without growing the
+            mark — the bar is 52px tall, so a visibly larger avatar would crowd it.
+          */
+          <button
+            className="focus-ring -my-2 flex min-h-11 items-center gap-1.5 rounded px-1 transition-opacity hover:opacity-80"
+            aria-label="Account menu"
+          >
+            <span className="flex size-7 items-center justify-center rounded-full bg-dark text-meta font-semibold text-ink-inverted">
+              {initials(user.name)}
+            </span>
+            <ChevronDown className="size-3.5 text-ink-subtle" />
+          </button>
+        )}
       </DropdownMenu.Trigger>
 
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          align="end"
+          align={variant === "sidebar" ? "start" : "end"}
+          side={variant === "sidebar" ? "top" : "bottom"}
           sideOffset={8}
           className="z-50 min-w-56 rounded-lg border border-line bg-surface p-1 shadow-pop data-[state=open]:animate-fade-in"
         >

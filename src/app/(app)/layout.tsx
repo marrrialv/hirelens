@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { DeskBar } from "@/components/desk/desk-bar";
-import { DeskTabs } from "@/components/desk/desk-nav";
-import { RouteTransition } from "@/components/app/route-transition";
+import { AppShell } from "@/components/shell/app-shell";
 import { requireUser, toPublicUser } from "@/lib/auth/session";
+import { countWaitingLeads } from "@/lib/db/store";
 
 /**
  * Nothing behind sign-in is ever indexed. robots.txt already disallows these
@@ -15,19 +14,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * The shell for every screen that is not the home.
- *
- * ## What changed
- *
- * This used to mount a sidebar of seven places on a desktop, a pill of five
- * links on a tablet and a five-tab bar on a phone. The app is organised
- * around the reader's CV now — `/cv`, with each job as a lens laid over it
- * — so these screens are details you open *from* the CV, not places with a
- * map of their own.
- *
- * They get the same single bar as the home: the mark goes back to the CV,
- * one button checks a new job, and the account menu holds everything you
- * reach for only now and then. One way of getting around, at every width.
+ * Every signed-in screen sits in the same shell: the sidebar, the bell and
+ * the account, and the bottom tabs on a phone. See `AppShell`.
  */
 export default async function AppLayout({
   children,
@@ -40,17 +28,11 @@ export default async function AppLayout({
   // a target role and a CV.
   if (!user.onboarded) redirect("/onboarding");
 
+  const waiting = await countWaitingLeads(user.id);
+
   return (
-    <div className="min-h-screen">
-      <DeskBar user={toPublicUser(user)} />
-      {/* `app-shell` caps every page's container, so the bar and the content
-          share one column edge — see globals.css. */}
-      <main id="main" className="app-shell pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[84px] sm:pt-[96px] md:pb-20">
-        {/* Animates on a real change of screen, never on a filter tick —
-            see route-transition. */}
-        <RouteTransition>{children}</RouteTransition>
-      </main>
-      <DeskTabs />
-    </div>
+    <AppShell user={toPublicUser(user)} waiting={waiting}>
+      {children}
+    </AppShell>
   );
 }

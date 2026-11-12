@@ -49,9 +49,15 @@ const keyframes = new Set([...css.matchAll(/@keyframes\s+([\w-]+)/g)].map((m) =>
    of them invents dead code: the `animation:` shorthand, the
    `animation-name:` longhand, an inline style object in TSX, and the
    React `animationName` property. */
+/* A declaration can list several animations, comma-separated
+   (`animation: coach-breathe 5.5s …, coach-spin 18s …`). Reading only the
+   first name reported every later one as dead, so every word of every
+   entry is collected; the ones that are not keyframe names ("infinite",
+   "ease-out") simply never match one. */
+const words = (value) => value.match(/[a-zA-Z][\w-]*/g) ?? [];
 const usedFrames = new Set([
-  ...[...css.matchAll(/animation:\s*([\w-]+)/g)].map((m) => m[1]),
-  ...[...css.matchAll(/animation-name:\s*([\w-]+)/g)].map((m) => m[1]),
+  ...[...css.matchAll(/animation:\s*([^;{}]+)/g)].flatMap((m) => words(m[1])),
+  ...[...css.matchAll(/animation-name:\s*([^;{}]+)/g)].flatMap((m) => words(m[1])),
 ]);
 
 /* Every custom property an animation reads, and every one anything sets. */

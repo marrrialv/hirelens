@@ -52,7 +52,7 @@ export default async function AnalysisLayout({
       />
       {/* The width of every other screen the hub opens, so moving between
           them never shifts the page's edges. */}
-      <div className="mx-auto w-full max-w-6xl px-4 pt-5 sm:px-6 sm:pt-6">{children}</div>
+      <div className="mx-auto w-full max-w-[1180px] px-4 pt-5 sm:px-6 sm:pt-6 lg:px-8">{children}</div>
     </div>
   );
 }

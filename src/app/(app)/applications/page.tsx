@@ -1,109 +1,40 @@
 import type { Metadata } from "next";
-import { LayoutGrid, Layers, Plus } from "lucide-react";
+import { Columns2, Plus } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
-import { listAnalyses, listApplications } from "@/lib/db/store";
-import { HeroAction, ScreenHero } from "@/components/desk/screen-hero";
-import { JobsBoard, type BoardJob } from "@/components/desk/jobs-board";
-import { STAGE_LABEL, jobHeading, type Stage } from "@/lib/types";
+import { listApplications } from "@/lib/db/store";
+import { HeaderAction, PageHeader } from "@/components/shell/page-header";
+import { Kanban } from "@/components/applications/kanban";
+import { moveApplicationStage } from "./board/actions";
 
-export const metadata: Metadata = { title: "Your jobs" };
-
-/*
- * Filters are groups, not raw stages.
- *
- * There are eight stages, and nobody thinks "show me my assessments"; they
- * think "what am I waiting on" and "what is live". Every stage belongs to
- * exactly one of these.
- */
-const GROUPS: { key: string; label: string; stages: Stage[] }[] = [
-  { key: "preparing", label: "Not sent", stages: ["saved", "preparing"] },
-  { key: "waiting", label: "Waiting", stages: ["applied"] },
-  { key: "interviewing", label: "Interviewing", stages: ["assessment", "interview", "final"] },
-  { key: "offers", label: "Offers", stages: ["offer"] },
-  { key: "rejected", label: "Rejected", stages: ["rejected"] },
-];
+export const metadata: Metadata = { title: "My Applications" };
 
 /**
- * Your jobs: the tracker, as cards.
- *
- * The same card as the job rail on the hub, so a job looks the same
- * wherever you meet it — its colour, its marks on your CV, its stage and
- * its score. Opening one goes to its tracking record, where its stage,
- * notes and timeline live.
+ * My Applications: every tracked job as a card on a board of stages.
+ * See `Kanban` for how the eight stages fold into five columns.
  */
-export default async function ApplicationsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ stage?: string }>;
-}) {
+export default async function ApplicationsPage() {
   const user = await requireUser();
-  const { stage } = await searchParams;
-  const [applications, analyses] = await Promise.all([
-    listApplications(user.id),
-    listAnalyses(user.id),
-  ]);
-  const byId = new Map(analyses.map((a) => [a.id, a]));
-
-  /* One card per job, newest record first — a repeat is never two cards. */
-  const seen = new Set<string>();
-  const jobs: BoardJob[] = [...applications]
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .filter((a) => {
-      const key = `${a.company}|${a.role}`.toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .map((a) => {
-      const analysis = a.analysisId ? byId.get(a.analysisId) : undefined;
-      const heading = jobHeading(a.company, a.role);
-      return {
-        id: a.id,
-        href: `/applications/${a.id}`,
-        name: heading.title,
-        role: heading.subtitle,
-        stage: STAGE_LABEL[a.stage],
-        score: analysis ? analysis.score : a.score,
-        states: analysis ? analysis.skillRows.map((row) => row.match) : [],
-        group: GROUPS.find((g) => g.stages.includes(a.stage))?.key ?? "preparing",
-      };
-    });
-
-  const open = jobs.filter((j) => j.group !== "rejected").length;
-  const talking = jobs.filter((j) => j.group === "interviewing" || j.group === "offers").length;
-
-  const line = jobs.length
-    ? talking
-      ? `${open} still open. ${talking} ${talking === 1 ? "has" : "have"} reached an interview or further.`
-      : `${open} still open. None has reached an interview yet.`
-    : "Nothing tracked yet. Check a job and it lands here, with its score and where it stands.";
+  const applications = await listApplications(user.id);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
-      <ScreenHero
-        tint="mint"
-        icon={Layers}
-        title="Track your jobs"
-        line={line}
+    <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
+      <PageHeader
+        title="My Applications"
+        line="Track your applications and stay organised."
         actions={
           <>
-            <HeroAction href="/analyze">
+            <HeaderAction href="/compare" quiet>
+              <Columns2 className="size-4" aria-hidden />
+              Compare
+            </HeaderAction>
+            <HeaderAction href="/analyze">
               <Plus className="size-4" aria-hidden />
-              Check a job
-            </HeroAction>
-            <HeroAction href="/applications/board" quiet>
-              <LayoutGrid className="size-4" aria-hidden />
-              Board view
-            </HeroAction>
+              Add application
+            </HeaderAction>
           </>
         }
       />
-
-      <JobsBoard
-        jobs={jobs}
-        groups={GROUPS.map(({ key, label }) => ({ key, label }))}
-        initial={stage ?? null}
-      />
+      <Kanban applications={applications} moveAction={moveApplicationStage} />
     </div>
   );
 }

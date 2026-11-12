@@ -65,7 +65,7 @@ export default async function InboxPage({
     <div className="container stagger max-w-3xl py-6 sm:py-12 lg:py-16">
       <PageHeader
         eyebrow="Found for you"
-        title="Inbox"
+        title="Job Matches"
         description={
           dismissed
             ? "Jobs you said no to. Capturing one again brings it back here."
