@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth/session";
 import { listApplications } from "@/lib/db/store";
 import { HeaderAction, PageHeader } from "@/components/shell/page-header";
 import { Kanban } from "@/components/applications/kanban";
+import { logoFor } from "@/lib/company-logo";
 import { moveApplicationStage } from "./board/actions";
 
 export const metadata: Metadata = { title: "My Applications" };
@@ -34,7 +35,11 @@ export default async function ApplicationsPage() {
           </>
         }
       />
-      <Kanban applications={applications} moveAction={moveApplicationStage} />
+      <Kanban
+        applications={applications}
+        logos={Object.fromEntries(applications.map((a) => [a.id, logoFor(a.company)]))}
+        moveAction={moveApplicationStage}
+      />
     </div>
   );
 }

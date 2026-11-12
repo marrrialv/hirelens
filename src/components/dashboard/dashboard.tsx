@@ -21,6 +21,8 @@ import {
   Zap,
 } from "lucide-react";
 import { AnimatedNumber } from "@/components/motion/animated-number";
+import { CompanyMark } from "@/components/ui/company-logo";
+import type { CompanyLogo } from "@/lib/company-logo";
 import { cn } from "@/lib/utils";
 
 /**
@@ -48,7 +50,9 @@ export interface DashStat {
 
 export interface DashRecent {
   id: string;
-  initial: string;
+  /** The company, for its logo or initial. */
+  company: string;
+  logo: CompanyLogo | null;
   title: string;
   meta: string;
   score: number;
@@ -415,9 +419,7 @@ function RecentAnalysis({ recent }: { recent: DashRecent | null }) {
       {recent ? (
         <>
           <div className="mt-5 flex items-center gap-3.5 rounded-2xl border border-line p-3.5">
-            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent-soft text-lead font-bold text-accent shadow-card">
-              {recent.initial}
-            </span>
+            <CompanyMark name={recent.company} logo={recent.logo} size={48} className="shadow-card" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-body font-semibold text-ink-strong">
                 {recent.title}

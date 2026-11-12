@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
 import { findAnalysis } from "@/lib/db/store";
 import { AnalysisToolbar } from "@/components/analysis/analysis-toolbar";
+import { logoFor } from "@/lib/company-logo";
 
 /**
  * The analysis shell.
@@ -45,6 +46,7 @@ export default async function AnalysisLayout({
       <AnalysisToolbar
         id={analysis.id}
         company={analysis.job.company}
+        logo={logoFor(analysis.job.company)}
         role={analysis.job.title}
         /* Back goes to the CV, still looking through this job — the
            breakdown is a detail of the lens, not a place of its own. */

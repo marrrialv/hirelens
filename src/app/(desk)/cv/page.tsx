@@ -5,6 +5,7 @@ import { listAnalyses, listApplications } from "@/lib/db/store";
 import { buildLens, parseCvBlocks, type Lens } from "@/lib/lens";
 import { BAND_LABEL, STAGE_LABEL, jobHeading } from "@/lib/types";
 import { Desk, type LensChip } from "@/components/desk/desk";
+import { logoFor } from "@/lib/company-logo";
 
 export const metadata: Metadata = { title: "Your CV" };
 
@@ -62,7 +63,13 @@ export default async function CvHome({
 
   const chips: LensChip[] = unique.map((a) => {
     const heading = jobHeading(a.job.company, a.job.title);
-    return { id: a.id, name: heading.title, role: heading.subtitle, score: a.score };
+    return {
+      id: a.id,
+      name: heading.title,
+      role: heading.subtitle,
+      score: a.score,
+      logo: logoFor(a.job.company),
+    };
   });
 
   const application = active
@@ -83,6 +90,7 @@ export default async function CvHome({
               name: jobHeading(active.job.company, active.job.title).title,
               role: jobHeading(active.job.company, active.job.title).subtitle,
               score: active.score,
+              logo: logoFor(active.job.company),
               band: BAND_LABEL[active.band],
               stage: application ? STAGE_LABEL[application.stage] : null,
               /* The marks describe the CV as it was when the job was checked. */

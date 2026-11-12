@@ -9,6 +9,8 @@ import { DIMENSIONS } from "@/lib/scoring/weights";
 import { ScoreRing } from "@/components/ui/score-ring";
 import { Tile, TileButton } from "@/components/desk/tile";
 import { TINT, TINT_ORDER, tintFor, type TintName } from "@/components/desk/tints";
+import { CompanyMark } from "@/components/ui/company-logo";
+import type { CompanyLogo } from "@/lib/company-logo";
 import { cn } from "@/lib/utils";
 
 /**
@@ -49,7 +51,14 @@ function assignTints(chosen: AnalysisResult[]) {
   return map;
 }
 
-export function CompareBoard({ analyses }: { analyses: AnalysisResult[] }) {
+export function CompareBoard({
+  analyses,
+  logos,
+}: {
+  analyses: AnalysisResult[];
+  /** Each analysis's company logo, looked up on the server; null when unknown. */
+  logos: Record<string, CompanyLogo | null>;
+}) {
   const reduced = useReducedMotion();
   const [selected, setSelected] = React.useState<string[]>(() =>
     analyses.slice(0, 2).map((analysis) => analysis.id),
@@ -117,14 +126,12 @@ export function CompareBoard({ analyses }: { analyses: AnalysisResult[] }) {
                     )}
                   >
                     <span className="flex items-center justify-between gap-2">
-                      <span
-                        className={cn(
-                          "hub-icon grid size-9 place-items-center rounded-full text-body font-semibold",
-                          on ? "bg-surface" : tint.chip,
-                        )}
-                      >
-                        {heading.title.charAt(0).toUpperCase()}
-                      </span>
+                      <CompanyMark
+                        name={heading.title}
+                        logo={logos[analysis.id] ?? null}
+                        size={36}
+                        className="hub-icon"
+                      />
                       <span className="grid size-7 place-items-center">
                         <AnimatePresence initial={false}>
                           {on ? (

@@ -6,7 +6,8 @@ import { usePathname } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { ChevronLeft } from "lucide-react";
 import { jobHeading } from "@/lib/types";
-import { TINT, tintFor } from "@/components/desk/tints";
+import { CompanyMark } from "@/components/ui/company-logo";
+import type { CompanyLogo } from "@/lib/company-logo";
 import { cn } from "@/lib/utils";
 
 /**
@@ -50,11 +51,14 @@ export function AnalysisToolbar({
   id,
   company,
   role,
+  logo,
   backHref,
 }: {
   id: string;
   company: string;
   role: string;
+  /** The company's logo, looked up on the server; null when unknown. */
+  logo: CompanyLogo | null;
   backHref: string;
 }) {
   const pathname = usePathname();
@@ -62,7 +66,6 @@ export function AnalysisToolbar({
   const base = `/analysis/${id}`;
 
   const heading = jobHeading(company, role);
-  const tint = TINT[tintFor(heading.title)];
 
   return (
     <div className="sticky top-3 z-30">
@@ -87,20 +90,13 @@ export function AnalysisToolbar({
           </Link>
 
           {/*
-            The job, in its colour: the same initial and tint as its card on
+            The job, by its logo (or its initial, in its colour), as on its card on
             the hub, so you can see which job this is without reading. It
             truncates rather than wrapping — a toolbar that grows taller as
             the job title gets longer is not a toolbar.
           */}
           <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
-            <span
-              className={cn(
-                "grid size-9 shrink-0 place-items-center rounded-full text-body font-semibold",
-                tint.chip,
-              )}
-            >
-              {heading.title.charAt(0).toUpperCase()}
-            </span>
+            <CompanyMark name={heading.title} logo={logo} size={36} />
             <p className="min-w-0 truncate text-body">
               <span className="font-semibold text-ink-strong">{heading.title}</span>
               <span className="text-ink-muted"> · {heading.subtitle}</span>

@@ -6,6 +6,8 @@ import { ArrowRight, Check, Minus, PencilLine, Plus, X } from "lucide-react";
 import { ScoreRing } from "@/components/ui/score-ring";
 import type { CvBlock, Lens, LensMark, LensRequirement, MarkKind } from "@/lib/lens";
 import { MATCH_LABEL, type MatchStrength } from "@/lib/types";
+import { CompanyMark } from "@/components/ui/company-logo";
+import type { CompanyLogo } from "@/lib/company-logo";
 import { cn } from "@/lib/utils";
 
 /**
@@ -38,6 +40,8 @@ export interface LensChip {
   name: string;
   role: string;
   score: number;
+  /** The company's logo, looked up on the server; null when unknown. */
+  logo: CompanyLogo | null;
 }
 
 interface ActiveLens extends LensChip {
@@ -220,15 +224,19 @@ function LensStrip({ chips, activeId }: { chips: LensChip[]; activeId: string | 
                 : "bg-surface/55 text-ink ring-1 ring-ink/[0.05]",
             )}
           >
-            <span
-              aria-hidden
-              className={cn(
-                "grid size-8 place-items-center rounded-full text-caption font-semibold",
-                avatarFor(chip.name),
-              )}
-            >
-              {chip.name.charAt(0).toUpperCase()}
-            </span>
+            {chip.logo ? (
+              <CompanyMark name={chip.name} logo={chip.logo} size={32} className="rounded-full" />
+            ) : (
+              <span
+                aria-hidden
+                className={cn(
+                  "grid size-8 place-items-center rounded-full text-caption font-semibold",
+                  avatarFor(chip.name),
+                )}
+              >
+                {chip.name.charAt(0).toUpperCase()}
+              </span>
+            )}
             <span className="max-w-[11rem] truncate text-body font-semibold">{chip.name}</span>
             <span className="tabular text-caption text-ink-muted">{chip.score}</span>
           </Link>

@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth/session";
 import { listAnalyses } from "@/lib/db/store";
 import { HeaderAction, PageHeader } from "@/components/shell/page-header";
 import { CompareBoard } from "@/components/desk/compare-board";
+import { logoFor } from "@/lib/company-logo";
 
 export const metadata: Metadata = { title: "Compare" };
 
@@ -44,7 +45,12 @@ export default async function ComparePage() {
         }
       />
 
-      {enough ? <CompareBoard analyses={analyses} /> : null}
+      {enough ? (
+        <CompareBoard
+          analyses={analyses}
+          logos={Object.fromEntries(analyses.map((a) => [a.id, logoFor(a.job.company)]))}
+        />
+      ) : null}
     </div>
   );
 }

@@ -28,19 +28,30 @@ import path from "node:path";
 /*
  * Close the browser and every process it started.
  *
- * `edge.kill()` ends only the parent on Windows: the renderers, the GPU
- * and network processes and the crash handler outlive it and keep running.
- * Run after run they piled up — 249 of them once held the machine at 97%
- * CPU and made the dev server take a minute and a half per page. `taskkill
- * /T` takes the whole tree while the parent is still there to walk from.
+ * `edge.kill()` ends only the process we spawned, and on Windows that one
+ * is a launcher: it starts the real browser and exits, so the browser, its
+ * renderers, GPU, network and crash-handler processes are not even in its
+ * tree. Run after run they piled up — 249 of them once held the machine at
+ * 97% CPU and made the dev server take a minute and a half per page.
+ *
+ * Every one of those processes carries the profile folder on its command
+ * line, so they are found by that and closed together.
  */
-const closeBrowser = (child) => {
-  if (!child || child.exitCode !== null) return;
-  if (process.platform === "win32") {
-    spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
-  } else {
-    child.kill();
+const closeBrowser = (child, profile) => {
+  if (process.platform !== "win32") {
+    child?.kill();
+    return;
   }
+  const filter = "Name='msedge.exe' OR Name='chrome.exe'";
+  spawnSync(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      `Get-CimInstance Win32_Process -Filter "${filter}" | Where-Object { $_.CommandLine -like '*${profile}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`,
+    ],
+    { stdio: "ignore" },
+  );
 };
 
 const EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
@@ -231,5 +242,5 @@ try {
   console.error(e.stack);
 } finally {
   try { ws && ws.close(); } catch {}
-  closeBrowser(edge);
+  closeBrowser(edge, PROFILE);
 }

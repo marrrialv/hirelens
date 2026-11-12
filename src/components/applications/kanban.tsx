@@ -7,7 +7,8 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Ellipsis } from "lucide-react";
 import { jobHeading, type Application, type Stage } from "@/lib/types";
-import { TINT, tintFor } from "@/components/desk/tints";
+import { CompanyMark } from "@/components/ui/company-logo";
+import type { CompanyLogo } from "@/lib/company-logo";
 import { useToast } from "@/components/ui/toast";
 import { cn, relativeTime } from "@/lib/utils";
 import type { MoveResult } from "@/app/(app)/applications/board/actions";
@@ -66,9 +67,12 @@ function status(a: Application): { text: string; tone?: "good" | "quiet" } {
 
 export function Kanban({
   applications,
+  logos,
   moveAction,
 }: {
   applications: Application[];
+  /** Each application's company logo, looked up on the server; null when unknown. */
+  logos: Record<string, CompanyLogo | null>;
   moveAction: (id: string, stage: Stage) => Promise<MoveResult>;
 }) {
   const [items, setItems] = React.useState(applications);
@@ -148,7 +152,7 @@ export function Kanban({
         transition={{ ...spring, delay: reduced ? 0 : Math.min(i, 6) * 0.04 }}
         className="min-w-0"
       >
-        <Card application={card} onMove={(c) => move(card.id, c)} />
+        <Card application={card} logo={logos[card.id] ?? null} onMove={(c) => move(card.id, c)} />
       </motion.li>
     ));
 
@@ -223,13 +227,14 @@ export function Kanban({
 
 function Card({
   application,
+  logo,
   onMove,
 }: {
   application: Application;
+  logo: CompanyLogo | null;
   onMove: (column: (typeof COLUMNS)[number]) => void;
 }) {
   const heading = jobHeading(application.company, application.role);
-  const tint = TINT[tintFor(heading.title)];
   const s = status(application);
   const here = columnOf(application.stage);
   const [dragging, setDragging] = React.useState(false);
@@ -249,14 +254,7 @@ function Card({
       )}
     >
       <div className="flex items-start gap-3">
-        <span
-          className={cn(
-            "grid size-9 shrink-0 place-items-center rounded-lg text-body font-bold",
-            tint.chip,
-          )}
-        >
-          {heading.title.charAt(0).toUpperCase()}
-        </span>
+        <CompanyMark name={heading.title} logo={logo} size={36} />
         <div className="min-w-0 flex-1">
           <Link
             href={`/applications/${application.id}`}

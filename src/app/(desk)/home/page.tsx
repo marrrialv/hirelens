@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth/session";
 import { listAnalyses, listApplications, listLeads } from "@/lib/db/store";
 import { dashboardAction } from "@/lib/next-action";
 import { triage } from "@/lib/analysis/triage";
+import { logoFor } from "@/lib/company-logo";
 import { jobHeading } from "@/lib/types";
 import {
   Dashboard,
@@ -138,7 +139,8 @@ export default async function HomePage() {
     }
     recent = {
       id: latest.id,
-      initial: heading.title.charAt(0).toUpperCase(),
+      company: heading.title,
+      logo: logoFor(latest.job.company),
       title: latest.job.title,
       /* The location often carries the work mode already: "Austin, TX (Hybrid)". */
       meta: [
