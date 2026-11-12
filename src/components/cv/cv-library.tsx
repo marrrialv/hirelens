@@ -410,7 +410,7 @@ function DocRow({ doc, jobs }: { doc: LibraryDoc; jobs: LibraryJob[] }) {
           Updated {relativeTime(doc.updatedAt)} · {meta}
         </p>
 
-        <dl className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 sm:gap-x-7">
+        <dl className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
           <div className="flex items-center gap-3">
             {doc.stats.average !== null ? (
               <MatchRing score={doc.stats.average} size={52} label={`Average match ${doc.stats.average} out of 100`} />
@@ -425,12 +425,10 @@ function DocRow({ doc, jobs }: { doc: LibraryDoc; jobs: LibraryJob[] }) {
               match
             </dt>
           </div>
-          <div className="hidden h-10 w-px bg-line sm:block" aria-hidden />
           <div>
             <dd className="text-[1.25rem] font-bold tabular text-ink-strong">{doc.stats.checks}</dd>
             <dt className="whitespace-nowrap text-caption text-ink-muted">{doc.stats.checks === 1 ? "Job checked" : "Jobs checked"}</dt>
           </div>
-          <div className="hidden h-10 w-px bg-line sm:block" aria-hidden />
           <div>
             <dd className="text-[1.25rem] font-bold tabular text-ink-strong">{doc.stats.applications}</dd>
             <dt className="whitespace-nowrap text-caption text-ink-muted">{doc.stats.applications === 1 ? "Application" : "Applications"}</dt>
