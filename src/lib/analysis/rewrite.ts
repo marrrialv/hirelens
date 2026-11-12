@@ -18,11 +18,18 @@ const PLACEHOLDER = /\[[^\]]+\]/g;
  * matched, so the explanation quotes the candidate's own wording rather than a
  * representative example from the same group.
  */
-const WEAK_OPENERS: { re: RegExp; replacement: string; note: string }[] = [
+const WEAK_OPENERS: { re: RegExp; replacement: string; note: string; ask?: string }[] = [
   {
+    /*
+     * These openers hide what the person did, and only they know what it
+     * was. Replacing "helped with" by "Built and maintained" — which this
+     * did until 2026-11-12 — upgrades the claim: someone who helped is not
+     * someone who built. So the verb becomes a question, not an answer.
+     */
     re: /^(worked on|helped with|helped to|assisted with|involved in|participated in)\s+/i,
-    replacement: "Built and maintained ",
+    replacement: "[What you did: built, designed, ran…] ",
     note: "“{opener}” hides your role. A concrete verb tells the reviewer what you actually did.",
+    ask: "the verb for your own part in it — built, designed, ran, tested, led",
   },
   {
     re: /^(responsible for|tasked with|duties included|in charge of)\s+/i,
@@ -69,8 +76,9 @@ function metricFor(bullet: string): { clause: string; needed: string } {
   }
   if (/\bmentor|hire|onboard|team|coach/.test(lower)) {
     return {
-      clause: " across a team of [N engineers]",
-      needed: "how many engineers were involved, and over what period",
+      /* Not "engineers": the same bullet shape comes from every trade. */
+      clause: " across a team of [N people]",
+      needed: "how many people were involved, and over what period",
     };
   }
   if (/\bapi|endpoint|service|request|traffic|pipeline|queue/.test(lower)) {
@@ -81,7 +89,7 @@ function metricFor(bullet: string): { clause: string; needed: string } {
   }
   if (/\buser|customer|merchant|client|account/.test(lower)) {
     return {
-      clause: " for [N users]",
+      clause: ", reaching [how many people]",
       needed: "how many people this reached",
     };
   }
@@ -92,8 +100,16 @@ function metricFor(bullet: string): { clause: string; needed: string } {
   };
 }
 
+/*
+ * Numbers written as words count. "Led a team of fourteen" is quantified;
+ * treating it as unquantified appended "across a team of [N people]" to a
+ * line that already said how many.
+ */
+const NUMBER_WORD =
+  /\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|hundred|hundreds|thousand|thousands|million|millions|dozen|dozens|half)\b/i;
+
 function isQuantified(bullet: string) {
-  return /\b\d/.test(bullet);
+  return /\b\d/.test(bullet) || NUMBER_WORD.test(bullet);
 }
 
 /**
@@ -139,7 +155,9 @@ export function buildRewrites(cv: ParsedCv, job: ParsedJob, limit = 5): CvRewrit
     }
 
     if (!isQuantified(original)) {
-      const { clause, needed } = metricFor(original);
+      const metric = metricFor(original);
+      const clause = metric.clause;
+      const needed = opener?.ask ? `${opener.ask}; and ${metric.needed}` : metric.needed;
       // Append rather than restructure — we are not rewriting their claim,
       // only marking where the proof belongs.
       recommended = `${recommended.replace(/[.\s]+$/, "")}${clause}.`;
@@ -167,7 +185,13 @@ export function buildRewrites(cv: ParsedCv, job: ParsedJob, limit = 5): CvRewrit
       };
     }
 
-    return { original, recommended, why, needsInput: false, inputNeeded: "" };
+    return {
+      original,
+      recommended,
+      why,
+      needsInput: Boolean(opener.ask),
+      inputNeeded: opener.ask ?? "",
+    };
   });
 }
 

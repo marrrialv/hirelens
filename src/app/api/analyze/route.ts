@@ -14,6 +14,7 @@ import { PLAN_LIMITS, planFor } from "@/lib/pricing";
 import type { Application } from "@/lib/types";
 import { consume, retryMessage } from "@/lib/auth/rate-limit";
 import { reportError } from "@/lib/observability";
+import { cvLibraryOf } from "@/lib/cv-library";
 
 export const runtime = "nodejs";
 // Company research and model calls can take a while; give the route room.
@@ -190,6 +191,8 @@ export async function POST(request: Request) {
    */
   const cv = user.cv.parsed;
   const userId = user.id;
+  /* Which library CV this check reads, so My CVs can count it against that CV. */
+  const cvId = cvLibraryOf(user).mainId ?? undefined;
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream<Uint8Array>({
@@ -208,6 +211,7 @@ export async function POST(request: Request) {
           onStage: (event) => send({ type: "stage", ...event }),
         });
 
+        if (cvId) analysis.cvId = cvId;
         await insertAnalysis(analysis);
 
         // Every analysis becomes a tracked application at "saved" — the tracker

@@ -48,9 +48,8 @@ export default async function AnalysisLayout({
         company={analysis.job.company}
         logo={logoFor(analysis.job.company)}
         role={analysis.job.title}
-        /* Back goes to the CV, still looking through this job — the
-           breakdown is a detail of the lens, not a place of its own. */
-        backHref={`/cv?lens=${analysis.id}`}
+        /* Back goes to the tracker, where this job sits among the others. */
+        backHref="/applications"
       />
       {/* The width of every other screen the hub opens, so moving between
           them never shifts the page's edges. */}

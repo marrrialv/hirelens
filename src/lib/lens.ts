@@ -256,6 +256,15 @@ function blockForQuote(blocks: CvBlock[], quote: string): CvBlock | null {
   return inside[0] ?? null;
 }
 
+/**
+ * The id of the block a quote came from, or null — never a guess. For
+ * linking a finding to the line of the CV it is about.
+ */
+export function blockIdForQuote(blocks: CvBlock[], quote: string | null | undefined): number | null {
+  if (!quote) return null;
+  return blockForQuote(blocks, quote)?.id ?? null;
+}
+
 /** Where a skill is named in the skills list, as a character range. */
 function wordInSkills(
   blocks: CvBlock[],

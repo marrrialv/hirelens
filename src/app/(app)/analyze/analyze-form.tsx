@@ -133,7 +133,7 @@ export function AnalyzeForm({ cv, lead }: { cv: ExistingCv; lead?: LeadPrefill }
      * screen of its own. The CV is the home; the job is what you look at
      * it through.
      */
-    router.push(`/cv?lens=${result.analysisId}`);
+    router.push(`/analysis/${result.analysisId}`);
   }
 
   /*

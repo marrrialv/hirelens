@@ -491,6 +491,10 @@ export function parseCv(text: string, fileName: string | null = null): ParsedCv 
     location,
     headline,
     skills: skills.sort((a, b) => b.evidence.length - a.evidence.length),
+    skillLines: sections.skills
+      .map((line) => stripBullet(line).trim())
+      .filter((line) => line.length > 1)
+      .slice(0, 40),
     roles,
     education: parseEducation(sections.education),
     certifications: sections.certifications

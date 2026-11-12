@@ -316,6 +316,23 @@ function detectYears(text: string): { min: number | null; max: number | null } {
   return { min: null, max: null };
 }
 
+/**
+ * Every distinct "N+ years of experience" figure the ad states.
+ *
+ * Ads contradict themselves — "2+ years" in the opening paragraph, "5+ years
+ * of experience" in the requirements — and the score can only use one. More
+ * than one figure here means the reader is told which was used, rather than
+ * the product quietly picking. Only figures attached to experience count:
+ * "founded 10 years ago" is not a requirement.
+ */
+function experienceYearFigures(text: string): number[] {
+  const figures = new Set<number>();
+  const re =
+    /(\d{1,2})\s*\+?\s*(?:years?|yrs?)(?:['’]s)?\s+(?:of\s+)?(?:experience|professional|relevant|hands-on|industry|working|commercial)/gi;
+  for (const match of text.matchAll(re)) figures.add(Number(match[1]));
+  return [...figures].sort((a, b) => a - b);
+}
+
 function detectWorkMode(text: string): ParsedJob["workMode"] {
   if (/\bhybrid\b/i.test(text)) return "hybrid";
   if (/\b(fully remote|remote[- ]first|100% remote|work from anywhere)\b/i.test(text)) return "remote";
@@ -939,6 +956,13 @@ export function parseJob(text: string, sourceUrl: string | null = null): ParsedJ
 
   const years = detectYears(normalised);
   const requirements = buildRequirements(buckets.required, buckets.preferred, normalised);
+
+  const yearFigures = experienceYearFigures(normalised);
+  if (yearFigures.length > 1 && years.min !== null) {
+    warnings.push(
+      `This ad gives more than one figure for experience (${yearFigures.map((n) => `${n}+`).join(" and ")} years). We scored against ${years.min}+, the first it states. Check which one the employer means.`,
+    );
+  }
 
   /*
    * Say so when bullets never reached a section.

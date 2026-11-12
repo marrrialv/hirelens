@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth/session";
 import { updateUser } from "@/lib/db/store";
+import { cvLibraryOf, documentFromCv, nameFromFile, newDocId } from "@/lib/cv-library";
 import {
   ACCEPTED_EXTENSIONS,
   ExtractionError,
@@ -16,6 +17,10 @@ export const runtime = "nodejs";
 const MAX_PASTED_CHARS = 60_000;
 
 export interface CvUploadResponse {
+  /** The library document the upload became. */
+  id: string;
+  /** True when it is now the CV new job checks read. */
+  main: boolean;
   fileName: string;
   uploadedAt: string;
   totalYears: number;
@@ -43,6 +48,14 @@ export async function POST(request: Request) {
   let text: string;
   let fileName: string;
   let warnings: string[] = [];
+  /*
+   * `target: "library"` adds the CV to the library without changing the one
+   * new job checks read (the My CVs page). Anything else — onboarding, the
+   * profile page, the job-check form — replaces the main CV, as it always
+   * has; the CV it replaces now stays in the library instead of vanishing.
+   */
+  let toLibrary = false;
+  let requestedName: string | null = null;
 
   const contentType = request.headers.get("content-type") ?? "";
 
@@ -50,7 +63,11 @@ export async function POST(request: Request) {
     // Paste-as-text path — the fallback whenever a file cannot be read.
     const body = (await request.json().catch(() => null)) as {
       text?: unknown;
+      target?: unknown;
+      name?: unknown;
     } | null;
+    toLibrary = body?.target === "library";
+    requestedName = typeof body?.name === "string" ? body.name.trim().slice(0, 80) || null : null;
 
     if (typeof body?.text !== "string" || body.text.trim().length < 200) {
       return badRequest(
@@ -71,6 +88,9 @@ export async function POST(request: Request) {
   } else {
     const formData = await request.formData().catch(() => null);
     const file = formData?.get("file");
+    toLibrary = formData?.get("target") === "library";
+    const named = formData?.get("name");
+    requestedName = typeof named === "string" ? named.trim().slice(0, 80) || null : null;
 
     if (!(file instanceof File)) {
       return badRequest("No file was received.", "Choose a file and try again.");
@@ -117,11 +137,26 @@ export async function POST(request: Request) {
   }
 
   const uploadedAt = new Date().toISOString();
-  await updateUser(user.id, {
-    cv: { fileName, uploadedAt, text, parsed },
-  });
+  const stored = { fileName, uploadedAt, text, parsed };
+  /* Read before writing, so the CV being replaced is already in it. */
+  const library = cvLibraryOf(user);
+  const same = library.documents.find((doc) => doc.text === text);
+  const doc =
+    same ??
+    documentFromCv(stored, { id: newDocId(), name: requestedName ?? nameFromFile(fileName) });
+  const documents = same ? library.documents : [doc, ...library.documents];
+  /* The first CV an account has is always the main one. */
+  const main = !toLibrary || !user.cv;
+  await updateUser(
+    user.id,
+    main
+      ? { cv: stored, cvLibrary: { mainId: doc.id, documents } }
+      : { cvLibrary: { ...library, documents } },
+  );
 
   const response: CvUploadResponse = {
+    id: doc.id,
+    main,
     fileName,
     uploadedAt,
     totalYears: parsed.totalYears,

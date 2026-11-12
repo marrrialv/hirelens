@@ -201,6 +201,70 @@ export function Desk({
   );
 }
 
+/**
+ * The marked-up CV on its own: the page with its highlights and notes,
+ * without the lens strip, the opening sentence or the requirements list.
+ *
+ * Other parts of the page open a line here by dispatching
+ * `hl:reveal-block` with the block's id: the line's note opens and the page
+ * scrolls to it. That is how a finding links to the passage it is about.
+ */
+export function MarkedCv({ lens, jobName }: { lens: Lens; jobName: string }) {
+  const [open, setOpen] = React.useState<Open>(null);
+
+  const order = React.useMemo(() => {
+    const sorted = [...lens.marks]
+      .filter((m) => m.kind !== "rewrite")
+      .sort((a, b) => a.blockId - b.blockId || (a.range?.[0] ?? 0) - (b.range?.[0] ?? 0));
+    return new Map(sorted.map((m, i) => [m.id, i]));
+  }, [lens.marks]);
+
+  const marksByBlock = React.useMemo(() => {
+    const map = new Map<number, LensMark[]>();
+    for (const mark of lens.marks) map.set(mark.blockId, [...(map.get(mark.blockId) ?? []), mark]);
+    return map;
+  }, [lens.marks]);
+
+  React.useEffect(() => {
+    const onReveal = (event: Event) => {
+      const blockId = (event as CustomEvent<number>).detail;
+      if (typeof blockId !== "number") return;
+      setOpen({ blockId, markId: null });
+      requestAnimationFrame(() => {
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const el = document.getElementById(`cv-block-${blockId}`);
+        el?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+        el?.animate(
+          [{ backgroundColor: "hsl(var(--accent-soft))" }, { backgroundColor: "transparent" }],
+          { duration: 1600, easing: "ease-out" },
+        );
+      });
+    };
+    window.addEventListener("hl:reveal-block", onReveal);
+    return () => window.removeEventListener("hl:reveal-block", onReveal);
+  }, []);
+
+  return (
+    <article aria-label="Your CV, marked up" className="hl-sweep panel min-w-0 px-5 pb-8 pt-7 sm:px-10 sm:pb-11 sm:pt-10">
+      {lens.blocks.map((block) => (
+        <Block
+          key={block.id}
+          block={block}
+          marks={marksByBlock.get(block.id) ?? []}
+          order={order}
+          open={open}
+          jobName={jobName}
+          onToggle={(next) =>
+            setOpen((current) =>
+              current && current.blockId === next.blockId && current.markId === next.markId ? null : next,
+            )
+          }
+        />
+      ))}
+    </article>
+  );
+}
+
 /* ------------------------------------------------------------ The lenses --- */
 
 function LensStrip({ chips, activeId }: { chips: LensChip[]; activeId: string | null }) {

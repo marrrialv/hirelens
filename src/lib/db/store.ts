@@ -168,8 +168,17 @@ function newId(prefix: string): string {
  *    44-71 words in one breath. One idea per sentence now; no numbers move.
  * 24: the verdict sentences, which described the situation instead of
  *    saying what to do. No numbers move.
+ * 25: CV rewrites stopped upgrading claims. "Helped with X" was rewritten
+ *    as "Built and maintained X", which says more than the person did; the
+ *    verb is now a question only they can answer. No numbers move.
+ * 26: the skills section is read as written. Skills outside the taxonomy —
+ *    most non-technical ones, "SEO", "Vendor management" — were dropped,
+ *    so a skill the CV lists was reported as not in the CV at all. They now
+ *    read as listed, not shown. Scores move for CVs that list such skills.
+ *    Rewrite templates stopped assuming every team is engineers, and treat
+ *    numbers written as words as numbers.
  */
-export const SCHEMA_VERSION = 24;
+export const SCHEMA_VERSION = 26;
 
 /* ----------------------------------------------------- Backend selection --- */
 
@@ -267,6 +276,13 @@ async function rebuild(analysis: AnalysisResult): Promise<AnalysisResult> {
 
   const { runAnalysis } = await import("@/lib/analysis/run");
   const { parseCv } = await import("@/lib/parsing/cv-parser");
+  const { cvLibraryOf } = await import("@/lib/cv-library");
+
+  /* Rebuild against the CV the check read — not whichever CV is main now. */
+  const source =
+    (analysis.cvId && cvLibraryOf(user).documents.find((doc) => doc.id === analysis.cvId)) || null;
+  const cvText = source?.text ?? user.cv.text;
+  const cvFile = source?.fileName ?? user.cv.fileName;
 
   /*
    * Re-parse the CV first.
@@ -276,9 +292,9 @@ async function rebuild(analysis: AnalysisResult): Promise<AnalysisResult> {
    * role bullets stay at whatever the parser produced that day. The raw text is
    * kept precisely so this is possible.
    */
-  let parsed = user.cv.parsed;
+  let parsed = source?.parsed ?? user.cv.parsed;
   try {
-    parsed = parseCv(user.cv.text, user.cv.fileName);
+    parsed = parseCv(cvText, cvFile);
   } catch (error) {
     console.warn(`[hirelens] could not re-parse CV for ${user.id}:`, error);
   }
@@ -295,6 +311,7 @@ async function rebuild(analysis: AnalysisResult): Promise<AnalysisResult> {
     })),
     createdAt: analysis.createdAt,
     schemaVersion: SCHEMA_VERSION,
+    ...(analysis.cvId ? { cvId: analysis.cvId } : {}),
   };
 
   await backend().replaceAnalysis(rebuilt, SCHEMA_VERSION);

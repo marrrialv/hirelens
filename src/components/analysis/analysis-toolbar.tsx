@@ -4,7 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import { ChevronLeft } from "lucide-react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { ChevronLeft, Ellipsis } from "lucide-react";
 import { jobHeading } from "@/lib/types";
 import { CompanyMark } from "@/components/ui/company-logo";
 import type { CompanyLogo } from "@/lib/company-logo";
@@ -41,11 +42,30 @@ import { cn } from "@/lib/utils";
  */
 
 const VIEWS = [
-  { segment: "", label: "Overview" },
-  { segment: "cv", label: "CV" },
+  { segment: "", label: "Analysis" },
+  { segment: "cv", label: "Rewrites" },
   { segment: "interview", label: "Interview" },
   { segment: "company", label: "Company" },
 ];
+
+/*
+ * On the analysis itself the bar navigates the page, not the site: the four
+ * parts of the analysis, with the pill following whichever one you are
+ * reading. The interview and company views are one tap away under "More",
+ * and in the next steps at the foot of the page.
+ */
+const SECTIONS = [
+  { id: "overview", label: "Overview" },
+  { id: "improve", label: "Improve CV" },
+  { id: "requirements", label: "Requirements" },
+  { id: "full-cv", label: "Full CV" },
+];
+
+const MORE_LABEL: Record<string, string> = {
+  cv: "All line rewrites",
+  interview: "Interview preparation",
+  company: "About the company",
+};
 
 export function AnalysisToolbar({
   id,
@@ -64,37 +84,67 @@ export function AnalysisToolbar({
   const pathname = usePathname();
   const reduced = useReducedMotion();
   const base = `/analysis/${id}`;
+  const onMain = pathname === base;
+  const [section, setSection] = React.useState("overview");
 
   const heading = jobHeading(company, role);
+  const spring = reduced
+    ? { duration: 0 }
+    : ({ type: "spring", duration: 0.42, bounce: 0.24 } as const);
+
+  /* The section crossing the middle of the screen is the one being read. */
+  React.useEffect(() => {
+    if (!onMain || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((entry) => entry.isIntersecting);
+        if (visible[0]) setSection(visible[0].target.id);
+      },
+      { rootMargin: "-40% 0px -55% 0px" },
+    );
+    for (const item of SECTIONS) {
+      const el = document.getElementById(item.id);
+      if (el) io.observe(el);
+    }
+    return () => io.disconnect();
+  }, [onMain]);
+
+  const tab = (on: boolean) =>
+    cn(
+      "focus-ring relative flex h-11 items-center justify-center whitespace-nowrap rounded-full px-2 text-[0.75rem] active:scale-95 sm:px-4 sm:text-body",
+      "transition-[color,transform] duration-150",
+      on ? "font-semibold text-on-accent" : "text-ink-muted [@media(hover:hover)]:hover:text-ink-strong",
+    );
+
+  const pill = (
+    <motion.span
+      layoutId="analysis-view-indicator"
+      className="app-gradient absolute inset-0 rounded-full shadow-float"
+      transition={spring}
+    />
+  );
 
   return (
     <div className="sticky top-3 z-30">
       <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 lg:px-8">
         <div
           className={cn(
-            /* The same glass as the phone's tab bar, and the same width as
-               the screen beneath it, so the two share an edge. */
             "nav-glass flex items-center gap-2 rounded-[1.75rem] bg-surface/85 p-1.5 shadow-float",
             "backdrop-blur-[28px] backdrop-saturate-[1.8]",
           )}
         >
           <Link
             href={backHref}
-            aria-label="Back to your CV"
+            aria-label="Back to your applications"
             className={cn(
-              "focus-ring pressable grid size-11 shrink-0 place-items-center rounded-full text-ink-strong",
+              "focus-ring pressable size-11 shrink-0 place-items-center rounded-full text-ink-strong",
               "bg-ink/[0.05] [@media(hover:hover)]:hover:bg-ink/[0.09]",
+              onMain ? "hidden sm:grid" : "grid",
             )}
           >
             <ChevronLeft className="size-5" aria-hidden />
           </Link>
 
-          {/*
-            The job, by its logo (or its initial, in its colour), as on its card on
-            the hub, so you can see which job this is without reading. It
-            truncates rather than wrapping — a toolbar that grows taller as
-            the job title gets longer is not a toolbar.
-          */}
           <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
             <CompanyMark name={heading.title} logo={logo} size={36} />
             <p className="min-w-0 truncate text-body">
@@ -103,52 +153,89 @@ export function AnalysisToolbar({
             </p>
           </div>
 
-          {/*
-            Four tabs that fit, rather than four tabs that scroll.
+          {onMain ? (
+            <nav
+              aria-label="Sections"
+              className="grid w-full grid-cols-4 items-center gap-0.5 lg:flex lg:w-auto lg:flex-initial"
+            >
+              {SECTIONS.map((item) => {
+                const on = section === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    aria-current={on ? "location" : undefined}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                      document
+                        .getElementById(item.id)
+                        ?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+                      history.replaceState(null, "", `#${item.id}`);
+                      setSection(item.id);
+                    }}
+                    className={tab(on)}
+                  >
+                    {on ? pill : null}
+                    <span className="relative">{item.label}</span>
+                  </a>
+                );
+              })}
+            </nav>
+          ) : (
+            <nav
+              aria-label="Views"
+              className="grid w-full grid-cols-4 items-center gap-0.5 lg:flex lg:w-auto lg:flex-initial"
+            >
+              {VIEWS.map((view) => {
+                const href = view.segment ? `${base}/${view.segment}` : base;
+                const active = pathname === href;
+                return (
+                  <Link
+                    key={view.segment}
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    className={tab(active)}
+                  >
+                    {active ? pill : null}
+                    <span className="relative">{view.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
 
-            `overflow-x-auto` with `shrink-0` pills measured 330px inside a
-            261px strip on a phone: "Company" was off the right edge, behind a
-            scroller with no affordance, on the screen where a reader is being
-            asked to move between four views of their result. Below `lg` the
-            row is now a four-column grid — every view visible, each pill an
-            equal share of the width, and the targets 44px tall instead of 32.
-
-            The desktop row is unchanged: `lg:flex` restores the auto-width
-            pills beside the job title.
-          */}
-          <nav className="grid w-full grid-cols-4 items-center gap-0.5 lg:flex lg:w-auto lg:flex-initial">
-            {VIEWS.map((view) => {
-              const href = view.segment ? `${base}/${view.segment}` : base;
-              const active = pathname === href;
-              return (
-                <Link
-                  key={view.segment}
-                  href={href}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "focus-ring relative flex h-11 items-center justify-center rounded-full px-4 text-caption active:scale-95 sm:text-body",
-                    "transition-[color,transform] duration-150",
-                    active
-                      ? "font-semibold text-on-accent"
-                      : "text-ink-muted [@media(hover:hover)]:hover:text-ink-strong",
-                  )}
+          {onMain ? (
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <button
+                  type="button"
+                  aria-label="More views of this job"
+                  className="focus-ring hidden size-11 shrink-0 place-items-center rounded-full text-ink-muted hover:bg-ink/[0.05] hover:text-ink-strong sm:grid"
                 >
-                  {active ? (
-                    <motion.span
-                      layoutId="analysis-view-indicator"
-                      className="absolute inset-0 rounded-full bg-accent-fill shadow-float"
-                      transition={
-                        reduced
-                          ? { duration: 0 }
-                          : { type: "spring", duration: 0.42, bounce: 0.24 }
-                      }
-                    />
-                  ) : null}
-                  <span className="relative">{view.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
+                  <Ellipsis className="size-5" aria-hidden />
+                </button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                  align="end"
+                  sideOffset={8}
+                  className="z-50 min-w-52 rounded-xl border border-line bg-surface p-1 shadow-pop data-[state=open]:animate-fade-in"
+                >
+                  {VIEWS.slice(1).map((view) => (
+                    <DropdownMenu.Item key={view.segment} asChild>
+                      <Link
+                        href={`${base}/${view.segment}`}
+                        className="flex cursor-pointer items-center rounded-lg px-3 py-2 text-caption text-ink outline-none data-[highlighted]:bg-accent-soft data-[highlighted]:text-ink-strong"
+                      >
+                        {MORE_LABEL[view.segment]}
+                      </Link>
+                    </DropdownMenu.Item>
+                  ))}
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          ) : null}
         </div>
       </div>
     </div>

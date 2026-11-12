@@ -143,6 +143,15 @@ export interface ParsedCv {
   location: string | null;
   headline: string | null;
   skills: CvSkill[];
+  /**
+   * The skills section as written, one line each. `skills` holds only what
+   * the taxonomy recognises, which is mostly technology; a marketer's "SEO,
+   * HubSpot, Content strategy" was dropped entirely, so the matcher could not
+   * see it and reported listed skills as "not in your CV". Kept raw so a
+   * listed skill can be told apart from an absent one. Optional: CVs parsed
+   * before it existed are re-parsed on the next schema rebuild.
+   */
+  skillLines?: string[];
   roles: CvRole[];
   education: CvEducation[];
   certifications: string[];
@@ -672,6 +681,11 @@ export interface AnalysisResult {
   company: CompanyIntel;
   interview: InterviewPrep;
   cvSuggestions: CvRewrite[];
+  /**
+   * The library document this check read. Absent on checks made before the
+   * library existed; those are attributed by `cvSnapshot.fileName`.
+   */
+  cvId?: string;
 }
 
 export interface CvRewrite {
@@ -751,6 +765,37 @@ export interface StoredCv {
 }
 
 /**
+ * One CV in the person's library.
+ *
+ * `User.cv` is still the CV every new job check reads — the "main" one. The
+ * library holds every CV the person keeps: the main one, other general CVs,
+ * and versions tailored to one job. Making a different CV main copies its
+ * text into `User.cv`; nothing that reads `User.cv` had to change.
+ */
+export interface CvDocument {
+  id: string;
+  name: string;
+  /** A general CV, or one rewritten for a single job. */
+  kind: "master" | "tailored";
+  archived: boolean;
+  fileName: string;
+  createdAt: string;
+  updatedAt: string;
+  text: string;
+  parsed: ParsedCv;
+  /** For a tailored version: the job it was written for. */
+  tailoredFor: { analysisId: string; company: string; role: string } | null;
+  /** For a tailored version or a copy: the CV it was made from. */
+  sourceId: string | null;
+}
+
+export interface CvLibrary {
+  /** The document `User.cv` mirrors. */
+  mainId: string | null;
+  documents: CvDocument[];
+}
+
+/**
  * The three plans. Free is the way in, Plus is a monthly allowance, Pro is
  * everything. What each one unlocks is stated once, in `PLAN_LIMITS`
  * (lib/pricing.ts), and every gate reads it from there.
@@ -779,6 +824,12 @@ export interface User {
    * analysis reads.
    */
   linkedin: LinkedInProfile | null;
+  /**
+   * Every CV the person keeps. Absent on accounts created before the
+   * library existed; `cvLibraryOf()` derives it from `cv` until the first
+   * write stores it.
+   */
+  cvLibrary?: CvLibrary | null;
 }
 
 export interface PublicUser {

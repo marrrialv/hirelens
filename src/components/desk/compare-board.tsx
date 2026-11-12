@@ -259,7 +259,7 @@ function Verdict({ analyses }: { analyses: AnalysisResult[] }) {
 
   return (
     <Tile
-      href={`/cv?lens=${best.analysis.id}`}
+      href={`/analysis/${best.analysis.id}#improve`}
       className="bg-accent-fill p-6 text-on-accent shadow-float sm:p-8"
     >
       <span

@@ -43,8 +43,14 @@ create table if not exists users (
   --
   -- Added after the table shipped, so on an existing database:
   --   alter table users add column if not exists linkedin jsonb;
-  linkedin       jsonb
+  linkedin       jsonb,
+  -- Every CV the person keeps: { mainId, documents[] }. `cv` above stays the
+  -- one new job checks read. Added after the table shipped; the alter below
+  -- brings an existing database up to date when `npm run db:migrate` runs.
+  cv_library     jsonb
 );
+
+alter table users add column if not exists cv_library jsonb;
 
 create table if not exists analyses (
   id             text primary key,

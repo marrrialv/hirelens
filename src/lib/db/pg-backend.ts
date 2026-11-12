@@ -96,6 +96,7 @@ interface UserRow {
   profile: User["profile"];
   cv: User["cv"];
   linkedin: User["linkedin"];
+  cv_library: User["cvLibrary"];
 }
 
 /**
@@ -116,10 +117,11 @@ function toUser(row: UserRow): User {
     profile: row.profile ?? null,
     cv: row.cv ?? null,
     linkedin: row.linkedin ?? null,
+    cvLibrary: row.cv_library ?? null,
   };
 }
 
-const USER_COLUMNS = `id, email, name, password_hash, provider, created_at, onboarded, plan, profile, cv, linkedin`;
+const USER_COLUMNS = `id, email, name, password_hash, provider, created_at, onboarded, plan, profile, cv, linkedin, cv_library`;
 
 /* --------------------------------------------- Integration row shapes --- */
 
@@ -356,8 +358,8 @@ export const postgresBackend: StorageBackend = {
 
   async insertUser(user) {
     await query(
-      `insert into users (id, email, name, password_hash, provider, created_at, onboarded, plan, profile, cv, linkedin)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      `insert into users (id, email, name, password_hash, provider, created_at, onboarded, plan, profile, cv, linkedin, cv_library)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
       [
         user.id,
         user.email.trim().toLowerCase(),
@@ -370,6 +372,7 @@ export const postgresBackend: StorageBackend = {
         user.profile ?? null,
         user.cv ?? null,
         user.linkedin ?? null,
+        user.cvLibrary ?? null,
       ],
     );
     return user;
@@ -396,6 +399,7 @@ export const postgresBackend: StorageBackend = {
     if ("profile" in patch) columns.profile = patch.profile ?? null;
     if ("cv" in patch) columns.cv = patch.cv ?? null;
     if ("linkedin" in patch) columns.linkedin = patch.linkedin ?? null;
+    if ("cvLibrary" in patch) columns.cv_library = patch.cvLibrary ?? null;
 
     const keys = Object.keys(columns);
     if (!keys.length) return this.findUserById(id);

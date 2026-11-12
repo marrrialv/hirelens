@@ -213,6 +213,16 @@ function searchableLines(cv: ParsedCv): SearchUnit[] {
   for (const skill of cv.skills) {
     for (const line of skill.evidence) lines.push({ line, inRole: false });
   }
+  /*
+   * The skills section as written. A line here can only ever make a
+   * requirement "listed, not shown" — it is never in a role — which is
+   * exactly the distinction a skills list deserves. Lines the taxonomy
+   * already carried are not added twice.
+   */
+  const seenLines = new Set(lines.map((entry) => entry.line));
+  for (const line of cv.skillLines ?? []) {
+    if (!seenLines.has(line)) lines.push({ line, inRole: false });
+  }
   for (const entry of cv.education) {
     lines.push({
       line: `${entry.credential} ${entry.institution}`,
@@ -375,6 +385,36 @@ function classifyPhraseMatch(requirement: JobRequirement, cv: ParsedCv): MatchRe
       proof: [],
       related: cite(cv, best, groups).slice(0, 1),
     };
+  }
+
+  /*
+   * A named tool inside a sentence.
+   *
+   * "Experience running campaigns in HubSpot" asks for three words, and a CV
+   * whose skills list reads "HubSpot" carries one — so it was reported as not
+   * in the CV, beside the skills line that names it. The tool is the part a
+   * skills list can answer. When the ad names a product (a capitalised word
+   * that is not the sentence's first) and the skills section names the same
+   * product, the honest reading is "listed, not shown": it is there, and no
+   * role shows it in use. It never becomes a match from this alone.
+   */
+  const named = requirement.label
+    .split(/[\s,()/]+/)
+    .slice(1)
+    .filter((word) => /^[A-Z][A-Za-z0-9+#.]*[A-Z0-9+#.][A-Za-z0-9+#.]*$|^[A-Z][a-z]{2,}[A-Z]/.test(word) || /^[A-Z][a-z]{3,}$/.test(word))
+    .map((word) => word.toLowerCase().replace(/[.]+$/, ""));
+  if (named.length) {
+    const listed = (cv.skillLines ?? []).find((line) =>
+      named.some((name) => line.toLowerCase().split(/[\s,;|/()•·]+/).includes(name)),
+    );
+    if (listed) {
+      return {
+        strength: "needs-evidence",
+        evidence: "Named in your skills list, but not shown in any role",
+        proof: [],
+        related: [cvRef(cv, listed)],
+      };
+    }
   }
 
   return { strength: "missing", evidence: "Not in your CV", proof: [], related: [] };
