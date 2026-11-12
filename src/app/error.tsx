@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { MinimalHeader } from "@/components/marketing/chrome";
+import { Door } from "@/components/shell/door";
 
 /**
  * The error boundary.
@@ -31,15 +31,12 @@ export default function AppError({
   }, [error]);
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <MinimalHeader />
-
-      <main id="main" className="container flex flex-1 items-center pb-20 pt-28">
-        <div className="max-w-lg">
-          <h1 className="display text-section text-ink-strong">
+    <Door className="items-center pb-20 pt-10">
+        <div className="app-card max-w-xl p-8 sm:p-10">
+          <h1 className="text-[2rem] font-bold leading-tight tracking-[-0.03em] text-ink-strong">
             Something broke on our side.
           </h1>
-          <p className="mt-4 text-lead leading-relaxed text-ink-muted">
+          <p className="mt-3 text-body leading-relaxed text-ink-muted">
             Your CV and your analyses are safe — nothing was lost. This screen
             failed to build, which is usually temporary.
           </p>
@@ -57,7 +54,6 @@ export default function AppError({
             </p>
           ) : null}
         </div>
-      </main>
-    </div>
+    </Door>
   );
 }

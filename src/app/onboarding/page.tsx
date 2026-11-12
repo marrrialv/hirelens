@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { MinimalHeader } from "@/components/marketing/chrome";
+import { Door } from "@/components/shell/door";
 import { requireUser, toPublicUser } from "@/lib/auth/session";
 import { OnboardingFlow } from "./onboarding-flow";
 
@@ -11,12 +11,10 @@ export default async function OnboardingPage() {
   if (user.onboarded) redirect("/dashboard");
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <MinimalHeader />
-
-      <main className="flex flex-1 justify-center px-6 pb-12 pt-24 sm:pt-28">
-        <OnboardingFlow name={user.name} cv={toPublicUser(user).cv} />
-      </main>
-    </div>
+    /* The first screen after signing up, in the app's own palette — the
+       step from here to the dashboard is then no change of look at all. */
+    <Door className="justify-center pb-12 pt-6 sm:pt-10">
+      <OnboardingFlow name={user.name} cv={toPublicUser(user).cv} />
+    </Door>
   );
 }

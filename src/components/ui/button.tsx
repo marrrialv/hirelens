@@ -55,10 +55,10 @@ const buttonVariants = cva(
     variants: {
       variant: {
         /* Blue is the action colour. One per view, ideally. */
-        primary: "bg-accent-fill text-on-accent hover:bg-accent-hover",
+        primary: "btn-primary bg-accent-fill text-on-accent hover:bg-accent-hover",
         /* Retained so existing `variant="accent"` call sites keep working;
            it is the same button, because there is only one primary. */
-        accent: "bg-accent-fill text-on-accent hover:bg-accent-hover",
+        accent: "btn-primary bg-accent-fill text-on-accent hover:bg-accent-hover",
         /*
          * Secondary and tertiary are glass.
          *

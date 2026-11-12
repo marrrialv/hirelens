@@ -138,7 +138,7 @@ function IndustryChip({
       className={cn(
         "cursor-pointer rounded-full border px-3 py-1.5 text-body transition-colors focus-within:ring-2 focus-within:ring-accent/60",
         checked
-          ? "border-dark bg-dark text-ink-inverted"
+          ? "border-accent/30 bg-accent-soft font-semibold text-accent"
           : "border-line-strong bg-surface text-ink-muted hover:border-ink-subtle hover:text-ink",
       )}
     >

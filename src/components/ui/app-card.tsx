@@ -93,9 +93,12 @@ export function AppCard({
   return (
     <section
       id={id}
+      data-tint={tint}
       className={cn(
         "relative rounded-[1.25rem] p-4 sm:rounded-3xl sm:p-6",
-        t ? t.bg : "panel",
+        /* `app-tint-card`: inside the signed-in app a tinted card is drawn
+           white, its tint kept on the icon chip — see globals.css. */
+        t ? cn(t.bg, "app-tint-card") : "panel",
         id && "scroll-mt-24",
         className,
       )}
@@ -103,14 +106,14 @@ export function AppCard({
       <header className="flex flex-wrap items-start gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-1 items-start gap-3">
           {Icon ? (
-            <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl", t ? cn(t.icon, "shadow-card") : "bg-raised text-ink")}>
+            <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl", t ? cn(t.icon, "app-tint-icon shadow-card") : "bg-raised text-ink")}>
               <Icon className="size-4" />
             </span>
           ) : null}
           <div className="min-w-0">
-            <Heading className={cn("display text-balance", tint && largeTitle ? "text-h2" : "text-h3", t ? t.ink : "text-ink-strong")}>{title}</Heading>
+            <Heading className={cn("display text-balance", tint && largeTitle ? "text-h2" : "text-h3", t ? cn(t.ink, "app-tint-title") : "text-ink-strong")}>{title}</Heading>
             {description ? (
-              <p className={cn("mt-1.5 max-w-2xl text-body leading-relaxed", t ? t.soft : "text-ink-muted")}>{description}</p>
+              <p className={cn("mt-1.5 max-w-2xl text-body leading-relaxed", t ? cn(t.soft, "app-tint-soft") : "text-ink-muted")}>{description}</p>
             ) : null}
           </div>
         </div>
@@ -142,7 +145,7 @@ export function AppCard({
               typeof note === "string" && note.length <= COUNT_LENGTH
                 ? "shrink-0 pt-1.5 text-right"
                 : "w-full",
-              t ? t.soft : "text-ink-subtle",
+              t ? cn(t.soft, "app-tint-soft") : "text-ink-subtle",
             )}
           >
             {note}
@@ -164,7 +167,7 @@ export function AppCard({
           <summary
             className={cn(
               "focus-ring -mx-1 flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 py-1.5 text-caption font-medium transition-colors [&::-webkit-details-marker]:hidden",
-              t ? t.soft : "text-accent",
+              t ? cn(t.soft, "app-tint-toggle") : "text-accent",
               "hover:opacity-80",
             )}
           >

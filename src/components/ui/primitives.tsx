@@ -461,13 +461,18 @@ export function FilterPill({
     active
       ? "bg-dark text-ink-inverted"
       : "text-ink-muted hover:bg-raised hover:text-ink-strong",
+    /* Inside the app the selected pill is the accent's, as on every other
+       filter there — see `.filter-pill` in globals.css. */
+    "filter-pill",
     disabled && "pointer-events-none opacity-40",
     className,
   );
 
   const body = (
     <>
-      {children}
+      {/* One span, so a label with markup in it ("Questions <em>you</em>
+          ask") keeps its spaces: as loose flex items they were dropped. */}
+      <span>{children}</span>
       {typeof count === "number" ? (
         <span className={cn("tabular ml-1.5", active ? "opacity-60" : "text-ink-subtle")}>
           {count}
@@ -478,14 +483,14 @@ export function FilterPill({
 
   if (href) {
     return (
-      <Link href={href} aria-current={active ? "page" : undefined} className={classes}>
+      <Link href={href} aria-current={active ? "page" : undefined} data-active={active || undefined} className={classes}>
         {body}
       </Link>
     );
   }
 
   return (
-    <button type="button" onClick={onClick} aria-pressed={active} disabled={disabled} className={classes}>
+    <button type="button" onClick={onClick} aria-pressed={active} data-active={active || undefined} disabled={disabled} className={classes}>
       {body}
     </button>
   );
