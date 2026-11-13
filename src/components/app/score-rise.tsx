@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { animate, motion, useInView, useMotionValue, useReducedMotion, useTransform } from "motion/react";
+import { animate, motion, useInView, useMotionValue, useTransform } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import { ArrowUpRight } from "lucide-react";
 import { EASE_OUT, SPRING } from "@/lib/motion";
 

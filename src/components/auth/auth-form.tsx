@@ -8,6 +8,7 @@ import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Note } from "@/components/ui/primitives";
 import type { AuthState } from "@/app/(auth)/actions";
+import { TextReveal } from "@/components/motion/text-reveal";
 
 type Action = (state: AuthState, formData: FormData) => Promise<AuthState>;
 
@@ -41,7 +42,7 @@ export function AuthForm({
   return (
     <div>
       <h1 className="display-lg text-h1 text-ink-strong">
-        {isSignUp ? "Start free." : "Welcome back."}
+        <TextReveal text={isSignUp ? "Start free." : "Welcome back."} />
       </h1>
       <p className="mt-2 text-body leading-relaxed text-ink-muted">
         {isSignUp

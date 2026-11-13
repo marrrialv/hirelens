@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import * as Dialog from "@radix-ui/react-dialog";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import {
   ArrowRight,
   Check,
@@ -18,7 +19,7 @@ import {
 } from "lucide-react";
 import { CvPaper } from "@/components/cv/cv-paper";
 import { useToast } from "@/components/ui/toast";
-import { saveTailoredCvAction } from "@/app/(desk)/cv/actions";
+import { saveTailoredCvAction } from "@/app/(app)/cv/actions";
 import { parseCvBlocks, type CvBlock } from "@/lib/lens";
 import { cn } from "@/lib/utils";
 import type { Suggestion, WorkspaceData } from "./workspace";
@@ -387,6 +388,25 @@ function DocBlock({
   React.useEffect(() => {
     if (active) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [active]);
+
+  /* Accepting a change lights its line in the document, so the eye sees
+     the edit land where it belongs rather than only on the card. */
+  const status = decision?.status;
+  const previous = React.useRef(status);
+  React.useEffect(() => {
+    const el = ref.current;
+    const landed = status === "accepted" && previous.current !== "accepted";
+    previous.current = status;
+    if (!landed || !el || typeof el.animate !== "function") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.animate(
+      [
+        { backgroundColor: "hsl(152 64% 78%)", scale: "1.012" },
+        { backgroundColor: "hsl(152 60% 93%)", scale: "1" },
+      ],
+      { duration: 1100, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
+    );
+  }, [status]);
 
   const text = decision?.status === "accepted" ? decision.text : block.text;
   let body: React.ReactNode = text;
@@ -776,7 +796,7 @@ function ReviewDialog({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-[hsl(232_47%_12%/0.35)] backdrop-blur-sm data-[state=open]:animate-fade-in" />
+        <Dialog.Overlay className="app-overlay fixed inset-0 z-50 bg-[hsl(232_47%_12%/0.35)] backdrop-blur-sm" />
         <Dialog.Content className="app-palette fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[1.5rem] bg-surface shadow-pop data-[state=open]:animate-fade-in">
           <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
             <div>

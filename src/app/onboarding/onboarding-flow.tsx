@@ -3,7 +3,8 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import { AlertCircle, ArrowLeft, ArrowRight, Check, FileText, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Caveat, Input, Note, Textarea } from "@/components/ui/primitives";
@@ -11,6 +12,7 @@ import { CvUpload, type ExistingCv } from "@/components/app/cv-upload";
 import { AnalysisProgress, useAnalysisRun } from "@/components/app/analysis-progress";
 import { completeOnboarding, markOnboarded } from "./actions";
 import { cn } from "@/lib/utils";
+import { TextReveal } from "@/components/motion/text-reveal";
 
 /**
  * Onboarding: two decisions, ending in the thing the user came for.
@@ -173,7 +175,7 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
           {step === "cv" ? (
             <section className="mt-8">
               <h1 className="display-lg text-h1 text-ink-strong">
-                Hi {firstName}. Let&rsquo;s set up your search.
+                <TextReveal text={`Hi ${firstName}. Let’s set up your search.`} />
               </h1>
               {/*
                 Says the one thing the component below does not.
@@ -222,7 +224,7 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
           ) : (
             <section className="mt-8">
               <h1 className="display-lg text-h1 text-ink-strong">
-                Now, a job you want.
+                <TextReveal text="Now, a job you want." />
               </h1>
               <p className="mt-2.5 text-lead leading-relaxed text-ink-muted">
                 One specific listing. The analysis is only as good as what the

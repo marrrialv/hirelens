@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import {
   Archive,
   ArrowRight,
@@ -40,7 +41,7 @@ import {
   renameCvAction,
   restoreCvAction,
   type CvActionResult,
-} from "@/app/(desk)/cv/actions";
+} from "@/app/(app)/cv/actions";
 import { cn, relativeTime } from "@/lib/utils";
 
 /**
@@ -603,7 +604,7 @@ function Sheet({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-[hsl(232_47%_12%/0.35)] backdrop-blur-sm data-[state=open]:animate-fade-in" />
+        <Dialog.Overlay className="app-overlay fixed inset-0 z-50 bg-[hsl(232_47%_12%/0.35)] backdrop-blur-sm" />
         <Dialog.Content
           className={cn(
             "app-palette fixed left-1/2 top-1/2 z-50 max-h-[88vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[1.5rem] bg-surface p-6 shadow-pop data-[state=open]:animate-fade-in sm:p-7",

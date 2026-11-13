@@ -108,8 +108,12 @@ const COLLECT = [
   "    if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;",
   "    const c = parse(s.color);",
   "    const px = parseFloat(s.fontSize), bold = parseInt(s.fontWeight) >= 600;",
+  /* Gradient text paints its glyphs with its background and has a
+     transparent colour, so its colour says nothing: score each stop. */
+  "    const clip = s.backgroundClip || s.webkitBackgroundClip;",
+  "    const stops = clip === 'text' && s.backgroundImage !== 'none' ? (s.backgroundImage.match(/rgba?\\([^)]*\\)/g) || []).map(parse) : null;",
   "    out.push({",
-  "      text: t.slice(0, 44), color: c, alpha: c.length > 3 ? c[3] : 1, px: Math.round(px),",
+  "      text: t.slice(0, 44), color: c, alpha: c.length > 3 ? c[3] : 1, px: Math.round(px), stops,",
   "      need: (px >= 24 || (px >= 18.66 && bold)) ? 3 : 4.5,",
   "      x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2),",
   "    });",
@@ -120,7 +124,11 @@ const COLLECT = [
 
 const HIDE_TEXT =
   "const s = document.createElement('style'); s.id = 'hl-hide-text';" +
-  " s.textContent = '*{color:transparent !important;text-shadow:none !important;-webkit-text-fill-color:transparent !important}';" +
+  " s.textContent = '*{color:transparent !important;text-shadow:none !important;-webkit-text-fill-color:transparent !important}" +
+  " [data-hl-clip]{background-image:none !important}';" +
+  /* Gradient glyphs are background, which hiding the colour leaves painted. */
+  " document.querySelectorAll('*').forEach(e => { const cs = getComputedStyle(e);" +
+  " if ((cs.backgroundClip || cs.webkitBackgroundClip) === 'text') e.setAttribute('data-hl-clip', ''); });" +
   " document.head.appendChild(s); true";
 
 const sampleScript = (shot, boxes) =>
@@ -220,13 +228,18 @@ try {
     await ev(HIDE_TEXT);
     await sleep(400);
     const shot = (await send("Page.captureScreenshot", { format: "png" })).result.data;
-    await ev("const n = document.getElementById('hl-hide-text'); if (n) n.remove(); true");
+    await ev(
+      "const n = document.getElementById('hl-hide-text'); if (n) n.remove();" +
+        " document.querySelectorAll('[data-hl-clip]').forEach(e => e.removeAttribute('data-hl-clip')); true",
+    );
     const grounds = await ev(sampleScript(shot, boxes));
     const fails = [];
     boxes.forEach((b, i) => {
       const g = grounds[i];
-      const fg = b.alpha < 1 ? over(b.color, b.alpha, g) : b.color;
-      const c = ratio(fg, g);
+      const paint = (col) => (col.length > 3 && col[3] < 1 ? over(col, col[3], g) : col);
+      const c = b.stops && b.stops.length
+        ? Math.min(...b.stops.map((stop) => ratio(paint(stop), g)))
+        : ratio(b.alpha < 1 ? over(b.color, b.alpha, g) : b.color, g);
       if (c < b.need) fails.push({ ...b, ratio: Math.round(c * 100) / 100, ground: g });
     });
     fails.sort((a, b) => a.ratio - b.ratio);

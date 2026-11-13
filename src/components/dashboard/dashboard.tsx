@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -24,6 +25,7 @@ import { AnimatedNumber } from "@/components/motion/animated-number";
 import { CompanyMark } from "@/components/ui/company-logo";
 import type { CompanyLogo } from "@/lib/company-logo";
 import { cn } from "@/lib/utils";
+import { LineReveal } from "@/components/motion/text-reveal";
 
 /**
  * The dashboard, built to Maria's mockup of 2026-11-12.
@@ -134,26 +136,28 @@ export function Dashboard({
 
 function Hero({ bestScore }: { bestScore: number | null }) {
   const reduced = useReducedMotion();
-  const rise = (i: number) =>
-    reduced
-      ? {}
-      : {
-          initial: { opacity: 0, transform: "translateY(14px)" },
-          animate: { opacity: 1, transform: "translateY(0px)" },
-          transition: { duration: 0.6, ease: EASE, delay: 0.06 * i },
-        };
+  /* Always the same props, so the first client render matches the server's;
+     with reduced motion the app's MotionConfig drops the rise and keeps the
+     fade. Returning {} for reduced motion once left this line at opacity 0:
+     the server had already sent the starting style, and nothing animated it. */
+  const rise = (i: number) => ({
+    initial: { opacity: 0, transform: "translateY(14px)" },
+    animate: { opacity: 1, transform: "translateY(0px)" },
+    transition: reduced ? { duration: 0.2 } : { duration: 0.6, ease: EASE, delay: 0.06 * i },
+  });
 
   return (
     <section className="relative grid grid-cols-1 items-center gap-8 pb-2 pt-2 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:pt-4">
       <div className="min-w-0">
-        <motion.h1
-          {...rise(1)}
-          className="text-balance text-[2.5rem] font-bold leading-[1.04] tracking-[-0.035em] text-ink-strong sm:text-[3.25rem] lg:text-[3.5rem]"
-        >
-          Your career,
+        {/* Each line rises from behind its own baseline; the gradient words
+            travel with their line rather than being cut word by word. */}
+        <h1 className="text-balance text-[2.5rem] font-bold leading-[1.04] tracking-[-0.035em] text-ink-strong sm:text-[3.25rem] lg:text-[3.5rem]">
+          <LineReveal index={0}>Your career,</LineReveal>
           <br />
-          with a <span className="app-gradient-text">clearer direction.</span>
-        </motion.h1>
+          <LineReveal index={1}>
+            with a <span className="app-gradient-text">clearer direction.</span>
+          </LineReveal>
+        </h1>
         <motion.p
           {...rise(2)}
           className="mt-5 max-w-[34rem] text-[1.0625rem] leading-relaxed text-ink-muted"
@@ -185,18 +189,64 @@ function Hero({ bestScore }: { bestScore: number | null }) {
 }
 
 /** The CV on a pool of light, with its best match floating beside it. */
+/**
+ * The CV on a pool of light, with its best match floating beside it.
+ *
+ * The layers sit at different depths: as the pointer moves over the hero
+ * they shift by different amounts, so the picture has depth without
+ * anything spinning. Moved with the `translate` property, so the floating
+ * drift (a transform) carries on underneath.
+ */
 function HeroArt({ bestScore }: { bestScore: number | null }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const el = ref.current;
+    const hero = el?.closest("section");
+    if (!el || !hero) return;
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    const onMove = (event: PointerEvent) => {
+      const box = hero.getBoundingClientRect();
+      const x = (event.clientX - box.left) / box.width - 0.5;
+      const y = (event.clientY - box.top) / box.height - 0.5;
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        el.style.setProperty("--px", x.toFixed(3));
+        el.style.setProperty("--py", y.toFixed(3));
+      });
+    };
+    const onLeave = () => {
+      el.style.setProperty("--px", "0");
+      el.style.setProperty("--py", "0");
+    };
+    hero.addEventListener("pointermove", onMove);
+    hero.addEventListener("pointerleave", onLeave);
+    return () => {
+      hero.removeEventListener("pointermove", onMove);
+      hero.removeEventListener("pointerleave", onLeave);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  const depth = (n: number) =>
+    ({
+      translate: `calc(var(--px, 0) * ${n}px) calc(var(--py, 0) * ${n}px)`,
+      transition: "translate 900ms cubic-bezier(0.16, 1, 0.3, 1)",
+    }) as React.CSSProperties;
+
   return (
     <div
+      ref={ref}
       aria-hidden
       className="relative mx-auto hidden h-[330px] w-full max-w-[460px] md:block"
     >
       {/* The pool: two blurred shapes that drift. */}
-      <span className="float absolute left-[8%] top-[6%] size-[290px] rounded-[42%_58%_55%_45%] bg-[radial-gradient(circle_at_35%_35%,hsl(220_100%_80%),hsl(246_90%_70%)_55%,hsl(268_80%_80%))] opacity-80 blur-[2px]" />
-      <span className="float-b absolute bottom-0 right-[2%] size-40 rounded-full bg-[hsl(330_90%_88%)] opacity-60 blur-2xl" />
+      <span style={depth(10)} className="float absolute left-[8%] top-[6%] size-[290px] rounded-[42%_58%_55%_45%] bg-[radial-gradient(circle_at_35%_35%,hsl(220_100%_80%),hsl(246_90%_70%)_55%,hsl(268_80%_80%))] opacity-80 blur-[2px]" />
+      <span style={depth(-16)} className="float-b absolute bottom-0 right-[2%] size-40 rounded-full bg-[hsl(330_90%_88%)] opacity-60 blur-2xl" />
 
       {/* The CV. */}
-      <div className="float absolute left-[30%] top-[2%]">
+      <div style={depth(20)} className="float absolute left-[30%] top-[2%]">
         <div className="h-[300px] w-[230px] rotate-[8deg] rounded-[1.4rem] border border-white/70 bg-white/80 p-5 shadow-[0_30px_60px_-24px_hsl(245_60%_40%/0.45)] backdrop-blur-md">
           <div className="flex items-center gap-3">
             <span className="grid size-11 place-items-center rounded-full bg-[hsl(228_60%_88%)]">
@@ -222,7 +272,7 @@ function HeroArt({ bestScore }: { bestScore: number | null }) {
 
       {/* The best match. */}
       {bestScore !== null ? (
-        <div className="float-b absolute right-0 top-[30%] w-[150px] rounded-2xl border border-white/80 bg-white/90 p-3.5 shadow-[0_20px_40px_-18px_hsl(245_60%_40%/0.45)] backdrop-blur-md">
+        <div style={depth(34)} className="float-b absolute right-0 top-[30%] w-[150px] rounded-2xl border border-white/80 bg-white/90 p-3.5 shadow-[0_20px_40px_-18px_hsl(245_60%_40%/0.45)] backdrop-blur-md">
           {/* The card is white in both themes, so its words are dark in both. */}
           <p className="text-[1.75rem] font-bold leading-none tracking-[-0.03em] text-[hsl(232_47%_12%)]">
             {bestScore}%

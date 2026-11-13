@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import { ArrowRight, Check } from "lucide-react";
 import type { AnalysisResult } from "@/lib/types";
 import { jobHeading } from "@/lib/types";

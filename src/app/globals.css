@@ -2977,7 +2977,9 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
   /* An icon that reacts when its tile is pointed at: a small overshoot,
      because these are the playful objects on the page. */
   .hub-icon {
-    transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    /* Was an overshoot (0.34, 1.56, 0.64, 1). The motion system has no
+       bounce in it now; a strong ease-out arrives as decisively. */
+    transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
   }
   @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
     .hub-tile:hover .hub-icon {
@@ -3349,4 +3351,419 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
     font-weight: 600;
     box-shadow: inset 0 0 0 1px hsl(var(--accent) / 0.12);
   }
+}
+
+/*
+ * ===================================================================
+ * IMMERSIVE MOTION — the signed-in app, start to finish
+ * ===================================================================
+ *
+ * One system, so the app moves like one product rather than a collection
+ * of effects:
+ *
+ *   ground     the lavender field drifts, slowly, and a soft light follows
+ *              the cursor across it
+ *   arrival    every screen arrives in sequence — its blocks rise out of a
+ *              slight blur, 70ms apart — and its title rises word by word
+ *   scroll     cards further down settle into place as they scroll in,
+ *              driven by the scroll itself (no timers, no JavaScript)
+ *   touch      cards catch the light where the pointer is, along their
+ *              edge; primary buttons carry a sweep of light; menus and
+ *              dialogs grow from where they were opened and leave smoothly
+ *   progress   a hairline at the top of the window while a screen loads,
+ *              and a reading line under the analysis bar
+ *
+ * The curves are the strong ease-outs the rest of the app uses; nothing
+ * bounces. Everything here is transform, opacity or filter, so it runs on
+ * the compositor, and everything that moves is switched off for people
+ * who have asked their system for less motion — they get the same screens,
+ * arriving with a short fade.
+ *
+ * Entrances use the individual `translate` and `scale` properties, never
+ * `transform`: an animation that fills `both` holds its final value, and a
+ * held `transform: none` silently cancels every hover transform on the
+ * element (see `stack-in`).
+ *
+ * Scoped to `.app-palette` and `.route-stage`, which only the signed-in
+ * shell and its doorway screens carry. The landing page is untouched.
+ */
+
+:root {
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* ------------------------------------------------------------ Ground --- */
+
+/* The field drifts: two layers of light on their own long, unequal loops, so
+   the ground is never the same twice and never visibly cycles. */
+.app-canvas::before {
+  inset: -18%;
+  background:
+    radial-gradient(44rem 32rem at 72% 10%, hsl(248 100% 92% / 0.95), transparent 62%),
+    radial-gradient(38rem 28rem at 6% 38%, hsl(214 100% 93% / 0.85), transparent 62%);
+}
+.app-canvas::after {
+  content: "";
+  position: fixed;
+  inset: -18%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40rem 30rem at 94% 92%, hsl(284 90% 94% / 0.8), transparent 62%),
+    radial-gradient(30rem 24rem at 38% 74%, hsl(196 100% 94% / 0.5), transparent 60%);
+}
+.dark .app-canvas::after {
+  opacity: 0.16;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-canvas::before {
+    animation: aurora-a 38s var(--ease-in-out) infinite alternate;
+    will-change: transform;
+  }
+  .app-canvas::after {
+    animation: aurora-b 47s var(--ease-in-out) infinite alternate;
+    will-change: transform;
+  }
+}
+@keyframes aurora-a {
+  0% { translate: 0 0; rotate: 0deg; scale: 1; }
+  50% { translate: -5% 4%; rotate: 5deg; scale: 1.08; }
+  100% { translate: 4% -3%; rotate: -4deg; scale: 1.03; }
+}
+@keyframes aurora-b {
+  0% { translate: 0 0; rotate: 0deg; scale: 1.04; }
+  50% { translate: 6% -5%; rotate: -6deg; scale: 1; }
+  100% { translate: -3% 4%; rotate: 3deg; scale: 1.1; }
+}
+
+/* Film grain over the field: a smooth gradient bands; grain gives it tooth. */
+.app-grain {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.dark .app-grain { opacity: 0.03; }
+
+/* A soft light that follows the cursor across the field. Moved by
+   transform from two custom properties on itself — one box restyles, not
+   the page. Only for a real pointer, only when motion is welcome. */
+.app-cursor-light {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  width: 720px;
+  height: 720px;
+  margin: -360px 0 0 -360px;
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle, hsl(248 100% 84% / 0.42), hsl(258 100% 88% / 0.12) 40%, transparent 66%);
+  transform: translate3d(var(--cx, -1000px), var(--cy, -1000px), 0);
+  transition: opacity 700ms var(--ease-out);
+  will-change: transform;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .app-cursor-light[data-on] { opacity: 1; }
+}
+.dark .app-cursor-light { mix-blend-mode: screen; }
+
+/* ------------------------------------------------------------ Arrival --- */
+
+/*
+ * Every screen arrives in sequence. `.route-stage` wraps each screen; its
+ * grandchildren are the screen's blocks (header, sections). A screen is new
+ * DOM on every navigation, so this plays on every arrival and never on a
+ * filter or a search, where the DOM stays.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .route-stage > * > * {
+    animation: stage-in 780ms var(--ease-out-expo) both;
+  }
+  .route-stage > * > *:nth-child(2) { animation-delay: 70ms; }
+  .route-stage > * > *:nth-child(3) { animation-delay: 140ms; }
+  .route-stage > * > *:nth-child(4) { animation-delay: 210ms; }
+  .route-stage > * > *:nth-child(5) { animation-delay: 280ms; }
+  .route-stage > * > *:nth-child(6) { animation-delay: 340ms; }
+  .route-stage > * > *:nth-child(n + 7) { animation-delay: 390ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-stage > * > * { animation: stage-fade 220ms ease-out both; }
+}
+@keyframes stage-in {
+  from { opacity: 0; translate: 0 22px; filter: blur(8px); }
+  to { opacity: 1; translate: none; filter: none; }
+}
+@keyframes stage-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* The doorway screens — sign in, onboarding, a 404 — set their one card
+   down out of a soft blur. */
+@media (prefers-reduced-motion: no-preference) {
+  .door-stage > * {
+    animation: door-in 950ms var(--ease-out-expo) 60ms both;
+  }
+}
+@keyframes door-in {
+  from { opacity: 0; translate: 0 28px; scale: 0.97; filter: blur(10px); }
+  to { opacity: 1; translate: none; scale: none; filter: none; }
+}
+
+/* Titles rise word by word from behind their own baseline. */
+.tr-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  /* Room for descenders inside the mask. */
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+.tr-in {
+  display: inline-block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tr-in {
+    animation: tr-up 900ms var(--ease-out-expo) both;
+    animation-delay: calc(var(--i, 0) * 42ms + 90ms);
+  }
+}
+@keyframes tr-up {
+  from { translate: 0 108%; }
+  to { translate: none; }
+}
+
+/* The sidebar arrives once, on the first screen of a visit: the mark
+   assembles, then the places step in. It persists across navigation, so
+   this never replays while moving around. */
+@media (prefers-reduced-motion: no-preference) {
+  .nav-stagger > * {
+    animation: nav-in 640ms var(--ease-out-expo) both;
+    animation-delay: calc(var(--i, 0) * 45ms + 180ms);
+  }
+}
+@keyframes nav-in {
+  from { opacity: 0; translate: -12px 0; }
+  to { opacity: 1; translate: none; }
+}
+
+/* The mark builds itself from its three slabs. */
+.logo-reveal path {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .logo-reveal path {
+    animation: slab-in 900ms var(--ease-out-expo) both;
+  }
+  .logo-reveal path:nth-of-type(2) { animation-delay: 110ms; }
+  .logo-reveal path:nth-of-type(3) { animation-delay: 220ms; }
+  .logo-reveal path:nth-of-type(1) { animation-delay: 330ms; }
+}
+@keyframes slab-in {
+  from { opacity: 0; translate: 0 40%; scale: 0.92 1; }
+  to { opacity: 1; translate: none; scale: none; }
+}
+
+/* ------------------------------------------------------------- Scroll --- */
+
+/*
+ * Cards below the first screen settle in as they scroll into view, driven
+ * by the scroll position itself. Cards already on screen when the page
+ * loads are past the range, so they are simply there; nothing waits.
+ */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .route-stage .app-card,
+    .route-stage .panel,
+    .route-stage [data-reveal] {
+      animation: card-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
+}
+@keyframes card-reveal {
+  from { opacity: 0; translate: 0 32px; scale: 0.98; }
+  to { opacity: 1; translate: none; scale: none; }
+}
+
+/* Reading progress under the analysis bar: the line is the scroll. */
+.read-progress {
+  scale: 0 1;
+  transform-origin: 0 50%;
+}
+@supports (animation-timeline: scroll()) {
+  .read-progress {
+    animation: read-grow linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+@keyframes read-grow {
+  from { scale: 0 1; }
+  to { scale: 1 1; }
+}
+
+/* -------------------------------------------------------------- Touch --- */
+
+/*
+ * Cards catch the light. Inside the card, a wash under the content at the
+ * pointer; around it, the edge brightens nearest the pointer. Both read the
+ * pointer position from two custom properties the shell sets on the card
+ * being pointed at — one element restyles per move.
+ */
+.app-palette .app-card {
+  isolation: isolate;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .app-palette .app-card::before,
+  .app-palette .app-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 360ms var(--ease-out);
+  }
+  .app-palette .app-card::before {
+    z-index: -1;
+    background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 50%), hsl(248 100% 97%), transparent 62%);
+  }
+  .app-palette .app-card::after {
+    z-index: 2;
+    padding: 1px;
+    background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 50%), hsl(250 90% 66% / 0.55), transparent 70%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  .app-palette .app-card:hover::before,
+  .app-palette .app-card:hover::after {
+    opacity: 1;
+  }
+  .dark .app-palette .app-card::before {
+    background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 50%), hsl(248 60% 22% / 0.6), transparent 62%);
+  }
+}
+
+/* Primary buttons carry a sweep of light across them on hover, and their
+   arrow leans the way they go. */
+.app-palette :is(a, button).app-gradient,
+.app-palette .btn-primary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.app-palette :is(a, button).app-gradient::after,
+.app-palette .btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, hsl(0 0% 100% / 0.34) 50%, transparent 70%);
+  translate: -120% 0;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .app-palette :is(a, button).app-gradient:hover::after,
+  .app-palette .btn-primary:hover::after {
+    translate: 120% 0;
+    transition: translate 950ms var(--ease-out-expo);
+  }
+  .app-palette :is(a, button):hover > svg.lucide-arrow-right,
+  .app-palette :is(a, button):hover > svg.lucide-arrow-up-right {
+    translate: 3px 0;
+  }
+}
+.app-palette :is(a, button) > svg.lucide-arrow-right,
+.app-palette :is(a, button) > svg.lucide-arrow-up-right {
+  transition: translate 260ms var(--ease-out-expo);
+}
+
+/* Menus grow from the control that opened them, and leave. */
+@media (prefers-reduced-motion: no-preference) {
+  .app-palette [role="menu"][data-state="open"] {
+    animation: menu-in 220ms var(--ease-out-expo);
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin, top);
+  }
+  .app-palette [role="menu"][data-state="closed"] {
+    animation: menu-out 140ms var(--ease-out) forwards;
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin, top);
+  }
+  [role="dialog"].app-palette[data-state="open"] {
+    animation: dialog-in 460ms var(--ease-out-expo);
+  }
+  [role="dialog"].app-palette[data-state="closed"] {
+    animation: dialog-out 180ms var(--ease-out) forwards;
+  }
+  .app-overlay[data-state="open"] {
+    animation: overlay-in 360ms var(--ease-out) both;
+  }
+  .app-overlay[data-state="closed"] {
+    animation: overlay-out 180ms var(--ease-out) forwards;
+  }
+}
+@keyframes menu-in {
+  from { opacity: 0; scale: 0.94; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes menu-out {
+  to { opacity: 0; scale: 0.97; }
+}
+@keyframes dialog-in {
+  from { opacity: 0; scale: 0.95; filter: blur(10px); }
+  to { opacity: 1; scale: 1; filter: none; }
+}
+@keyframes dialog-out {
+  to { opacity: 0; scale: 0.97; }
+}
+@keyframes overlay-in {
+  from { opacity: 0; backdrop-filter: blur(0); }
+  to { opacity: 1; }
+}
+@keyframes overlay-out {
+  to { opacity: 0; }
+}
+
+/* Sidebar places: the icon tips toward the pointer. */
+.side-place svg {
+  transition: rotate 380ms var(--ease-out-expo), scale 380ms var(--ease-out-expo);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .side-place:hover svg {
+    rotate: -8deg;
+    scale: 1.12;
+  }
+}
+
+/* The coach's sphere answers the hand reaching for "Start". */
+.coach-orb-wrap {
+  transition: scale 700ms var(--ease-out-expo), filter 700ms var(--ease-out-expo);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .coach-stage:has(.coach-start:hover) .coach-orb-wrap {
+    scale: 1.07;
+    filter: saturate(1.25) brightness(1.04);
+  }
+}
+
+/* The navigation hairline. Drawn by script (see NavProgress). */
+.nav-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 70;
+  height: 3px;
+  transform-origin: 0 50%;
+  scale: 0 1;
+  opacity: 0;
+  pointer-events: none;
+  background-image: linear-gradient(90deg, hsl(228 92% 62%), hsl(250 90% 64%), hsl(275 90% 66%));
+  box-shadow: 0 0 12px hsl(250 90% 64% / 0.6);
 }

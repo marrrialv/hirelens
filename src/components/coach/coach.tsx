@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import {
   BriefcaseBusiness,
   Check,
@@ -35,7 +36,7 @@ export function Orb({ size = 200 }: { size?: number }) {
   return (
     <div
       aria-hidden
-      className="relative grid place-items-center"
+      className="coach-orb-wrap relative grid place-items-center"
       style={{ width: size * 1.9, height: size * 1.9 }}
     >
       <div className="absolute inset-0 grid place-items-center">
@@ -59,7 +60,7 @@ export function CoachRoom({ jobs, canSpeak }: { jobs: CoachJob[]; canSpeak: bool
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <section className="app-card relative flex min-h-[520px] flex-col items-center justify-center overflow-hidden px-6 py-10 text-center">
+      <section className="coach-stage app-card relative flex min-h-[520px] flex-col items-center justify-center overflow-hidden px-6 py-10 text-center">
         <div className="-my-10 scale-[0.72] sm:scale-90 lg:scale-100">
           <Orb size={180} />
         </div>
@@ -84,7 +85,7 @@ export function CoachRoom({ jobs, canSpeak }: { jobs: CoachJob[]; canSpeak: bool
               <>
                 <Link
                   href={`/interview/${job.id}`}
-                  className="app-gradient focus-ring pressable mt-6 inline-flex h-12 items-center gap-2 rounded-full px-7 text-body font-semibold text-on-accent shadow-float"
+                  className="coach-start app-gradient focus-ring pressable mt-6 inline-flex h-12 items-center gap-2 rounded-full px-7 text-body font-semibold text-on-accent shadow-float"
                 >
                   <Mic className="size-[18px]" aria-hidden />
                   Start interview

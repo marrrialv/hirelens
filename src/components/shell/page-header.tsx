@@ -1,6 +1,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { TextReveal } from "@/components/motion/text-reveal";
 
 /**
  * The top of a signed-in screen, as in the mockups: a bold title, one
@@ -26,7 +27,7 @@ export function PageHeader({
     >
       <div className="min-w-0">
         <h1 className="text-balance text-[2rem] font-bold leading-tight tracking-[-0.03em] text-ink-strong sm:text-[2.25rem]">
-          {title}
+          <TextReveal text={title} />
         </h1>
         {line ? <p className="mt-1.5 max-w-[60ch] text-body text-ink-muted">{line}</p> : null}
       </div>

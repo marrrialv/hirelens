@@ -1,7 +1,9 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import { cn } from "@/lib/utils";
+import { AnimatedNumber } from "@/components/motion/animated-number";
 
 /** A score as a ring that draws itself to its value, with the number inside. */
 export function MatchRing({
@@ -45,11 +47,12 @@ export function MatchRing({
           transition={{ duration: 1, ease: [0.23, 1, 0.32, 1] }}
         />
       </svg>
+      {/* The number counts up as the ring draws, so the two arrive together. */}
       <span
-        className="font-bold tracking-[-0.02em] text-ink-strong"
+        className="tabular font-bold tracking-[-0.02em] text-ink-strong"
         style={{ fontSize: Math.round(size * 0.27) }}
       >
-        {clamped}%
+        <AnimatedNumber value={clamped} duration={1} />%
       </span>
     </span>
   );

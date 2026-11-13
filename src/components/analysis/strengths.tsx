@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import { Panel, Panels } from "./panels";
 import { MATCH_LABEL, type AnalysisResult, type SkillMatchRow } from "@/lib/types";
 import { cn } from "@/lib/utils";

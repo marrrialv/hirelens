@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/utils";
+import { TextReveal } from "@/components/motion/text-reveal";
 
 /* ----------------------------------------------------------------- Card --- */
 
@@ -408,7 +409,7 @@ export function PageHeader({
           set and this one read as default.
         */}
         <h1 className="text-balance text-[2rem] font-bold leading-tight tracking-[-0.03em] text-ink-strong sm:text-[2.25rem]">
-          {title}
+          {typeof title === "string" ? <TextReveal text={title} /> : title}
         </h1>
         {description ? (
           <p className="mt-1.5 max-w-[60ch] text-body leading-relaxed text-ink-muted">{description}</p>

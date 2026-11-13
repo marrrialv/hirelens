@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { useInViewOnce } from "@/components/motion/use-in-view";
 import { DURATION, EASE_OUT } from "@/lib/motion";

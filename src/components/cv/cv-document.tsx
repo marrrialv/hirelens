@@ -12,7 +12,7 @@ import {
   restoreCvAction,
   saveCvTextAction,
   type CvActionResult,
-} from "@/app/(desk)/cv/actions";
+} from "@/app/(app)/cv/actions";
 import { cn } from "@/lib/utils";
 
 /** The actions on one CV's own page. Each one is a real write. */

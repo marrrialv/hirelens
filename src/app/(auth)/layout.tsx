@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { LogoMark } from "@/components/brand/logo";
 import { BRAND } from "@/lib/brand";
+import { AmbientLayers } from "@/components/shell/ambient";
 
 /**
  * Sign in, sign up and the password screens.
@@ -19,12 +20,13 @@ export default function AuthLayout({
 }) {
   return (
     <div className="app-palette app-canvas flex min-h-screen flex-col">
+      <AmbientLayers />
       <header className="mx-auto flex h-16 w-full max-w-[1180px] items-center justify-between px-4 sm:h-[72px] sm:px-6 lg:px-8">
         <Link
           href="/"
           className="focus-ring flex h-11 items-center gap-2.5 rounded-xl text-[1.25rem] font-semibold tracking-[-0.02em] text-ink-strong"
         >
-          <LogoMark gradient className="size-6" />
+          <LogoMark gradient className="logo-reveal size-6" />
           {BRAND.name}
         </Link>
         <Link
@@ -36,7 +38,7 @@ export default function AuthLayout({
         </Link>
       </header>
 
-      <main id="main" className="flex flex-1 items-center justify-center px-4 pb-14 pt-6 sm:px-6">
+      <main id="main" className="door-stage flex flex-1 items-center justify-center px-4 pb-14 pt-6 sm:px-6">
         <div className="app-card w-full max-w-[440px] rounded-[1.5rem] p-7 sm:p-9">{children}</div>
       </main>
 

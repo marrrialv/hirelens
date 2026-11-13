@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import { DURATION, EASE_SNAP } from "@/lib/motion";
 import { Badge, FilterPill } from "@/components/ui/primitives";
 import type { CompanyClaim } from "@/lib/types";

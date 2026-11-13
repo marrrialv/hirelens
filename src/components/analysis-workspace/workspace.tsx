@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import {
   ArrowRight,
   BookmarkPlus,
@@ -28,6 +29,7 @@ import type { CompanyLogo } from "@/lib/company-logo";
 import type { Lens } from "@/lib/lens";
 import { MATCH_LABEL, STAGE_LABEL, type DimensionScore, type MatchStrength, type Stage } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { TextReveal } from "@/components/motion/text-reveal";
 
 /**
  * The CV analysis for one job, as one workspace.
@@ -248,7 +250,7 @@ function Verdict({ data }: { data: WorkspaceData }) {
           </div>
           <div className="min-w-0">
             <h1 className="text-balance text-[1.625rem] font-bold leading-[1.15] tracking-[-0.03em] text-ink-strong sm:text-[2rem]">
-              {data.verdict.headline}
+              <TextReveal text={data.verdict.headline} />
             </h1>
             <p className="mt-3 max-w-[64ch] text-body leading-relaxed text-ink-muted">{data.verdict.detail}</p>
 

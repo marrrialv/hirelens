@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/shell/app-shell";
+import { AppMotion } from "@/components/motion/app-motion";
 import { requireUser, toPublicUser } from "@/lib/auth/session";
 import { countWaitingLeads } from "@/lib/db/store";
 
@@ -31,8 +32,10 @@ export default async function AppLayout({
   const waiting = await countWaitingLeads(user.id);
 
   return (
-    <AppShell user={toPublicUser(user)} waiting={waiting}>
-      {children}
-    </AppShell>
+    <AppMotion>
+      <AppShell user={toPublicUser(user)} waiting={waiting}>
+        {children}
+      </AppShell>
+    </AppMotion>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import { DURATION, EASE_SNAP } from "@/lib/motion";
 import { Check, ChevronDown, Copy, Undo2, X } from "lucide-react";
 import { diffWords, type DiffToken } from "@/lib/text/diff";

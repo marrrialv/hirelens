@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { Check, X } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import { ANALYSIS_STAGES, type AnalysisStreamMessage, type StageKey } from "@/lib/analysis/stages";
 import { Card } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";

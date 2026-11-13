@@ -6,6 +6,7 @@ import { useFormStatus } from "react-dom";
 import { AlertCircle, CheckCircle2, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Note } from "@/components/ui/primitives";
+import { TextReveal } from "@/components/motion/text-reveal";
 import type {
   RequestState,
   ResetState,
@@ -36,7 +37,7 @@ export function ForgotForm({
   if (state.sent) {
     return (
       <div>
-        <h1 className="display text-h1 text-ink-strong">Check your email</h1>
+        <h1 className="display text-h1 text-ink-strong"><TextReveal text="Check your email" /></h1>
         {/*
           Deliberately the same message whether or not the address has an
           account. Saying "no account found" would turn this form into a way of
@@ -74,7 +75,7 @@ export function ForgotForm({
 
   return (
     <div>
-      <h1 className="display text-h1 text-ink-strong">Reset your password</h1>
+      <h1 className="display text-h1 text-ink-strong"><TextReveal text="Reset your password" /></h1>
       <p className="mt-1.5 text-body text-ink-muted">
         We&rsquo;ll email you a link to choose a new one.
       </p>
@@ -123,7 +124,7 @@ export function ResetForm({
 
   return (
     <div>
-      <h1 className="display text-h1 text-ink-strong">Choose a new password</h1>
+      <h1 className="display text-h1 text-ink-strong"><TextReveal text="Choose a new password" /></h1>
       <p className="mt-1.5 flex items-start gap-1.5 text-body text-ink-muted">
         <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-positive" />
         Your link checked out. Pick something you haven&rsquo;t used elsewhere.

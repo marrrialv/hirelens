@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import {
   Bell,
   Crown,
@@ -18,6 +19,7 @@ import { signOut } from "@/app/(auth)/actions";
 import { CommandPalette } from "@/components/app/command-palette";
 import { UserMenu } from "@/components/app/top-nav";
 import { RouteTransition } from "@/components/app/route-transition";
+import { AmbientLayers, NavProgress } from "@/components/shell/ambient";
 import { LogoMark } from "@/components/brand/logo";
 import { BRAND } from "@/lib/brand";
 import type { PublicUser } from "@/lib/types";
@@ -83,6 +85,8 @@ export function AppShell({
 
   return (
     <div className="app-palette app-canvas min-h-screen">
+      <AmbientLayers />
+      <NavProgress />
       <CommandPalette />
 
       {/* ---------------------------------------------------- Sidebar --- */}
@@ -91,12 +95,12 @@ export function AppShell({
           href="/home"
           className="focus-ring mx-4 mt-5 flex h-12 items-center gap-2.5 rounded-xl px-2.5 text-[1.3125rem] font-semibold tracking-[-0.02em] text-ink-strong"
         >
-          <LogoMark gradient className="size-6" />
+          <LogoMark gradient className="logo-reveal size-6" />
           {BRAND.name}
         </Link>
 
-        <nav aria-label="Main" className="mt-8 flex flex-col gap-1 px-4">
-          {PLACES.map((place) => {
+        <nav aria-label="Main" className="nav-stagger mt-8 flex flex-col gap-1 px-4">
+          {PLACES.map((place, index) => {
             const on = isOn(pathname, place.match);
             const Icon = place.icon;
             return (
@@ -104,8 +108,9 @@ export function AppShell({
                 key={place.href}
                 href={place.href}
                 aria-current={on ? "page" : undefined}
+                style={{ "--i": index } as React.CSSProperties}
                 className={cn(
-                  "focus-ring relative flex h-11 items-center gap-3 rounded-xl px-3 text-[0.9375rem] transition-colors duration-150",
+                  "side-place focus-ring relative flex h-11 items-center gap-3 rounded-xl px-3 text-[0.9375rem] transition-colors duration-150",
                   on
                     ? "font-semibold text-accent"
                     : "text-ink-muted [@media(hover:hover)]:hover:bg-ink/[0.035] [@media(hover:hover)]:hover:text-ink-strong",

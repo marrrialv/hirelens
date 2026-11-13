@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ChevronLeft, Ellipsis } from "lucide-react";
 import { jobHeading } from "@/lib/types";
@@ -129,10 +130,14 @@ export function AnalysisToolbar({
       <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 lg:px-8">
         <div
           className={cn(
-            "nav-glass flex items-center gap-2 rounded-[1.75rem] bg-surface/85 p-1.5 shadow-float",
+            "nav-glass relative flex items-center gap-2 overflow-hidden rounded-[1.75rem] bg-surface/85 p-1.5 shadow-float",
             "backdrop-blur-[28px] backdrop-saturate-[1.8]",
           )}
         >
+          {/* How far down the analysis you are: the line is the scroll. */}
+          {onMain ? (
+            <span aria-hidden className="read-progress app-gradient absolute inset-x-0 bottom-0 h-[2px]" />
+          ) : null}
           <Link
             href={backHref}
             aria-label="Back to your applications"
