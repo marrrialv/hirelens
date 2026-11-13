@@ -46,7 +46,7 @@ export function Orb({ size = 200 }: { size?: number }) {
         <span className="coach-ring absolute" style={{ width: size * 1.25, height: size * 1.25 }} />
       </div>
       <span
-        className="absolute rounded-full bg-[hsl(231_100%_80%)] opacity-45 blur-3xl"
+        className="absolute rounded-full bg-[hsl(214_100%_80%)] opacity-45 blur-3xl"
         style={{ width: size * 1.1, height: size * 1.1 }}
       />
       <span className="coach-orb relative rounded-full" style={{ width: size, height: size }} />

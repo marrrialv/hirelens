@@ -53,13 +53,13 @@ const TUNING: Record<
   { base: number; gain: number; breath: number; hue: string }
 > = {
   // At rest: a slow, barely-there swell in cool white.
-  idle: { base: 0.34, gain: 0.06, breath: 6200, hue: "231 70% 88%" },
+  idle: { base: 0.34, gain: 0.06, breath: 6200, hue: "214 70% 88%" },
   // The candidate's voice drives this one hardest.
-  listening: { base: 0.42, gain: 1.0, breath: 4200, hue: "231 90% 84%" },
+  listening: { base: 0.42, gain: 1.0, breath: 4200, hue: "214 90% 84%" },
   // No audio to follow, so it holds a tight, steady bright.
-  thinking: { base: 0.55, gain: 0, breath: 1800, hue: "250 80% 85%" },
+  thinking: { base: 0.55, gain: 0, breath: 1800, hue: "219 80% 85%" },
   // The interviewer's own output.
-  speaking: { base: 0.5, gain: 0.7, breath: 3200, hue: "240 85% 86%" },
+  speaking: { base: 0.5, gain: 0.7, breath: 3200, hue: "210 85% 86%" },
 };
 
 export function Orb({
@@ -180,9 +180,9 @@ export function Orb({
         }}
       />
 
-      {/* Body — a sphere in the logo's own colours, #3D5AFE into #7C4DFF
-          bottom left to top right, as Maria asked (2026-11-13). It was blue
-          into violet into pink, and before that matte black. */}
+      {/* Body — a sphere in the logo's blue, #0356EB, lighter toward its
+          top right, as Maria asked (2026-11-13). It was blue into violet
+          into pink, and before that matte black. */}
       <span
         ref={bodyRef}
         aria-hidden="true"
@@ -191,12 +191,12 @@ export function Orb({
           width: size * 0.86,
           height: size * 0.86,
           background:
-            "radial-gradient(circle at 32% 26%, hsl(231 100% 92% / 0.9) 0%, transparent 34%), radial-gradient(circle at 50% 50%, transparent 56%, hsl(236 80% 28% / 0.32) 100%), linear-gradient(to top right, #3D5AFE 0%, #4A57FE 50%, #7C4DFF 100%)",
+            "radial-gradient(circle at 32% 26%, hsl(212 100% 92% / 0.9) 0%, transparent 34%), radial-gradient(circle at 50% 50%, transparent 56%, hsl(222 95% 22% / 0.32) 100%), linear-gradient(to top right, #0356EB 0%, #1F6BF5 55%, #3D86FF 100%)",
           /*
            * One faint rim-light. Without it the body is a hole punched in the
            * glow rather than an object standing in front of it.
            */
-          boxShadow: `inset 0 0 0 1px hsl(${hue} / 0.14), inset 0 -12px 40px hsl(236 85% 30% / 0.3), inset 0 10px 30px hsl(231 100% 92% / 0.4)`,
+          boxShadow: `inset 0 0 0 1px hsl(${hue} / 0.14), inset 0 -12px 40px hsl(222 95% 25% / 0.3), inset 0 10px 30px hsl(212 100% 92% / 0.4)`,
         }}
       />
 

@@ -275,8 +275,8 @@ export function CvLibraryView({
 
 function UploadBanner({ onUpload }: { onUpload: () => void }) {
   return (
-    <section className="relative overflow-hidden rounded-[1.5rem] border border-line bg-[linear-gradient(100deg,hsl(var(--surface))_10%,hsl(248_100%_97%)_60%,hsl(258_100%_95%))] p-5 shadow-card sm:p-7">
-      <span aria-hidden className="absolute -right-10 -top-16 size-56 rounded-full bg-[hsl(250_100%_88%/0.6)] blur-3xl" />
+    <section className="relative overflow-hidden rounded-[1.5rem] border border-line bg-[linear-gradient(100deg,hsl(var(--surface))_10%,hsl(214_100%_97%)_60%,hsl(208_100%_95%))] p-5 shadow-card sm:p-7">
+      <span aria-hidden className="absolute -right-10 -top-16 size-56 rounded-full bg-[hsl(214_100%_86%/0.6)] blur-3xl" />
       <div className="relative flex flex-wrap items-center gap-5">
         <span className="hidden size-14 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent shadow-card sm:grid">
           <FileText className="size-6" aria-hidden />
@@ -356,7 +356,7 @@ function Badge({ doc }: { doc: LibraryDoc }) {
     return <span className="rounded-md bg-accent-soft px-2 py-0.5 text-caption font-semibold text-accent">Main CV</span>;
   if (doc.kind === "tailored")
     return (
-      <span className="rounded-md bg-[hsl(258_100%_96%)] px-2 py-0.5 text-caption font-semibold text-[hsl(258_60%_45%)]">
+      <span className="rounded-md bg-[hsl(216_100%_96%)] px-2 py-0.5 text-caption font-semibold text-[hsl(219_90%_40%)]">
         Tailored
       </span>
     );
@@ -805,7 +805,7 @@ function UploadDialog({
         }}
         className={cn(
           "grid place-items-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-colors",
-          dragging ? "border-accent bg-accent-soft" : "border-line bg-[hsl(240_33%_98%)] dark:bg-surface",
+          dragging ? "border-accent bg-accent-soft" : "border-line bg-[hsl(220_33%_98%)] dark:bg-surface",
         )}
       >
         <span className="grid size-12 place-items-center rounded-2xl bg-accent-soft text-accent">
@@ -910,12 +910,12 @@ function Sparkline({ values }: { values: number[] }) {
     <svg aria-hidden viewBox={`0 0 ${W} ${H}`} className="mt-3 h-16 w-full overflow-visible">
       <defs>
         <linearGradient id="insight-line" x1="0" x2="1">
-          <stop offset="0" stopColor="hsl(258 90% 80%)" />
-          <stop offset="1" stopColor="hsl(243 75% 59%)" />
+          <stop offset="0" stopColor="hsl(212 95% 72%)" />
+          <stop offset="1" stopColor="hsl(219 97% 47%)" />
         </linearGradient>
         <linearGradient id="insight-fill" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="hsl(243 75% 59% / 0.18)" />
-          <stop offset="1" stopColor="hsl(243 75% 59% / 0)" />
+          <stop offset="0" stopColor="hsl(219 97% 47% / 0.18)" />
+          <stop offset="1" stopColor="hsl(219 97% 47% / 0)" />
         </linearGradient>
       </defs>
       <path d={`${d} L${last[0]},${H} L${xy[0][0]},${H} Z`} fill="url(#insight-fill)" />
@@ -930,7 +930,7 @@ function Sparkline({ values }: { values: number[] }) {
         viewport={{ once: true }}
         transition={{ duration: 1.2, ease: EASE }}
       />
-      <circle cx={last[0]} cy={last[1]} r={4} fill="hsl(243 75% 59%)" stroke="white" strokeWidth={2} />
+      <circle cx={last[0]} cy={last[1]} r={4} fill="hsl(219 97% 47%)" stroke="white" strokeWidth={2} />
     </svg>
   );
 }
@@ -1025,8 +1025,8 @@ function InsightsPanel({ insights }: { insights: LibraryInsights }) {
 
 function TailorCard({ href }: { href: string }) {
   return (
-    <section className="relative overflow-hidden rounded-[1.25rem] border border-line bg-[linear-gradient(135deg,hsl(248_100%_97%),hsl(262_100%_95%))] p-5 shadow-card">
-      <span aria-hidden className="absolute -bottom-10 -right-8 size-36 rounded-full bg-[hsl(258_100%_88%/0.6)] blur-2xl" />
+    <section className="relative overflow-hidden rounded-[1.25rem] border border-line bg-[linear-gradient(135deg,hsl(214_100%_97%),hsl(206_100%_95%))] p-5 shadow-card">
+      <span aria-hidden className="absolute -bottom-10 -right-8 size-36 rounded-full bg-[hsl(212_100%_86%/0.6)] blur-2xl" />
       <div className="relative">
         <h2 className="flex items-center gap-2 text-lead font-semibold text-ink-strong">
           <Zap className="size-5 text-accent" aria-hidden />

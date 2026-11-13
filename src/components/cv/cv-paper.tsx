@@ -57,7 +57,7 @@ export function CvThumb({ text, className }: { text: string; className?: string 
     <div
       aria-hidden
       className={cn(
-        "relative h-[150px] w-[116px] shrink-0 overflow-hidden rounded-xl bg-white shadow-[0_6px_18px_-8px_hsl(240_30%_30%/0.35)] ring-1 ring-line",
+        "relative h-[150px] w-[116px] shrink-0 overflow-hidden rounded-xl bg-white shadow-[0_6px_18px_-8px_hsl(220_30%_30%/0.35)] ring-1 ring-line",
         className,
       )}
     >

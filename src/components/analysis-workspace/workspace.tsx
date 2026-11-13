@@ -200,13 +200,13 @@ function Verdict({ data }: { data: WorkspaceData }) {
     { key: "demonstrated", n: counts.demonstrated, label: "shown in your experience", fill: "bg-[hsl(152_62%_42%)]" },
     { key: "partial", n: counts.partial, label: "mentioned, not shown", fill: "bg-[hsl(38_95%_54%)]" },
     { key: "missing", n: counts.missing, label: "not in your CV", fill: "bg-[hsl(4_80%_62%)]" },
-    { key: "nice", n: counts.nice, label: counts.nice === 1 ? "nice-to-have" : "nice-to-haves", fill: "bg-[hsl(250_40%_82%)]" },
+    { key: "nice", n: counts.nice, label: counts.nice === 1 ? "nice-to-have" : "nice-to-haves", fill: "bg-[hsl(214_60%_80%)]" },
   ];
   return (
     <div className="app-card relative overflow-hidden">
       <span
         aria-hidden
-        className="pointer-events-none absolute -right-24 -top-32 size-[28rem] rounded-full bg-[radial-gradient(circle,hsl(248_100%_94%),transparent_65%)]"
+        className="pointer-events-none absolute -right-24 -top-32 size-[28rem] rounded-full bg-[radial-gradient(circle,hsl(214_100%_94%),transparent_65%)]"
       />
       <div className="relative p-5 sm:p-8">
         <div className="flex flex-wrap items-center gap-3.5">
@@ -702,7 +702,7 @@ function RequirementRow({ r, open, onToggle }: { r: RequirementItem; open: boole
             transition={{ duration: 0.25, ease: EASE }}
             className="overflow-hidden"
           >
-            <div className="grid gap-4 bg-[hsl(240_33%_99%)] px-4 pb-5 pt-1 dark:bg-surface sm:grid-cols-2 sm:px-5 sm:pl-12">
+            <div className="grid gap-4 bg-[hsl(220_33%_99%)] px-4 pb-5 pt-1 dark:bg-surface sm:grid-cols-2 sm:px-5 sm:pl-12">
               <Field label="The job says">
                 {r.asked ? <Quote>{r.asked}</Quote> : <p className="text-caption text-ink-muted">Read from the ad as a whole.</p>}
                 {r.facets.length ? (

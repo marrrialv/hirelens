@@ -127,7 +127,7 @@ export function CvEditor({ id, text, main }: { id: string; text: string; main: b
         value={value}
         onChange={(e) => setValue(e.target.value)}
         spellCheck
-        className="focus-ring mt-4 min-h-[60vh] w-full resize-y rounded-xl border border-line bg-[hsl(240_33%_99%)] p-4 font-[inherit] text-body leading-relaxed text-ink-strong dark:bg-surface"
+        className="focus-ring mt-4 min-h-[60vh] w-full resize-y rounded-xl border border-line bg-[hsl(220_33%_99%)] p-4 font-[inherit] text-body leading-relaxed text-ink-strong dark:bg-surface"
       />
       {error ? (
         <p role="alert" className="mt-3 rounded-xl bg-[hsl(4_90%_96%)] px-4 py-3 text-caption font-semibold text-[hsl(4_70%_38%)]">

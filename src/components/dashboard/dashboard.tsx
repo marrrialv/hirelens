@@ -198,7 +198,7 @@ function StatCard({ stat, index }: { stat: DashStat; index: number }) {
     <div className="app-card relative flex min-w-0 flex-col overflow-hidden">
       <div className="p-4 pb-0 sm:p-5 sm:pb-0">
         <div className="flex items-center gap-2.5">
-          <span className="hidden size-8 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent ring-1 ring-[hsl(243_75%_59%/0.12)] min-[440px]:grid">
+          <span className="hidden size-8 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent ring-1 ring-[hsl(219_97%_47%/0.12)] min-[440px]:grid">
             <Icon className="size-4" aria-hidden />
           </span>
           <p className="min-w-0 truncate text-[0.6875rem] font-semibold uppercase tracking-[0.1em] text-ink-subtle sm:tracking-[0.12em]">
@@ -226,12 +226,12 @@ function StatCard({ stat, index }: { stat: DashStat; index: number }) {
   );
 }
 
-/* One colour family: the four lines step from blue-indigo to violet. */
+/* One colour family, the logo's blue: the four lines are shades of it. */
 const SHADES = [
-  ["hsl(232 90% 62%)", "hsl(232 95% 70%)"],
-  ["hsl(242 82% 62%)", "hsl(242 90% 72%)"],
-  ["hsl(252 80% 62%)", "hsl(252 90% 74%)"],
-  ["hsl(262 78% 62%)", "hsl(262 88% 74%)"],
+  ["hsl(219 97% 47%)", "hsl(216 95% 62%)"],
+  ["hsl(214 92% 50%)", "hsl(212 95% 66%)"],
+  ["hsl(222 85% 50%)", "hsl(219 92% 68%)"],
+  ["hsl(208 90% 44%)", "hsl(206 92% 62%)"],
 ] as const;
 
 /**
@@ -520,7 +520,7 @@ function ScoreLift({ from, to }: { from: number; to: number }) {
     <div
       role="img"
       aria-label={`From ${from}% to ${to}% if you make these changes: ${gain} points`}
-      className="rounded-2xl border border-line bg-[hsl(240_40%_98.5%)] p-4 dark:bg-surface"
+      className="rounded-2xl border border-line bg-[hsl(220_40%_98.5%)] p-4 dark:bg-surface"
     >
       <div className="flex items-end justify-between gap-2" aria-hidden>
         <div>

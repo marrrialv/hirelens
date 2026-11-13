@@ -420,7 +420,7 @@ function DocBlock({
             ? "bg-[hsl(152_60%_93%)] text-[hsl(156_70%_18%)]"
             : decision?.status === "dismissed"
               ? "text-ink"
-              : "underline decoration-[hsl(258_80%_62%)] decoration-wavy decoration-from-font underline-offset-[5px]",
+              : "underline decoration-[hsl(219_97%_52%)] decoration-wavy decoration-from-font underline-offset-[5px]",
           active && !decision && "bg-accent-soft",
           active && decision && "ring-2 ring-accent/30",
         )}

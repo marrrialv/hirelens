@@ -36,7 +36,7 @@ const COLUMNS: { key: string; label: string; dot: string; stages: Stage[]; targe
   {
     key: "interview",
     label: "Interview",
-    dot: "bg-[hsl(258_80%_62%)]",
+    dot: "bg-[hsl(38_92%_50%)]",
     stages: ["assessment", "interview", "final"],
     target: "interview",
   },
@@ -172,7 +172,7 @@ export function Kanban({
           {...dropProps(saved)}
           className={cn(
             "mb-4 rounded-2xl border p-3 transition-[background-color,border-color] duration-200",
-            over === saved.key ? "border-accent/40 bg-accent-soft" : "border-line bg-[hsl(240_33%_97%)]/80 dark:bg-surface/40",
+            over === saved.key ? "border-accent/40 bg-accent-soft" : "border-line bg-[hsl(220_33%_97%)]/80 dark:bg-surface/40",
           )}
         >
           <h2 className="flex items-center gap-2 px-1.5 pb-3 pt-1 text-body font-semibold text-ink-strong">
@@ -199,7 +199,7 @@ export function Kanban({
                 "flex min-h-[460px] w-[272px] shrink-0 snap-start flex-col rounded-2xl border p-3 transition-[background-color,border-color] duration-200 xl:w-auto xl:min-w-0",
                 isOver
                   ? "border-accent/40 bg-accent-soft"
-                  : "border-line bg-[hsl(240_33%_97%)]/80 dark:bg-surface/40",
+                  : "border-line bg-[hsl(220_33%_97%)]/80 dark:bg-surface/40",
               )}
             >
               <h2 className="flex items-center gap-2 px-1.5 pb-3 pt-1 text-body font-semibold text-ink-strong">
@@ -256,7 +256,7 @@ function Card({
       }}
       onDragEnd={() => setDragging(false)}
       className={cn(
-        "group relative cursor-grab rounded-xl border border-line bg-surface p-3.5 shadow-[0_1px_2px_hsl(240_30%_20%/0.04)] transition-[box-shadow,transform,opacity] duration-200 active:cursor-grabbing [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:shadow-card",
+        "group relative cursor-grab rounded-xl border border-line bg-surface p-3.5 shadow-[0_1px_2px_hsl(220_30%_20%/0.04)] transition-[box-shadow,transform,opacity] duration-200 active:cursor-grabbing [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:shadow-card",
         dragging && "opacity-50 outline-dashed outline-2 outline-offset-2 outline-accent/40",
       )}
     >

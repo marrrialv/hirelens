@@ -265,7 +265,7 @@ function Verdict({ analyses }: { analyses: AnalysisResult[] }) {
     >
       <span
         aria-hidden
-        className="hub-glow -right-10 -top-16 size-64 bg-[hsl(258_95%_70%/0.55)]"
+        className="hub-glow -right-10 -top-16 size-64 bg-[hsl(214_95%_70%/0.55)]"
       />
       <span
         aria-hidden

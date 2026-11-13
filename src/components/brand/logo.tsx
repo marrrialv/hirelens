@@ -59,8 +59,8 @@ export function LogoMark({
       {gradient ? (
         <defs>
           <linearGradient id={id} x1="0" y1="64" x2="64" y2="0" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="#3D5AFE" />
-            <stop offset="1" stopColor="#7C4DFF" />
+            <stop offset="0" stopColor="#0356EB" />
+            <stop offset="1" stopColor="#0356EB" />
           </linearGradient>
         </defs>
       ) : null}

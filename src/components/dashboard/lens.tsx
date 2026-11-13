@@ -117,8 +117,8 @@ export function Lens({ jobs }: { jobs: LensJob[] }) {
         >
           <defs>
             <linearGradient id="lens-arc" gradientUnits="userSpaceOnUse" x1="40" y1="300" x2="400" y2="300">
-              <stop offset="0" stopColor="hsl(236 80% 60%)" />
-              <stop offset="1" stopColor="hsl(252 74% 60%)" />
+              <stop offset="0" stopColor="hsl(214 95% 58%)" />
+              <stop offset="1" stopColor="hsl(219 97% 47%)" />
             </linearGradient>
           </defs>
 

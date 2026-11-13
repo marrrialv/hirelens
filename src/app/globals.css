@@ -3159,50 +3159,51 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
 
 /*
  * ===================================================================
- * THE APP'S PALETTE — indigo and violet, signed-in screens only
+ * THE APP'S PALETTE — the logo's blue, signed-in screens only
  * ===================================================================
  *
- * Maria's mockups (2026-11-12) put the product on a pale lavender ground
- * with an indigo-to-violet accent, soft blue and violet light at the
- * edges, and white cards. The landing page keeps its own blue: these
+ * Maria's mockups (2026-11-12) set the layout: white cards on a pale
+ * ground with soft light at the edges. Their indigo-to-violet accent was
+ * replaced on 2026-11-13, at her request, by the logo's own blue, #0356EB
+ * (`hsl(219 97% 47%)`), on every button, link, tint and chart. These
  * variables are redefined on the signed-in shell (and on <body> while the
  * shell is mounted, so menus and toasts portalled out of it match), never
  * on :root.
  *
- * Indigo #4F46E5 clears 6.3:1 under white text and 5.8:1 as text on the
- * page, so the one value serves as fill and as ink, the way the blue did.
+ * #0356EB clears 6.0:1 under white text and as text on white, so the one
+ * value serves as fill and as ink.
  */
 @layer base {
   .app-palette {
-    --accent: 243 75% 59%;
-    --accent-fill: 243 75% 59%;
-    --accent-hover: 245 68% 50%;
-    --accent-soft: 240 100% 97%;
-    --brand-mark: 243 75% 59%;
-    --canvas: 240 33% 97.5%;
-    --line: 236 28% 92%;
+    --accent: 219 97% 47%;
+    --accent-fill: 219 97% 47%;
+    --accent-hover: 219 97% 41%;
+    --accent-soft: 216 100% 96.5%;
+    --brand-mark: 219 97% 47%;
+    --canvas: 220 33% 97.5%;
+    --line: 220 26% 91%;
     --ink-strong: 232 47% 12%;
     --ink: 232 25% 20%;
     --ink-muted: 230 13% 38%;
     --ink-subtle: 230 10% 46%;
-    --violet: 258 76% 58%;
-    --shadow-card: 0 1px 2px hsl(240 30% 20% / 0.04), 0 10px 30px -14px hsl(245 60% 40% / 0.14);
-    --shadow-float: 0 8px 28px -10px hsl(245 70% 45% / 0.28);
+    --violet: 214 95% 55%;
+    --shadow-card: 0 1px 2px hsl(220 30% 20% / 0.04), 0 10px 30px -14px hsl(220 50% 30% / 0.14);
+    --shadow-float: 0 8px 28px -10px hsl(219 90% 42% / 0.3);
   }
   :root.dark .app-palette,
   .dark .app-palette {
-    --accent: 243 92% 74%;
-    --accent-fill: 243 75% 60%;
-    --accent-hover: 243 75% 66%;
-    --accent-soft: 243 40% 20%;
-    --brand-mark: 243 92% 74%;
-    --canvas: 236 22% 7%;
-    --line: 236 14% 17%;
+    --accent: 219 100% 70%;
+    --accent-fill: 219 97% 50%;
+    --accent-hover: 219 100% 58%;
+    --accent-soft: 219 45% 18%;
+    --brand-mark: 219 100% 70%;
+    --canvas: 222 22% 7%;
+    --line: 222 14% 17%;
     --ink-strong: 236 30% 96%;
     --ink: 236 18% 86%;
     --ink-muted: 236 10% 70%;
     --ink-subtle: 236 8% 62%;
-    --violet: 258 90% 74%;
+    --violet: 214 100% 72%;
   }
 }
 
@@ -3221,9 +3222,9 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(58rem 34rem at 72% -8%, hsl(248 100% 93% / 0.95), transparent 62%),
+      radial-gradient(58rem 34rem at 72% -8%, hsl(214 100% 93% / 0.95), transparent 62%),
       radial-gradient(40rem 30rem at -6% 34%, hsl(214 100% 94% / 0.85), transparent 62%),
-      radial-gradient(44rem 32rem at 104% 96%, hsl(284 90% 95% / 0.8), transparent 62%);
+      radial-gradient(44rem 32rem at 104% 96%, hsl(205 100% 95% / 0.8), transparent 62%);
   }
   .dark .app-canvas::before {
     opacity: 0.18;
@@ -3232,13 +3233,11 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
   /* The one gradient: indigo into violet, for the primary action and the
      emphasised words of a headline. */
   .app-gradient {
-    background-image: linear-gradient(100deg, hsl(243 75% 59%), hsl(258 74% 55%));
+    background-image: linear-gradient(180deg, hsl(217 97% 51%), hsl(219 97% 46%));
   }
+  /* The emphasised words of a headline: the logo's blue, solid. */
   .app-gradient-text {
-    background-image: linear-gradient(95deg, hsl(228 92% 58%), hsl(258 100% 64%));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    color: hsl(var(--accent));
   }
 
   /* A white card on the lavender ground, as in the mockups. */
@@ -3249,22 +3248,21 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
     box-shadow: var(--shadow-card);
   }
 
-  /* The coach's orb: a sphere in the logo's own two colours — #3D5AFE
-     running into #7C4DFF, bottom left to top right, as the mark does —
-     with a highlight and an edge shade for volume. It breathes while it
-     waits. */
+  /* The coach's orb: a sphere in the logo's blue, #0356EB, lighter toward
+     its top right, with a highlight and an edge shade for volume. It
+     breathes while it waits. */
   .coach-orb {
     background:
-      radial-gradient(circle at 32% 26%, hsl(231 100% 92% / 0.9) 0%, transparent 34%),
-      radial-gradient(circle at 50% 50%, transparent 56%, hsl(236 80% 28% / 0.32) 100%),
-      linear-gradient(to top right, #3d5afe 0%, #4a57fe 50%, #7c4dff 100%);
+      radial-gradient(circle at 32% 26%, hsl(212 100% 92% / 0.9) 0%, transparent 34%),
+      radial-gradient(circle at 50% 50%, transparent 56%, hsl(222 95% 22% / 0.32) 100%),
+      linear-gradient(to top right, #0356eb 0%, #1f6bf5 55%, #3d86ff 100%);
     box-shadow:
-      0 30px 70px -24px hsl(231 99% 55% / 0.5),
-      inset 0 -12px 40px hsl(236 85% 30% / 0.3),
-      inset 0 10px 30px hsl(231 100% 92% / 0.4);
+      0 30px 70px -24px hsl(219 97% 45% / 0.5),
+      inset 0 -12px 40px hsl(222 95% 25% / 0.3),
+      inset 0 10px 30px hsl(212 100% 92% / 0.4);
   }
   .coach-ring {
-    border: 1px solid hsl(231 70% 68% / 0.24);
+    border: 1px solid hsl(219 70% 60% / 0.24);
     border-radius: 9999px;
   }
   /* A second drift on its own period, so two floating things never move
@@ -3333,18 +3331,18 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
     box-shadow: var(--shadow-card), 0 0 0 1px hsl(var(--line));
   }
 
-  /* One primary button: the indigo-to-violet sweep, set in semibold, as
-     on every redesigned screen. (`btn-primary` is the shared Button.) */
+  /* One primary button: the logo's blue, set in semibold, as on every
+     redesigned screen. (`btn-primary` is the shared Button.) */
   .app-palette .btn-primary {
-    background-image: linear-gradient(100deg, hsl(243 75% 59%), hsl(258 74% 55%));
+    background-image: linear-gradient(180deg, hsl(217 97% 51%), hsl(219 97% 46%));
     font-weight: 600;
     box-shadow: var(--shadow-float);
   }
   .app-palette .btn-primary:hover {
-    background-image: linear-gradient(100deg, hsl(245 68% 52%), hsl(258 70% 49%));
+    background-image: linear-gradient(180deg, hsl(219 97% 45%), hsl(220 97% 40%));
   }
 
-  /* A selected filter is indigo on lavender, as everywhere else in the app. */
+  /* A selected filter is blue on pale blue, as everywhere else in the app. */
   .app-palette .filter-pill[data-active] {
     background-color: hsl(var(--accent-soft));
     color: hsl(var(--accent));
@@ -3396,8 +3394,8 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
    a little violet low on the right. */
 .app-canvas::before {
   background:
-    radial-gradient(30rem 22rem at 78% 4%, hsl(252 100% 91% / 0.7), transparent 66%),
-    radial-gradient(44rem 32rem at 70% 0%, hsl(246 100% 93% / 0.9), transparent 62%),
+    radial-gradient(30rem 22rem at 78% 4%, hsl(214 100% 91% / 0.7), transparent 66%),
+    radial-gradient(44rem 32rem at 70% 0%, hsl(218 100% 94% / 0.9), transparent 62%),
     radial-gradient(38rem 28rem at 2% 34%, hsl(214 100% 94% / 0.85), transparent 62%);
 }
 .app-canvas::after {
@@ -3406,7 +3404,7 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(40rem 30rem at 100% 100%, hsl(284 90% 95% / 0.7), transparent 62%);
+  background: radial-gradient(40rem 30rem at 100% 100%, hsl(205 100% 95% / 0.7), transparent 62%);
 }
 .dark .app-canvas::after {
   opacity: 0.16;
@@ -3520,7 +3518,7 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
   scale: 0 1;
   opacity: 0;
   pointer-events: none;
-  background: hsl(243 75% 59%);
+  background: hsl(219 97% 47%);
 }
 
 /* ---------------------------------------------------------- Surfaces --- */
@@ -3531,13 +3529,13 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
  * and a short soft fall. No coloured glow.
  */
 .app-palette .app-card {
-  background: linear-gradient(180deg, hsl(0 0% 100%), hsl(240 50% 99.3%));
-  border-color: hsl(236 33% 90%);
+  background: linear-gradient(180deg, hsl(0 0% 100%), hsl(220 50% 99.3%));
+  border-color: hsl(220 26% 90%);
   box-shadow:
     inset 0 1px 0 hsl(0 0% 100%),
     0 1px 2px hsl(232 30% 15% / 0.05),
     0 4px 12px -6px hsl(232 30% 15% / 0.06),
-    0 16px 32px -22px hsl(240 40% 30% / 0.16);
+    0 16px 32px -22px hsl(220 40% 30% / 0.16);
 }
 .dark .app-palette .app-card {
   background: hsl(var(--surface));
@@ -3554,13 +3552,13 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
 }
 @media (hover: hover) and (pointer: fine) {
   .app-palette :is(a, button).app-card:hover {
-    border-color: hsl(238 30% 82%);
+    border-color: hsl(220 26% 82%);
     translate: 0 -1px;
     box-shadow:
       inset 0 1px 0 hsl(0 0% 100%),
       0 1px 2px hsl(232 30% 15% / 0.06),
       0 8px 20px -8px hsl(232 30% 15% / 0.1),
-      0 22px 40px -24px hsl(240 40% 30% / 0.2);
+      0 22px 40px -24px hsl(220 40% 30% / 0.2);
   }
 }
 
@@ -3664,22 +3662,22 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
  */
 .lens-track {
   fill: none;
-  stroke: hsl(238 40% 91%);
+  stroke: hsl(218 40% 91%);
   stroke-width: 12;
   stroke-linecap: round;
 }
 .dark .lens-track { stroke: hsl(238 20% 22%); }
 .lens-tick {
-  stroke: hsl(236 26% 84%);
+  stroke: hsl(220 22% 84%);
   stroke-width: 2;
   stroke-linecap: round;
 }
 .lens-tick.is-major {
-  stroke: hsl(236 22% 70%);
+  stroke: hsl(220 18% 70%);
   stroke-width: 2.5;
 }
 .lens-tick.is-lit {
-  stroke: hsl(243 75% 59%);
+  stroke: hsl(219 97% 47%);
 }
 .lens-arc {
   fill: none;
@@ -3696,12 +3694,12 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
   display: grid;
   place-items: center;
   border-radius: 9999px;
-  background: linear-gradient(180deg, hsl(0 0% 100%), hsl(240 40% 98.5%));
-  border: 1px solid hsl(236 33% 90%);
+  background: linear-gradient(180deg, hsl(0 0% 100%), hsl(220 40% 98.5%));
+  border: 1px solid hsl(220 26% 90%);
   box-shadow:
     inset 0 1px 0 hsl(0 0% 100%),
     0 1px 2px hsl(232 30% 15% / 0.05),
-    0 18px 36px -20px hsl(240 40% 25% / 0.22);
+    0 18px 36px -20px hsl(220 40% 25% / 0.22);
 }
 .dark .lens-disc {
   background: hsl(var(--surface));
@@ -3718,13 +3716,13 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
   padding: 3px;
   background: hsl(0 0% 100%);
   box-shadow:
-    0 0 0 1px hsl(236 33% 88%),
+    0 0 0 1px hsl(220 26% 88%),
     0 6px 14px -6px hsl(232 30% 15% / 0.2);
   transition: scale 200ms var(--ease-out-quint);
 }
 .lens-mark.is-best {
   box-shadow:
-    0 0 0 2px hsl(243 75% 59%),
+    0 0 0 2px hsl(219 97% 47%),
     0 6px 14px -6px hsl(232 30% 15% / 0.24);
 }
 .lens-mark-score {
@@ -3780,7 +3778,7 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
   to { stroke-dashoffset: calc(var(--to) * 1px); }
 }
 @keyframes lens-light {
-  from { stroke: hsl(236 26% 84%); }
+  from { stroke: hsl(220 22% 84%); }
 }
 @keyframes lens-mark-in {
   from { opacity: 0; scale: 0.9; }
