@@ -19,6 +19,11 @@ import { useSyncExternalStore } from "react";
  * out for those readers: the app's `MotionConfig reducedMotion="user"`
  * (components/motion/app-motion.tsx) makes motion jump every transform and
  * keep only the fade.
+ *
+ * The landing page has the same hook as `useReducedMotionSafe` in
+ * motion/scene.tsx. This copy is for the app, so its screens do not pull
+ * in the landing page's scroll-scene module, and the landing page is not
+ * touched by app work.
  */
 const QUERY = "(prefers-reduced-motion: reduce)";
 
