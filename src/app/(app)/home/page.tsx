@@ -178,6 +178,7 @@ export default async function HomePage() {
         title: action.label,
         line: action.because.split(/(?<=\.)\s/)[0],
         href: action.href,
+        lift: action.lift,
       }}
       jobs={jobs}
       firstName={firstName}

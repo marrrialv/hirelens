@@ -8,7 +8,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   BriefcaseBusiness,
-  Check,
   CircleCheck,
   FileText,
   Mic,
@@ -64,6 +63,8 @@ export interface DashNext {
   title: string;
   line: string;
   href: string;
+  /** The score now and the ceiling the step reaches, when it is about a score. */
+  lift?: { from: number; to: number };
 }
 
 const ICONS = {
@@ -472,64 +473,83 @@ function RecentAnalysis({ recent }: { recent: DashRecent | null }) {
 function NextStep({ next }: { next: DashNext }) {
   return (
     <section className="app-card relative overflow-hidden p-5 sm:p-6">
-      <div className="relative z-[1] max-w-[62%]">
-        <h2 className="flex items-center gap-2.5 text-[1.1875rem] font-semibold tracking-[-0.015em] text-ink-strong">
-          <span className="grid size-9 place-items-center rounded-full bg-accent-soft text-accent">
-            <Target className="size-[18px]" aria-hidden />
-          </span>
-          Your next step
-        </h2>
-        <p className="mt-3 text-body font-semibold leading-snug text-ink-strong">{next.title}</p>
-        <p className="mt-1 line-clamp-3 text-caption leading-relaxed text-ink-muted">
-          {next.line}
-        </p>
-        <Link
-          href={next.href}
-          className="focus-ring pressable group mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-accent-soft px-4 text-caption font-semibold text-accent ring-1 ring-accent/15"
-        >
-          Get started
-          <ArrowRight
-            className="size-3.5 transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5"
-            aria-hidden
-          />
-        </Link>
-      </div>
-
-      {/* A checklist, ticking itself off. Decorative. */}
+      <h2 className="flex items-center gap-2.5 text-[1.1875rem] font-semibold tracking-[-0.015em] text-ink-strong">
+        <span className="grid size-9 place-items-center rounded-full bg-accent-soft text-accent">
+          <Target className="size-[18px]" aria-hidden />
+        </span>
+        Your next step
+      </h2>
       <div
-        aria-hidden
-        className="absolute right-5 top-1/2 hidden w-[36%] -translate-y-1/2 sm:block"
+        className={cn(
+          "mt-3 grid grid-cols-1 gap-5",
+          next.lift && "sm:grid-cols-[minmax(0,1fr)_minmax(0,11.5rem)] sm:items-center",
+        )}
       >
-        <span className="absolute -right-6 -top-10 size-36 rounded-full bg-[hsl(248_100%_94%)] blur-xl" />
-        <div className="relative ml-auto w-[150px]">
-          <div className="relative rotate-[-6deg] rounded-2xl border border-white bg-white/90 p-3.5 shadow-[0_18px_36px_-18px_hsl(245_60%_40%/0.5)]">
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className={cn("flex items-center gap-2", i > 0 && "mt-2.5")}
-              >
-                <motion.span
-                  initial={{ scale: 0.85, opacity: 0 }}
-                  whileInView={{ scale: 1, opacity: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.24, ease: EASE, delay: 0.25 + i * 0.12 }}
-                  className="grid size-4 place-items-center rounded-[5px] bg-accent-fill text-on-accent"
-                >
-                  <Check className="size-3" strokeWidth={3} />
-                </motion.span>
-                <span
-                  className="h-2 flex-1 rounded-full bg-[hsl(240_40%_90%)]"
-                  style={{ width: `${[80, 64, 72][i]}%` }}
-                />
-              </div>
-            ))}
-            <span className="absolute -bottom-3 -right-2 grid size-8 place-items-center rounded-full bg-[hsl(var(--violet))] text-white shadow-float">
-              <Check className="size-4" strokeWidth={3} />
-            </span>
-          </div>
+        <div className="min-w-0">
+          <p className="text-body font-semibold leading-snug text-ink-strong">{next.title}</p>
+          <p className="mt-1 line-clamp-4 text-caption leading-relaxed text-ink-muted">{next.line}</p>
+          <Link
+            href={next.href}
+            className="focus-ring pressable group mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-accent-soft px-4 text-caption font-semibold text-accent ring-1 ring-accent/15"
+          >
+            Get started
+            <ArrowRight
+              className="size-3.5 transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5"
+              aria-hidden
+            />
+          </Link>
         </div>
+        {next.lift ? <ScoreLift from={next.lift.from} to={next.lift.to} /> : null}
       </div>
     </section>
+  );
+}
+
+/**
+ * What the next step is worth, drawn: the match now, and where the fixes
+ * take it. The bar fills to today's score, then the part you can win back
+ * extends from its end in green — the same two figures as the sentence
+ * beside it ("win back 7 points"), and the same ceiling the analysis shows.
+ *
+ * It replaced a tilted checklist that ticked itself off: decoration that
+ * said nothing about this step.
+ */
+function ScoreLift({ from, to }: { from: number; to: number }) {
+  const gain = Math.max(0, to - from);
+  return (
+    <div
+      role="img"
+      aria-label={`From ${from}% to ${to}% if you make these changes: ${gain} points`}
+      className="rounded-2xl border border-line bg-[hsl(240_40%_98.5%)] p-4 dark:bg-surface"
+    >
+      <div className="flex items-end justify-between gap-2" aria-hidden>
+        <div>
+          <p className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-ink-subtle">Now</p>
+          <p className="mt-1 text-[1.5rem] font-semibold leading-none tracking-[-0.04em] text-ink-strong">
+            {from}
+            <span className="text-[0.6em] text-ink-muted">%</span>
+          </p>
+        </div>
+        <ArrowRight className="mb-1 size-4 text-ink-subtle" aria-hidden />
+        <div className="text-right">
+          <p className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-ink-subtle">After</p>
+          <p className="lift-after mt-1 text-[1.5rem] font-semibold leading-none tracking-[-0.04em] text-[hsl(158_70%_30%)]">
+            {to}
+            <span className="text-[0.6em]">%</span>
+          </p>
+        </div>
+      </div>
+      <div aria-hidden className="relative mt-3.5 h-2.5 overflow-hidden rounded-full bg-sunken">
+        <span className="lift-now absolute inset-y-0 left-0 rounded-l-full bg-accent-fill" style={{ width: `${from}%` }} />
+        <span
+          className="lift-gain absolute inset-y-0 rounded-r-full bg-[hsl(158_64%_42%)]"
+          style={{ left: `${from}%`, width: `${gain}%` }}
+        />
+      </div>
+      <p aria-hidden className="lift-after mt-2.5 text-[0.75rem] font-semibold text-[hsl(158_70%_28%)]">
+        +{gain} {gain === 1 ? "point" : "points"} to win back
+      </p>
+    </div>
   );
 }
 

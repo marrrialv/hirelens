@@ -92,6 +92,12 @@ export interface NextAction {
   because: string;
   /** Never more than two. A third option is a menu, and a menu is not advice. */
   alternatives: { label: string; href: string }[];
+  /**
+   * Where the action takes a score, when it is about one: the match now,
+   * and the ceiling the modelled fixes reach (score + recoverable, capped
+   * at 100 — the same ceiling the analysis page shows).
+   */
+  lift?: { from: number; to: number };
 }
 
 /** Minutes, rounded to something a person would say out loud. */
@@ -189,6 +195,10 @@ export function dashboardAction(
         { label: "Analyse another job", href: "/analyze" },
         { label: "See everything you are tracking", href: "/applications" },
       ],
+      lift: {
+        from: best.analysis.score,
+        to: Math.min(100, best.analysis.score + best.recoverable),
+      },
     };
   }
 

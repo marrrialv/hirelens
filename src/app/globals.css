@@ -3804,3 +3804,29 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
 @keyframes stat-wipe {
   from { clip-path: inset(0 100% 0 0); }
 }
+
+/* ------------------------------------------------------- Score lift --- */
+
+/* The next step's worth: the bar fills to today's score, then the part you
+   can win back extends from its end, then the figure it reaches appears. */
+.lift-now,
+.lift-gain {
+  transform-origin: 0 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lift-now {
+    animation: lift-grow 700ms var(--ease-out-quint) 250ms both;
+  }
+  .lift-gain {
+    animation: lift-grow 520ms var(--ease-out-quint) 950ms both;
+  }
+  .lift-after {
+    animation: lift-show 320ms ease-out 1350ms both;
+  }
+}
+@keyframes lift-grow {
+  from { scale: 0 1; }
+}
+@keyframes lift-show {
+  from { opacity: 0; }
+}
