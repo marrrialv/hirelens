@@ -207,14 +207,14 @@ export function InterviewSimulator({
           the product that is a *place* rather than a document, and it should
           feel like the lights went down.
         */
-        <section className="relative overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_30%_40%,hsl(248_100%_97%),hsl(var(--surface))_70%)] px-5 py-10 sm:px-10 sm:py-12">
+        <section className="relative overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_30%_40%,hsl(231_100%_97%),hsl(var(--surface))_70%)] px-5 py-10 sm:px-10 sm:py-12">
           {/* A pool of light behind the sphere, so the room has a centre. */}
           <span
             aria-hidden="true"
             className="pointer-events-none absolute left-1/2 top-1/2 size-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
             style={{
               background:
-                "radial-gradient(circle, hsl(250 100% 80% / 0.22) 0%, transparent 62%)",
+                "radial-gradient(circle, hsl(231 100% 80% / 0.2) 0%, transparent 62%)",
             }}
           />
           {/*

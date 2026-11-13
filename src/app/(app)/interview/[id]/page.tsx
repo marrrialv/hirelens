@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { keySkills, SESSION_LENGTH } from "@/lib/interview-session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Square } from "lucide-react";
@@ -25,16 +26,13 @@ export default async function SimulatorPage({
   if (!analysis) notFound();
 
   // Eight questions is roughly a real loop's worth without becoming a slog.
-  const questions = analysis.interview.questions.slice(0, 8);
+  const questions = analysis.interview.questions.slice(0, SESSION_LENGTH);
   const heading = jobHeading(analysis.job.company, analysis.job.title);
   const job = {
     id: analysis.id,
     company: heading.title,
     role: heading.subtitle,
-    skills: [...analysis.skillRows]
-      .sort((x, y) => (x.importance === y.importance ? 0 : x.importance === "required" ? -1 : 1))
-      .slice(0, 3)
-      .map((row) => row.skill),
+    skills: keySkills(analysis.skillRows),
     questions: analysis.interview.questions.length,
   };
 

@@ -3249,19 +3249,22 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
     box-shadow: var(--shadow-card);
   }
 
-  /* The coach's orb: a sphere of light that breathes while it waits. */
+  /* The coach's orb: a sphere in the logo's own two colours — #3D5AFE
+     running into #7C4DFF, bottom left to top right, as the mark does —
+     with a highlight and an edge shade for volume. It breathes while it
+     waits. */
   .coach-orb {
     background:
-      radial-gradient(circle at 34% 30%, hsl(200 100% 88%) 0%, transparent 34%),
-      radial-gradient(circle at 70% 72%, hsl(285 95% 70%) 0%, transparent 52%),
-      radial-gradient(circle at 50% 50%, hsl(236 95% 62%) 0%, hsl(252 90% 60%) 58%, hsl(268 85% 66%) 100%);
+      radial-gradient(circle at 32% 26%, hsl(231 100% 92% / 0.9) 0%, transparent 34%),
+      radial-gradient(circle at 50% 50%, transparent 56%, hsl(236 80% 28% / 0.32) 100%),
+      linear-gradient(to top right, #3d5afe 0%, #4a57fe 50%, #7c4dff 100%);
     box-shadow:
-      0 30px 80px -20px hsl(248 90% 55% / 0.55),
-      inset 0 -12px 40px hsl(270 90% 40% / 0.35),
-      inset 0 10px 30px hsl(200 100% 92% / 0.5);
+      0 30px 70px -24px hsl(231 99% 55% / 0.5),
+      inset 0 -12px 40px hsl(236 85% 30% / 0.3),
+      inset 0 10px 30px hsl(231 100% 92% / 0.4);
   }
   .coach-ring {
-    border: 1px solid hsl(243 60% 70% / 0.22);
+    border: 1px solid hsl(231 70% 68% / 0.24);
     border-radius: 9999px;
   }
   /* A second drift on its own period, so two floating things never move
@@ -3271,7 +3274,7 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
   }
   @media (prefers-reduced-motion: no-preference) {
     .coach-orb {
-      animation: coach-breathe 5.5s ease-in-out infinite, coach-spin 18s linear infinite;
+      animation: coach-breathe 5.5s ease-in-out infinite;
     }
     .coach-ring {
       animation: coach-ripple 5.5s ease-in-out infinite;
@@ -3282,9 +3285,6 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
   @keyframes coach-breathe {
     0%, 100% { scale: 1; }
     50% { scale: 1.045; }
-  }
-  @keyframes coach-spin {
-    to { rotate: 360deg; }
   }
   @keyframes coach-ripple {
     0%, 100% { scale: 1; opacity: 0.9; }

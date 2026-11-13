@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { keySkills } from "@/lib/interview-session";
 import { requireUser } from "@/lib/auth/session";
 import { listAnalyses } from "@/lib/db/store";
 import { PageHeader } from "@/components/shell/page-header";
@@ -33,10 +34,7 @@ export default async function InterviewCoachPage() {
         company: heading.title,
         role: heading.subtitle,
         /* The things the job most insists on: required ones first. */
-        skills: [...a.skillRows]
-          .sort((x, y) => (x.importance === y.importance ? 0 : x.importance === "required" ? -1 : 1))
-          .slice(0, 3)
-          .map((row) => row.skill),
+        skills: keySkills(a.skillRows),
         questions: a.interview.questions.length,
       };
     });

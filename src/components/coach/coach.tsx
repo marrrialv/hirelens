@@ -27,6 +27,7 @@ export interface CoachJob {
   company: string;
   role: string;
   skills: string[];
+  /** Every question the job's analysis prepared. */
   questions: number;
 }
 
@@ -45,7 +46,7 @@ export function Orb({ size = 200 }: { size?: number }) {
         <span className="coach-ring absolute" style={{ width: size * 1.25, height: size * 1.25 }} />
       </div>
       <span
-        className="absolute rounded-full bg-[hsl(250_100%_80%)] opacity-50 blur-3xl"
+        className="absolute rounded-full bg-[hsl(231_100%_80%)] opacity-45 blur-3xl"
         style={{ width: size * 1.1, height: size * 1.1 }}
       />
       <span className="coach-orb relative rounded-full" style={{ width: size, height: size }} />
@@ -60,9 +61,12 @@ export function CoachRoom({ jobs, canSpeak }: { jobs: CoachJob[]; canSpeak: bool
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <section className="coach-stage app-card relative flex min-h-[520px] flex-col items-center justify-center overflow-hidden px-6 py-10 text-center">
-        <div className="-my-10 scale-[0.72] sm:scale-90 lg:scale-100">
-          <Orb size={180} />
+      {/* Sized to fit a laptop screen with the page header and the cards
+          beside it: the orb's rings are 1.9 times the sphere, so the sphere
+          stays small and the outer ring is allowed to run under the edges. */}
+      <section className="coach-stage app-card relative flex flex-col items-center justify-center overflow-hidden px-6 pb-8 pt-4 text-center">
+        <div className="-my-6">
+          <Orb size={136} />
         </div>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
@@ -136,7 +140,7 @@ export function ContextCard({
     <section className="app-card p-5">
       <h2 className="text-lead font-semibold tracking-[-0.015em] text-ink-strong">Your context</h2>
       {job ? (
-        <dl className="mt-4 space-y-4">
+        <dl className="mt-3 space-y-3">
           <div className="flex items-start gap-3">
             <dt className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
               <BriefcaseBusiness className="size-[18px]" aria-label="Role" />
@@ -167,7 +171,7 @@ export function ContextCard({
           <DropdownMenu.Trigger asChild>
             <button
               type="button"
-              className="focus-ring pressable mx-auto mt-5 flex h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 text-caption font-semibold text-accent shadow-card"
+              className="focus-ring pressable mx-auto mt-4 flex h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 text-caption font-semibold text-accent shadow-card"
             >
               <RefreshCw className="size-3.5" aria-hidden />
               Change
@@ -215,7 +219,7 @@ export function TipsCard() {
   return (
     <section className="app-card p-5">
       <h2 className="text-lead font-semibold tracking-[-0.015em] text-ink-strong">Interview tips</h2>
-      <ul className="mt-4 space-y-3">
+      <ul className="mt-3 space-y-2.5">
         {TIPS.map((tip, i) => (
           <motion.li
             key={tip}
