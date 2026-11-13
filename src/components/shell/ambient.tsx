@@ -133,3 +133,90 @@ export function NavProgress() {
 
   return <div aria-hidden ref={bar} className="nav-progress" />;
 }
+
+/**
+ * Cards below the first screen settle in once, as they come into view.
+ *
+ * Each card under the fold is held at the first frame of its entrance —
+ * hidden, a little low, a little soft — and played the first time it
+ * enters the viewport; the animation is cancelled once it has landed, so
+ * the card's own styles and hover transitions are its own again. Cards
+ * already on screen are left alone: the screen's entrance has them. New
+ * screens are scanned as they arrive.
+ *
+ * The Web Animations API rather than a class or attribute: on a first load
+ * the shell is live before the page inside it has hydrated, and an
+ * attribute written onto server HTML that React has not adopted yet is a
+ * hydration mismatch. An animation leaves the markup untouched.
+ */
+const REVEAL: Keyframe[] = [
+  { opacity: 0, translate: "0 40px", scale: "0.97", filter: "blur(6px)" },
+  { opacity: 1, translate: "0 0", scale: "1", filter: "blur(0px)" },
+];
+
+export function ScrollReveal() {
+  React.useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!("IntersectionObserver" in window)) return;
+    const stage = document.querySelector(".route-stage");
+    if (!stage || typeof stage.animate !== "function") return;
+
+    const seen = new WeakSet<Element>();
+    const held = new Map<Element, Animation>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const animation = held.get(entry.target);
+          io.unobserve(entry.target);
+          held.delete(entry.target);
+          if (!animation) continue;
+          animation.onfinish = () => animation.cancel();
+          animation.play();
+        }
+      },
+      { rootMargin: "0px 0px -6% 0px", threshold: 0.06 },
+    );
+
+    let frame = 0;
+    const scan = () => {
+      frame = 0;
+      /* Cards from a screen that has gone. */
+      held.forEach((animation, el) => {
+        if (el.isConnected) return;
+        io.unobserve(el);
+        held.delete(el);
+      });
+      const fold = window.innerHeight;
+      stage.querySelectorAll<HTMLElement>(".app-card, .panel").forEach((el) => {
+        if (seen.has(el)) return;
+        seen.add(el);
+        /* A card inside a card goes in with its parent; a screen's own
+           top-level block has the stage entrance instead. */
+        if (el.parentElement?.closest(".app-card, .panel")) return;
+        if (el.matches(".route-stage > * > *")) return;
+        if (el.getBoundingClientRect().top < fold * 0.94) return;
+        const animation = el.animate(REVEAL, {
+          duration: 1000,
+          easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+          fill: "both",
+        });
+        animation.pause();
+        held.set(el, animation);
+        io.observe(el);
+      });
+    };
+    scan();
+    const mo = new MutationObserver(() => {
+      if (!frame) frame = requestAnimationFrame(scan);
+    });
+    mo.observe(stage, { childList: true, subtree: true });
+    return () => {
+      io.disconnect();
+      mo.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+      held.forEach((animation) => animation.cancel());
+    };
+  }, []);
+  return null;
+}

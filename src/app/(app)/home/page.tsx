@@ -10,6 +10,7 @@ import {
   type DashRecent,
   type DashStat,
 } from "@/components/dashboard/dashboard";
+import type { LensJob } from "@/components/dashboard/lens";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -77,7 +78,6 @@ export default async function HomePage() {
       series: cumulative(analyses.map((a) => a.createdAt), ms),
       trend: plus(thisMonth(analyses.map((a) => a.createdAt), now)),
       up: thisMonth(analyses.map((a) => a.createdAt), now) > 0,
-      tone: "lavender",
     },
     {
       key: "matches",
@@ -86,7 +86,6 @@ export default async function HomePage() {
       series: cumulative(leads.map((l) => l.capturedAt), ms),
       trend: plus(thisMonth(leads.map((l) => l.capturedAt), now)),
       up: thisMonth(leads.map((l) => l.capturedAt), now) > 0,
-      tone: "mint",
     },
     {
       key: "average",
@@ -106,7 +105,6 @@ export default async function HomePage() {
               ? `${avgShift}% this month`
               : "Level this month",
       up: avgShift !== null ? avgShift > 0 : null,
-      tone: "peach",
     },
     {
       key: "applications",
@@ -115,7 +113,6 @@ export default async function HomePage() {
       series: cumulative(sentDates, ms),
       trend: plus(thisMonth(sentDates, now)),
       up: thisMonth(sentDates, now) > 0,
-      tone: "amber",
     },
   ];
 
@@ -158,7 +155,18 @@ export default async function HomePage() {
   }
 
   const action = dashboardAction(user, analyses, applications);
-  const best = analyses.length ? Math.max(...analyses.map((a) => a.score)) : null;
+  /* The lens: the latest checks, newest first, each at its own score. */
+  const jobs: LensJob[] = [...byDate]
+    .reverse()
+    .slice(0, 8)
+    .map((a) => ({
+      id: a.id,
+      company: jobHeading(a.job.company, a.job.title).title,
+      logo: logoFor(a.job.company),
+      title: a.job.title,
+      score: a.score,
+    }));
+  const firstName = user.name?.trim().split(/\s+/)[0] || null;
 
   return (
     <Dashboard
@@ -171,7 +179,8 @@ export default async function HomePage() {
         line: action.because.split(/(?<=\.)\s/)[0],
         href: action.href,
       }}
-      bestScore={best}
+      jobs={jobs}
+      firstName={firstName}
       improveHref={latest ? `/analysis/${latest.id}/cv` : "/profile"}
     />
   );

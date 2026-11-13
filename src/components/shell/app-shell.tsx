@@ -19,7 +19,7 @@ import { signOut } from "@/app/(auth)/actions";
 import { CommandPalette } from "@/components/app/command-palette";
 import { UserMenu } from "@/components/app/top-nav";
 import { RouteTransition } from "@/components/app/route-transition";
-import { AmbientLayers, NavProgress } from "@/components/shell/ambient";
+import { AmbientLayers, NavProgress, ScrollReveal } from "@/components/shell/ambient";
 import { LogoMark } from "@/components/brand/logo";
 import { BRAND } from "@/lib/brand";
 import type { PublicUser } from "@/lib/types";
@@ -87,6 +87,7 @@ export function AppShell({
     <div className="app-palette app-canvas min-h-screen">
       <AmbientLayers />
       <NavProgress />
+      <ScrollReveal />
       <CommandPalette />
 
       {/* ---------------------------------------------------- Sidebar --- */}

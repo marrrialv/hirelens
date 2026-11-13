@@ -15,7 +15,6 @@ import {
   Search,
   Star,
   Target,
-  TrendingUp,
   TriangleAlert,
   Upload,
   WandSparkles,
@@ -26,6 +25,7 @@ import { CompanyMark } from "@/components/ui/company-logo";
 import type { CompanyLogo } from "@/lib/company-logo";
 import { cn } from "@/lib/utils";
 import { LineReveal } from "@/components/motion/text-reveal";
+import { Lens, type LensJob } from "@/components/dashboard/lens";
 
 /**
  * The dashboard, built to Maria's mockup of 2026-11-12.
@@ -47,7 +47,6 @@ export interface DashStat {
   trend: string;
   /** True when the trend is a rise, null when there is nothing to compare. */
   up: boolean | null;
-  tone: "lavender" | "mint" | "peach" | "amber";
 }
 
 export interface DashRecent {
@@ -67,25 +66,6 @@ export interface DashNext {
   href: string;
 }
 
-const TONES = {
-  lavender: {
-    chip: "bg-[hsl(250_100%_96%)] text-[hsl(250_70%_55%)]",
-    line: ["hsl(250 95% 78%)", "hsl(258 80% 62%)"],
-  },
-  mint: {
-    chip: "bg-[hsl(158_60%_93%)] text-[hsl(160_70%_32%)]",
-    line: ["hsl(165 70% 72%)", "hsl(165 75% 40%)"],
-  },
-  peach: {
-    chip: "bg-[hsl(32_100%_94%)] text-[hsl(30_90%_45%)]",
-    line: ["hsl(260 90% 80%)", "hsl(252 80% 62%)"],
-  },
-  amber: {
-    chip: "bg-[hsl(38_100%_93%)] text-[hsl(32_95%_44%)]",
-    line: ["hsl(36 100% 78%)", "hsl(28 95% 58%)"],
-  },
-} as const;
-
 const ICONS = {
   checked: FileText,
   matches: BriefcaseBusiness,
@@ -99,25 +79,28 @@ export function Dashboard({
   stats,
   recent,
   next,
-  bestScore,
+  jobs,
+  firstName,
   improveHref,
 }: {
   stats: DashStat[];
   recent: DashRecent | null;
   next: DashNext;
-  bestScore: number | null;
+  /** Every job checked, for the lens. */
+  jobs: LensJob[];
+  firstName: string | null;
   improveHref: string;
 }) {
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 lg:px-8">
-      <Hero bestScore={bestScore} />
+      <Hero jobs={jobs} firstName={firstName} />
 
       <section
         aria-label="Your numbers"
         className="stagger mt-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
       >
-        {stats.map((stat) => (
-          <StatCard key={stat.key} stat={stat} />
+        {stats.map((stat, index) => (
+          <StatCard key={stat.key} stat={stat} index={index} />
         ))}
       </section>
 
@@ -134,7 +117,7 @@ export function Dashboard({
 
 /* --------------------------------------------------------------- Hero --- */
 
-function Hero({ bestScore }: { bestScore: number | null }) {
+function Hero({ jobs, firstName }: { jobs: LensJob[]; firstName: string | null }) {
   const reduced = useReducedMotion();
   /* Always the same props, so the first client render matches the server's;
      with reduced motion the app's MotionConfig drops the rise and keeps the
@@ -147,11 +130,21 @@ function Hero({ bestScore }: { bestScore: number | null }) {
   });
 
   return (
-    <section className="relative grid grid-cols-1 items-center gap-8 pb-2 pt-2 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:pt-4">
+    <section className="relative grid grid-cols-1 items-center gap-6 pb-4 pt-2 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-8 lg:pt-2">
       <div className="min-w-0">
+        <motion.p
+          {...rise(0)}
+          className="mb-5 flex items-center gap-2.5 text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-ink-subtle"
+        >
+          <span aria-hidden className="relative grid size-2 place-items-center">
+            <span className="hero-pulse absolute inset-0 rounded-full bg-[hsl(248_90%_66%)]" />
+            <span className="size-2 rounded-full bg-[hsl(248_85%_60%)]" />
+          </span>
+          {firstName ? `Welcome back, ${firstName}` : "Welcome back"}
+        </motion.p>
         {/* Each line rises from behind its own baseline; the gradient words
             travel with their line rather than being cut word by word. */}
-        <h1 className="text-balance text-[2.5rem] font-bold leading-[1.04] tracking-[-0.035em] text-ink-strong sm:text-[3.25rem] lg:text-[3.5rem]">
+        <h1 className="text-balance text-[2.75rem] font-bold leading-[1.02] tracking-[-0.045em] text-ink-strong sm:text-[3.25rem] lg:text-[3.5rem]">
           <LineReveal index={0}>Your career,</LineReveal>
           <br />
           <LineReveal index={1}>
@@ -183,180 +176,94 @@ function Hero({ bestScore }: { bestScore: number | null }) {
         </motion.div>
       </div>
 
-      <HeroArt bestScore={bestScore} />
-    </section>
-  );
-}
-
-/** The CV on a pool of light, with its best match floating beside it. */
-/**
- * The CV on a pool of light, with its best match floating beside it.
- *
- * The layers sit at different depths: as the pointer moves over the hero
- * they shift by different amounts, so the picture has depth without
- * anything spinning. Moved with the `translate` property, so the floating
- * drift (a transform) carries on underneath.
- */
-function HeroArt({ bestScore }: { bestScore: number | null }) {
-  const ref = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => {
-    const el = ref.current;
-    const hero = el?.closest("section");
-    if (!el || !hero) return;
-    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let frame = 0;
-    const onMove = (event: PointerEvent) => {
-      const box = hero.getBoundingClientRect();
-      const x = (event.clientX - box.left) / box.width - 0.5;
-      const y = (event.clientY - box.top) / box.height - 0.5;
-      if (frame) cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        el.style.setProperty("--px", x.toFixed(3));
-        el.style.setProperty("--py", y.toFixed(3));
-      });
-    };
-    const onLeave = () => {
-      el.style.setProperty("--px", "0");
-      el.style.setProperty("--py", "0");
-    };
-    hero.addEventListener("pointermove", onMove);
-    hero.addEventListener("pointerleave", onLeave);
-    return () => {
-      hero.removeEventListener("pointermove", onMove);
-      hero.removeEventListener("pointerleave", onLeave);
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, []);
-
-  const depth = (n: number) =>
-    ({
-      translate: `calc(var(--px, 0) * ${n}px) calc(var(--py, 0) * ${n}px)`,
-      transition: "translate 900ms cubic-bezier(0.16, 1, 0.3, 1)",
-    }) as React.CSSProperties;
-
-  return (
-    <div
-      ref={ref}
-      aria-hidden
-      className="relative mx-auto hidden h-[330px] w-full max-w-[460px] md:block"
-    >
-      {/* The pool: two blurred shapes that drift. */}
-      <span style={depth(10)} className="float absolute left-[8%] top-[6%] size-[290px] rounded-[42%_58%_55%_45%] bg-[radial-gradient(circle_at_35%_35%,hsl(220_100%_80%),hsl(246_90%_70%)_55%,hsl(268_80%_80%))] opacity-80 blur-[2px]" />
-      <span style={depth(-16)} className="float-b absolute bottom-0 right-[2%] size-40 rounded-full bg-[hsl(330_90%_88%)] opacity-60 blur-2xl" />
-
-      {/* The CV. */}
-      <div style={depth(20)} className="float absolute left-[30%] top-[2%]">
-        <div className="h-[300px] w-[230px] rotate-[8deg] rounded-[1.4rem] border border-white/70 bg-white/80 p-5 shadow-[0_30px_60px_-24px_hsl(245_60%_40%/0.45)] backdrop-blur-md">
-          <div className="flex items-center gap-3">
-            <span className="grid size-11 place-items-center rounded-full bg-[hsl(228_60%_88%)]">
-              <span className="mt-2 size-5 rounded-t-full bg-[hsl(228_45%_62%)]" />
-            </span>
-            <span className="flex-1 space-y-2">
-              <span className="block h-2.5 w-4/5 rounded-full bg-[hsl(230_40%_86%)]" />
-              <span className="block h-2 w-3/5 rounded-full bg-[hsl(230_40%_90%)]" />
-            </span>
-          </div>
-          {[92, 70, 84, 58, 88, 66, 78, 52].map((w, i) => (
-            <span
-              key={i}
-              className={cn(
-                "block h-2 rounded-full bg-[hsl(230_40%_90%)]",
-                i % 3 === 0 ? "mt-5" : "mt-2.5",
-              )}
-              style={{ width: `${w}%` }}
-            />
-          ))}
-        </div>
+      <div className="min-w-0">
+        <Lens jobs={jobs} />
+        <p className="mx-auto -mt-2 max-w-[440px] text-center text-caption text-ink-subtle">
+          {jobs.length
+            ? `Every job you have checked, at its match. Open one from the dial.`
+            : "Check a job and it appears on the dial, at its match."}
+        </p>
       </div>
-
-      {/* The best match. */}
-      {bestScore !== null ? (
-        <div style={depth(34)} className="float-b absolute right-0 top-[30%] w-[150px] rounded-2xl border border-white/80 bg-white/90 p-3.5 shadow-[0_20px_40px_-18px_hsl(245_60%_40%/0.45)] backdrop-blur-md">
-          {/* The card is white in both themes, so its words are dark in both. */}
-          <p className="text-[1.75rem] font-bold leading-none tracking-[-0.03em] text-[hsl(232_47%_12%)]">
-            {bestScore}%
-          </p>
-          <div className="mt-1 flex items-end justify-between">
-            <p className="text-caption text-[hsl(230_13%_38%)]">Best match</p>
-            <TrendingUp className="size-6 text-[hsl(160_70%_40%)]" />
-          </div>
-        </div>
-      ) : null}
-    </div>
+    </section>
   );
 }
 
 /* -------------------------------------------------------------- Stats --- */
 
-function StatCard({ stat }: { stat: DashStat }) {
-  const tone = TONES[stat.tone];
+/**
+ * A figure, the way a finance dashboard sets one: a quiet uppercase label,
+ * the number large and tight, what changed this month, and the figure's
+ * last eight weeks as a filled line along the card's floor.
+ */
+function StatCard({ stat, index }: { stat: DashStat; index: number }) {
   const Icon = ICONS[stat.key as keyof typeof ICONS] ?? FileText;
   return (
-    <div className="app-card group relative min-w-0 overflow-hidden p-4 transition-[transform,box-shadow] duration-300 ease-out [@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-float sm:p-5">
-      {/* On a phone the card is half the screen wide, so the line sits up
-          beside the icon and the label below gets the whole width. From
-          `sm` it sits beside the number, as in the mockup. */}
-      <div className="flex items-center justify-between gap-2">
-        <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", tone.chip)}>
-          <Icon className="size-[18px]" aria-hidden />
-        </span>
-        <span className="sm:hidden">
-          <Sparkline values={stat.series} colors={tone.line} id={`${stat.key}-s`} />
-        </span>
-      </div>
-      <div className="mt-4 flex items-end justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[1.75rem] font-bold leading-none tracking-[-0.03em] text-ink-strong">
-            <AnimatedNumber value={stat.value} />
-            {stat.suffix}
+    <div className="app-card group relative flex min-w-0 flex-col overflow-hidden transition-[transform,box-shadow] duration-300 ease-out [@media(hover:hover)]:hover:-translate-y-1">
+      <div className="p-4 pb-0 sm:p-5 sm:pb-0">
+        <div className="flex items-center gap-2.5">
+          <span className="hidden size-8 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent ring-1 ring-[hsl(243_75%_59%/0.12)] min-[440px]:grid">
+            <Icon className="size-4" aria-hidden />
+          </span>
+          <p className="min-w-0 truncate text-[0.6875rem] font-semibold uppercase tracking-[0.1em] text-ink-subtle sm:tracking-[0.12em]">
+            {stat.label}
           </p>
-          <p className="mt-1.5 text-caption leading-snug text-ink-muted sm:truncate">{stat.label}</p>
         </div>
-        <span className="hidden sm:block">
-          <Sparkline values={stat.series} colors={tone.line} id={stat.key} />
-        </span>
+        <p className="mt-4 text-[2rem] font-semibold leading-none tracking-[-0.045em] text-ink-strong sm:text-[2.375rem]">
+          <AnimatedNumber value={stat.value} />
+          {stat.suffix ? <span className="text-[0.6em] tracking-[-0.02em] text-ink-muted">{stat.suffix}</span> : null}
+        </p>
+        <p
+          className={cn(
+            "mt-2.5 inline-flex max-w-full items-center gap-1 text-[0.8125rem] font-medium",
+            stat.up
+              ? "rounded-full bg-[hsl(152_60%_94%)] px-2 py-0.5 text-[hsl(158_70%_26%)]"
+              : "text-ink-subtle",
+          )}
+        >
+          {stat.up ? <ArrowUpRight className="size-3.5 shrink-0" aria-hidden /> : null}
+          <span className="truncate">{stat.trend}</span>
+        </p>
       </div>
-      <p
-        className={cn(
-          "mt-3 flex items-center gap-1 text-[0.8125rem] font-medium",
-          stat.up ? "text-[hsl(160_70%_30%)]" : "text-ink-subtle",
-        )}
-      >
-        {stat.up ? <ArrowUpRight className="size-3.5" aria-hidden /> : null}
-        {stat.trend}
-      </p>
+      <AreaLine values={stat.series} id={stat.key} shade={SHADES[index % SHADES.length]} />
     </div>
   );
 }
 
+/* One colour family: the four lines step from blue-indigo to violet. */
+const SHADES = [
+  ["hsl(232 90% 62%)", "hsl(232 95% 70%)"],
+  ["hsl(242 82% 62%)", "hsl(242 90% 72%)"],
+  ["hsl(252 80% 62%)", "hsl(252 90% 74%)"],
+  ["hsl(262 78% 62%)", "hsl(262 88% 74%)"],
+] as const;
+
 /**
- * A line with no axis and no labels: the shape of a figure over time.
- * It draws itself when the card arrives.
+ * The shape of a figure over time, with no axis and no labels — never a
+ * claim on its own. Filled down to the card's edge, and wiped in from the
+ * left when the card arrives.
  */
-function Sparkline({
+function AreaLine({
   values,
-  colors,
   id,
+  shade,
 }: {
   values: number[];
-  colors: readonly [string, string];
   id: string;
+  shade: readonly [string, string];
 }) {
-  const reduced = useReducedMotion();
-  const W = 96;
-  const H = 40;
+  const W = 200;
+  const H = 56;
   const pts = values.length > 1 ? values : [values[0] ?? 0, values[0] ?? 0];
   const min = Math.min(...pts);
   const max = Math.max(...pts);
   const span = max - min || 1;
   const xy = pts.map((v, i) => [
-    (i / (pts.length - 1)) * (W - 4) + 2,
-    H - 4 - ((v - min) / span) * (H - 10) - (max === min ? (H - 10) / 2 : 0),
+    (i / (pts.length - 1)) * W,
+    max === min ? H * 0.6 : H - 6 - ((v - min) / span) * (H - 18),
   ]);
   /* Catmull-Rom through the points, as cubic Béziers: smooth, and it
      passes through every value rather than near it. */
-  let d = `M${xy[0][0]},${xy[0][1]}`;
+  let d = `M${xy[0][0]},${xy[0][1].toFixed(1)}`;
   for (let i = 0; i < xy.length - 1; i++) {
     const p0 = xy[i - 1] ?? xy[i];
     const p1 = xy[i];
@@ -366,29 +273,29 @@ function Sparkline({
     const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
     d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
   }
-  const gid = `spark-${id}`;
+  const area = `${d} L${W},${H} L0,${H} Z`;
+  const gid = `area-${id}`;
   return (
     <svg
       aria-hidden
       viewBox={`0 0 ${W} ${H}`}
-      className="h-10 w-16 shrink-0 overflow-visible min-[420px]:w-[96px]"
+      preserveAspectRatio="none"
+      className="stat-area mt-4 block h-14 w-full"
     >
       <defs>
-        <linearGradient id={gid} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor={colors[0]} />
-          <stop offset="1" stopColor={colors[1]} />
+        <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor={shade[1]} stopOpacity="0.32" />
+          <stop offset="1" stopColor={shade[1]} stopOpacity="0" />
         </linearGradient>
       </defs>
-      <motion.path
+      <path d={area} fill={`url(#${gid})`} />
+      <path
         d={d}
         fill="none"
-        stroke={`url(#${gid})`}
-        strokeWidth={2.4}
+        stroke={shade[0]}
+        strokeWidth={2}
         strokeLinecap="round"
-        initial={reduced ? false : { pathLength: 0 }}
-        whileInView={{ pathLength: 1 }}
-        viewport={{ once: true, amount: 0.6 }}
-        transition={{ duration: 1.1, ease: EASE, delay: 0.15 }}
+        vectorEffect="non-scaling-stroke"
       />
     </svg>
   );
