@@ -91,7 +91,7 @@ export function AnalysisToolbar({
   const heading = jobHeading(company, role);
   const spring = reduced
     ? { duration: 0 }
-    : ({ type: "spring", duration: 0.42, bounce: 0.24 } as const);
+    : ({ type: "spring", duration: 0.36, bounce: 0 } as const);
 
   /* The section crossing the middle of the screen is the one being read. */
   React.useEffect(() => {

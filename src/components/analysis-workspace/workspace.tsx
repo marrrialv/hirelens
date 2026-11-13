@@ -638,7 +638,7 @@ function Requirements({ data }: { data: WorkspaceData }) {
                 <motion.span
                   layoutId="req-group-pill"
                   className="absolute inset-0 rounded-xl bg-surface shadow-card ring-1 ring-line"
-                  transition={reduced ? { duration: 0 } : { type: "spring", duration: 0.4, bounce: 0.15 }}
+                  transition={reduced ? { duration: 0 } : { type: "spring", duration: 0.36, bounce: 0 }}
                 />
               ) : null}
               <Icon className={cn("relative size-4", g.tone)} aria-hidden />

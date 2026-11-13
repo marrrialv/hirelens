@@ -145,7 +145,7 @@ export function CompareBoard({
                               transition={
                                 reduced
                                   ? { duration: 0.12 }
-                                  : { type: "spring", duration: 0.38, bounce: 0.3 }
+                                  : { type: "spring", duration: 0.32, bounce: 0 }
                               }
                             >
                               <Check className="size-4" strokeWidth={2.75} aria-hidden />
@@ -265,11 +265,11 @@ function Verdict({ analyses }: { analyses: AnalysisResult[] }) {
     >
       <span
         aria-hidden
-        className="hub-glow float -right-10 -top-16 size-64 bg-[hsl(258_95%_70%/0.55)]"
+        className="hub-glow -right-10 -top-16 size-64 bg-[hsl(258_95%_70%/0.55)]"
       />
       <span
         aria-hidden
-        className="hub-glow float -bottom-28 left-[62%] size-72 bg-[hsl(199_100%_62%/0.36)]"
+        className="hub-glow -bottom-28 left-[62%] size-72 bg-[hsl(199_100%_62%/0.36)]"
       />
       <div className="relative z-[2] flex flex-wrap items-end justify-between gap-x-8 gap-y-6">
         <div className="min-w-0 max-w-2xl">
@@ -373,7 +373,7 @@ function Differences({
           <motion.div
             key={row.key}
             layout={reduced ? false : "position"}
-            transition={{ type: "spring", duration: 0.5, bounce: 0.12 }}
+            transition={{ type: "spring", duration: 0.42, bounce: 0 }}
             className="min-w-0"
           >
             <div className="flex items-baseline justify-between gap-4">

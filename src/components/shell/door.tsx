@@ -30,7 +30,7 @@ export function Door({
           href="/"
           className="focus-ring flex h-11 items-center gap-2.5 rounded-xl text-[1.25rem] font-semibold tracking-[-0.02em] text-ink-strong"
         >
-          <LogoMark gradient className="logo-reveal size-6" />
+          <LogoMark gradient className="size-6" />
           {BRAND.name}
         </Link>
         {action}

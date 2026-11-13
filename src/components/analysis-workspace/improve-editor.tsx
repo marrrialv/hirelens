@@ -400,11 +400,8 @@ function DocBlock({
     if (!landed || !el || typeof el.animate !== "function") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     el.animate(
-      [
-        { backgroundColor: "hsl(152 64% 78%)", scale: "1.012" },
-        { backgroundColor: "hsl(152 60% 93%)", scale: "1" },
-      ],
-      { duration: 1100, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
+      [{ backgroundColor: "hsl(152 60% 84%)" }, { backgroundColor: "hsl(152 60% 93%)" }],
+      { duration: 900, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
     );
   }, [status]);
 

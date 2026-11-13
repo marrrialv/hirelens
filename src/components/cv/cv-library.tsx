@@ -148,7 +148,7 @@ export function CvLibraryView({
     );
   }
 
-  const spring = reduced ? { duration: 0 } : ({ type: "spring", duration: 0.45, bounce: 0.14 } as const);
+  const spring = reduced ? { duration: 0 } : ({ type: "spring", duration: 0.38, bounce: 0 } as const);
 
   return (
     <>
@@ -276,7 +276,7 @@ export function CvLibraryView({
 function UploadBanner({ onUpload }: { onUpload: () => void }) {
   return (
     <section className="relative overflow-hidden rounded-[1.5rem] border border-line bg-[linear-gradient(100deg,hsl(var(--surface))_10%,hsl(248_100%_97%)_60%,hsl(258_100%_95%))] p-5 shadow-card sm:p-7">
-      <span aria-hidden className="float absolute -right-10 -top-16 size-56 rounded-full bg-[hsl(250_100%_88%/0.6)] blur-3xl" />
+      <span aria-hidden className="absolute -right-10 -top-16 size-56 rounded-full bg-[hsl(250_100%_88%/0.6)] blur-3xl" />
       <div className="relative flex flex-wrap items-center gap-5">
         <span className="hidden size-14 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent shadow-card sm:grid">
           <FileText className="size-6" aria-hidden />
@@ -1026,7 +1026,7 @@ function InsightsPanel({ insights }: { insights: LibraryInsights }) {
 function TailorCard({ href }: { href: string }) {
   return (
     <section className="relative overflow-hidden rounded-[1.25rem] border border-line bg-[linear-gradient(135deg,hsl(248_100%_97%),hsl(262_100%_95%))] p-5 shadow-card">
-      <span aria-hidden className="float absolute -bottom-10 -right-8 size-36 rounded-full bg-[hsl(258_100%_88%/0.6)] blur-2xl" />
+      <span aria-hidden className="absolute -bottom-10 -right-8 size-36 rounded-full bg-[hsl(258_100%_88%/0.6)] blur-2xl" />
       <div className="relative">
         <h2 className="flex items-center gap-2 text-lead font-semibold text-ink-strong">
           <Zap className="size-5 text-accent" aria-hidden />

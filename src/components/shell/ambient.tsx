@@ -4,71 +4,14 @@ import * as React from "react";
 import { usePathname } from "next/navigation";
 
 /**
- * The living parts of the app's ground — the cursor light, the light on
- * the card under the pointer — and the navigation hairline.
+ * The app's ground texture: a fine grain over the still colour field.
  *
- * One pointer listener for the whole app, throttled to one write per
- * frame. It moves the cursor light by setting two properties on that one
- * element, and tells the card under the pointer where the pointer is in it
- * (also two properties, on that card only). No other element restyles.
- *
- * Nothing runs for a touch screen or for someone who asked for less
- * motion: the CSS hides the light for them, and the listener does not
- * attach.
+ * An earlier version also ran a light after the cursor and lit the edge of
+ * the card under it. Both went: motion that follows the pointer around a
+ * working screen is decoration competing with the work.
  */
 export function AmbientLayers() {
-  const light = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!fine || calm) return;
-
-    let frame = 0;
-    let x = 0;
-    let y = 0;
-    let target: Element | null = null;
-
-    const paint = () => {
-      frame = 0;
-      const el = light.current;
-      if (el) {
-        el.style.setProperty("--cx", `${x}px`);
-        el.style.setProperty("--cy", `${y}px`);
-        el.setAttribute("data-on", "");
-      }
-      const card = target instanceof Element ? target.closest<HTMLElement>(".app-card") : null;
-      if (card) {
-        const box = card.getBoundingClientRect();
-        card.style.setProperty("--mx", `${x - box.left}px`);
-        card.style.setProperty("--my", `${y - box.top}px`);
-      }
-    };
-
-    const onMove = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
-      x = event.clientX;
-      y = event.clientY;
-      target = event.target as Element | null;
-      if (!frame) frame = requestAnimationFrame(paint);
-    };
-    const onLeave = () => light.current?.removeAttribute("data-on");
-
-    window.addEventListener("pointermove", onMove, { passive: true });
-    document.documentElement.addEventListener("pointerleave", onLeave);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      document.documentElement.removeEventListener("pointerleave", onLeave);
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, []);
-
-  return (
-    <>
-      <div aria-hidden className="app-grain" />
-      <div aria-hidden ref={light} className="app-cursor-light" />
-    </>
-  );
+  return <div aria-hidden className="app-grain" />;
 }
 
 /**
@@ -138,7 +81,7 @@ export function NavProgress() {
  * Cards below the first screen settle in once, as they come into view.
  *
  * Each card under the fold is held at the first frame of its entrance —
- * hidden, a little low, a little soft — and played the first time it
+ * hidden and 12px low — and played the first time it
  * enters the viewport; the animation is cancelled once it has landed, so
  * the card's own styles and hover transitions are its own again. Cards
  * already on screen are left alone: the screen's entrance has them. New
@@ -150,8 +93,8 @@ export function NavProgress() {
  * hydration mismatch. An animation leaves the markup untouched.
  */
 const REVEAL: Keyframe[] = [
-  { opacity: 0, translate: "0 40px", scale: "0.97", filter: "blur(6px)" },
-  { opacity: 1, translate: "0 0", scale: "1", filter: "blur(0px)" },
+  { opacity: 0, translate: "0 12px" },
+  { opacity: 1, translate: "0 0" },
 ];
 
 export function ScrollReveal() {
@@ -197,8 +140,8 @@ export function ScrollReveal() {
         if (el.matches(".route-stage > * > *")) return;
         if (el.getBoundingClientRect().top < fold * 0.94) return;
         const animation = el.animate(REVEAL, {
-          duration: 1000,
-          easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+          duration: 480,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
           fill: "both",
         });
         animation.pause();

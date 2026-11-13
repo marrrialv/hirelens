@@ -9,6 +9,7 @@ import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import { ArrowRight, Ellipsis } from "lucide-react";
 import { jobHeading, type Application, type Stage } from "@/lib/types";
 import { CompanyMark } from "@/components/ui/company-logo";
+import { AnimatedNumber } from "@/components/motion/animated-number";
 import type { CompanyLogo } from "@/lib/company-logo";
 import { useToast } from "@/components/ui/toast";
 import { cn, relativeTime } from "@/lib/utils";
@@ -118,7 +119,7 @@ export function Kanban({
 
   const spring = reduced
     ? { duration: 0 }
-    : ({ type: "spring", duration: 0.5, bounce: 0.16 } as const);
+    : ({ type: "spring", duration: 0.4, bounce: 0 } as const);
 
   const dropProps = (column: (typeof COLUMNS)[number]) => ({
     onDragOver: (event: React.DragEvent) => {
@@ -177,7 +178,9 @@ export function Kanban({
           <h2 className="flex items-center gap-2 px-1.5 pb-3 pt-1 text-body font-semibold text-ink-strong">
             <span aria-hidden className={cn("size-2.5 rounded-full", saved.dot)} />
             Not sent yet
-            <span className="font-normal text-ink-muted">({savedCards.length})</span>
+            <span className="font-normal tabular-nums text-ink-muted">
+              (<AnimatedNumber value={savedCards.length} />)
+            </span>
           </h2>
           <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">{renderCards(savedCards)}</ul>
         </section>
@@ -202,7 +205,10 @@ export function Kanban({
               <h2 className="flex items-center gap-2 px-1.5 pb-3 pt-1 text-body font-semibold text-ink-strong">
                 <span aria-hidden className={cn("size-2.5 rounded-full", column.dot)} />
                 {column.label}
-                <span className="font-normal text-ink-muted">({cards.length})</span>
+                {/* The count ticks to its new value when a card moves in or out. */}
+                <span className="font-normal tabular-nums text-ink-muted">
+                  (<AnimatedNumber value={cards.length} />)
+                </span>
               </h2>
 
               <ul className="flex flex-1 flex-col gap-2.5">
@@ -251,7 +257,7 @@ function Card({
       onDragEnd={() => setDragging(false)}
       className={cn(
         "group relative cursor-grab rounded-xl border border-line bg-surface p-3.5 shadow-[0_1px_2px_hsl(240_30%_20%/0.04)] transition-[box-shadow,transform,opacity] duration-200 active:cursor-grabbing [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:shadow-card",
-        dragging && "rotate-[-2deg] opacity-60",
+        dragging && "opacity-50 outline-dashed outline-2 outline-offset-2 outline-accent/40",
       )}
     >
       <div className="flex items-start gap-3">

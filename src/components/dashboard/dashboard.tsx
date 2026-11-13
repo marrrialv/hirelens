@@ -134,12 +134,8 @@ function Hero({ jobs, firstName }: { jobs: LensJob[]; firstName: string | null }
       <div className="min-w-0">
         <motion.p
           {...rise(0)}
-          className="mb-5 flex items-center gap-2.5 text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-ink-subtle"
+          className="mb-5 text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-ink-subtle"
         >
-          <span aria-hidden className="relative grid size-2 place-items-center">
-            <span className="hero-pulse absolute inset-0 rounded-full bg-[hsl(248_90%_66%)]" />
-            <span className="size-2 rounded-full bg-[hsl(248_85%_60%)]" />
-          </span>
           {firstName ? `Welcome back, ${firstName}` : "Welcome back"}
         </motion.p>
         {/* Each line rises from behind its own baseline; the gradient words
@@ -198,7 +194,7 @@ function Hero({ jobs, firstName }: { jobs: LensJob[]; firstName: string | null }
 function StatCard({ stat, index }: { stat: DashStat; index: number }) {
   const Icon = ICONS[stat.key as keyof typeof ICONS] ?? FileText;
   return (
-    <div className="app-card group relative flex min-w-0 flex-col overflow-hidden transition-[transform,box-shadow] duration-300 ease-out [@media(hover:hover)]:hover:-translate-y-1">
+    <div className="app-card relative flex min-w-0 flex-col overflow-hidden">
       <div className="p-4 pb-0 sm:p-5 sm:pb-0">
         <div className="flex items-center gap-2.5">
           <span className="hidden size-8 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent ring-1 ring-[hsl(243_75%_59%/0.12)] min-[440px]:grid">
@@ -391,7 +387,7 @@ function RecentAnalysis({ recent }: { recent: DashRecent | null }) {
                 scorePill(recent.score),
               )}
             >
-              {recent.score}%
+              <AnimatedNumber value={recent.score} />%
             </span>
           </div>
 
@@ -505,7 +501,7 @@ function NextStep({ next }: { next: DashNext }) {
         className="absolute right-5 top-1/2 hidden w-[36%] -translate-y-1/2 sm:block"
       >
         <span className="absolute -right-6 -top-10 size-36 rounded-full bg-[hsl(248_100%_94%)] blur-xl" />
-        <div className="float relative ml-auto w-[150px]">
+        <div className="relative ml-auto w-[150px]">
           <div className="relative rotate-[-6deg] rounded-2xl border border-white bg-white/90 p-3.5 shadow-[0_18px_36px_-18px_hsl(245_60%_40%/0.5)]">
             {[0, 1, 2].map((i) => (
               <div
@@ -513,15 +509,10 @@ function NextStep({ next }: { next: DashNext }) {
                 className={cn("flex items-center gap-2", i > 0 && "mt-2.5")}
               >
                 <motion.span
-                  initial={{ scale: 0.6, opacity: 0 }}
+                  initial={{ scale: 0.85, opacity: 0 }}
                   whileInView={{ scale: 1, opacity: 1 }}
                   viewport={{ once: true }}
-                  transition={{
-                    type: "spring",
-                    duration: 0.45,
-                    bounce: 0.3,
-                    delay: 0.3 + i * 0.18,
-                  }}
+                  transition={{ duration: 0.24, ease: EASE, delay: 0.25 + i * 0.12 }}
                   className="grid size-4 place-items-center rounded-[5px] bg-accent-fill text-on-accent"
                 >
                   <Check className="size-3" strokeWidth={3} />
@@ -532,7 +523,7 @@ function NextStep({ next }: { next: DashNext }) {
                 />
               </div>
             ))}
-            <span className="float-b absolute -bottom-3 -right-2 grid size-8 place-items-center rounded-full bg-[hsl(var(--violet))] text-white shadow-float">
+            <span className="absolute -bottom-3 -right-2 grid size-8 place-items-center rounded-full bg-[hsl(var(--violet))] text-white shadow-float">
               <Check className="size-4" strokeWidth={3} />
             </span>
           </div>

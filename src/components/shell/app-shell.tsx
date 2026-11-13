@@ -81,7 +81,7 @@ export function AppShell({
 
   const spring = reduced
     ? { duration: 0 }
-    : ({ type: "spring", duration: 0.42, bounce: 0.18 } as const);
+    : ({ type: "spring", duration: 0.36, bounce: 0 } as const);
 
   return (
     <div className="app-palette app-canvas min-h-screen">
@@ -96,7 +96,7 @@ export function AppShell({
           href="/home"
           className="focus-ring mx-4 mt-5 flex h-12 items-center gap-2.5 rounded-xl px-2.5 text-[1.3125rem] font-semibold tracking-[-0.02em] text-ink-strong"
         >
-          <LogoMark gradient className="logo-reveal size-6" />
+          <LogoMark gradient className="size-6" />
           {BRAND.name}
         </Link>
 
