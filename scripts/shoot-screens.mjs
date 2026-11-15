@@ -75,6 +75,33 @@ const send = (method, params = {}) => { const me = ++id; ws.send(JSON.stringify(
 async function evaluate(expression) { const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 300)); return r.result?.result?.value; }
 async function waitFor(expr, ms = 90000) { const t = Date.now(); while (Date.now() - t < ms) { try { if (await evaluate(expr)) return; } catch {} await sleep(250); } throw new Error("timeout: " + expr.slice(0, 80)); }
 async function goto(url) { await send("Page.navigate", { url }); await sleep(1000); await waitFor("document.readyState === 'complete'"); await sleep(1200); }
+/*
+ * Wait until the screen has finished arriving: the element exists, it is
+ * fully opaque, the reveal system has let go of the page, and no timed
+ * entrance animation is still running. The analysis workspace is in the DOM
+ * well before it shows: <html data-reveal-armed> holds its revealable parts
+ * hidden for up to 2.5s, and a capture inside that window ships a blank
+ * page. Scroll-driven animations (the reading line) run for as long as the
+ * page does, so only those on the document timeline count.
+ */
+async function settled(selector) {
+  await waitFor(`(() => { if (document.documentElement.hasAttribute('data-reveal-armed')) return false; const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; for (let n = el; n && n !== document.body; n = n.parentElement) { if (parseFloat(getComputedStyle(n).opacity) < 1) return false; } return document.getAnimations().filter(a => a.timeline === document.timeline && a.playState === 'running' && a.effect && a.effect.getTiming().iterations !== Infinity).length === 0; })()`);
+  await sleep(400);
+}
+/*
+ * Back to the top of the page, and stay there. The analysis workspace
+ * scrolls itself to the CV editor on load, while every capture here clips
+ * from the top of the document; a capture of an off-screen region comes
+ * back as bare background.
+ */
+async function toTop() {
+  for (let i = 0; i < 10; i++) {
+    await evaluate("(() => { window.scrollTo(0, 0); return true; })()");
+    await sleep(500);
+    if (await evaluate("window.scrollY === 0")) { await sleep(500); if (await evaluate("window.scrollY === 0")) return; }
+  }
+  throw new Error("the page would not stay at the top");
+}
 async function shot(name, clip) {
   // Hide the Next dev badge before capturing.
   await evaluate("(() => { const p = document.querySelector('nextjs-portal'); if (p) p.style.display = 'none'; return true; })()");
@@ -108,29 +135,37 @@ try {
   await goto(`${BASE}/signin`);
   if (await evaluate("location.pathname.startsWith('/signin')")) {
     await evaluate(`(() => { const set = (sel, v) => { const el = document.querySelector(sel); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); }; set('input[name="email"]', 'demo@hirelens.app'); set('input[name="password"]', 'hirelens2026'); document.querySelector('form').requestSubmit(); return true; })()`);
-    await waitFor("location.pathname.startsWith('/dashboard')");
+    await waitFor("location.pathname.startsWith('/home')");
   }
-  await goto(`${BASE}/dashboard`);
-  await waitFor("document.body.innerText.length > 800");
+  /*
+   * The signed-in app as it is now (2026-11 redesign): Home is /home, the
+   * analysis is one workspace with #overview / #requirements sections, the
+   * board is /applications, and the coach is /interview. The analysis shown
+   * is the demo account's Stripe check, its best match.
+   */
+  await goto(`${BASE}/home`);
+  await waitFor("!!document.querySelector('.lens') && document.body.innerText.length > 800");
+  await settled(".lens");
   await shot("dashboard", { x: 0, y: 0, width: 1440, height: 900 });
 
-  const href = await evaluate("([...document.querySelectorAll('a')].map(a => a.getAttribute('href') || '').find(h => h.startsWith('/analysis/')) || null)");
-  const base = href.split("?")[0].split("/").slice(0, 3).join("/");
+  const base = "/analysis/anl_demo_stripe_payments";
 
   await goto(`${BASE}${base}`);
-  await waitFor("/Every requirement/.test(document.body.innerText)");
+  await waitFor("!!document.querySelector('#overview') && document.body.innerText.length > 800");
+  await settled("#overview");
+  await toTop();
   await shot("analysis", { x: 0, y: 0, width: 1440, height: 900 });
-  // The requirement ledger, scrolled into view.
-  await evaluate("(() => { const h = [...document.querySelectorAll('h2')].find(h => /Every requirement/.test(h.textContent)); h.scrollIntoView({ block: 'start' }); window.scrollBy(0, -110); return true; })()");
+  // The requirements, scrolled into view.
+  await evaluate("(() => { document.querySelector('#requirements').scrollIntoView({ block: 'start' }); window.scrollBy(0, -110); return true; })()");
   await sleep(1200);
   await shot("requirements");
 
-  await goto(`${BASE}/applications/board`);
+  await goto(`${BASE}/applications`);
   await waitFor("document.body.innerText.length > 400");
   await shot("board", { x: 0, y: 0, width: 1440, height: 900 });
 
-  await goto(`${BASE}${base}/interview`);
-  await waitFor("document.body.innerText.length > 400");
+  await goto(`${BASE}/interview`);
+  await waitFor("!!document.querySelector('.coach-orb') && document.body.innerText.length > 300");
   await shot("interview", { x: 0, y: 0, width: 1440, height: 900 });
 
   await goto(`${BASE}/inbox`);
@@ -188,15 +223,15 @@ try {
   // Every phone shot waits for the tab bar: it is rendered by a client
   // component after hydration, and a capture that races it ships a screen
   // with no chrome at the bottom.
-  const tabs = "!!document.querySelector('nav[aria-label=\"Primary\"] a')";
+  const tabs = "!!document.querySelector('nav[aria-label=\"Main\"] a')";
   await phonePage(`${BASE}${base}`);
-  await waitFor("/Every requirement/.test(document.body.innerText)"); await waitFor(tabs); await sleep(600);
+  await waitFor("!!document.querySelector('#overview') && document.body.innerText.length > 800"); await waitFor(tabs); await settled("#overview"); await toTop();
   await shot("phone-analysis", await phoneClip()); await normalise("phone-analysis");
-  // Phone: the dashboard and the interview coach, for the three-phone section.
-  await phonePage(`${BASE}/dashboard`);
-  await waitFor("document.body.innerText.length > 800"); await waitFor(tabs); await sleep(600);
+  // Phone: Home and the interview coach, for the three-phone section.
+  await phonePage(`${BASE}/home`);
+  await waitFor("!!document.querySelector('.lens') && document.body.innerText.length > 800"); await waitFor(tabs); await sleep(800);
   await shot("phone-dashboard", await phoneClip()); await normalise("phone-dashboard");
-  await phonePage(`${BASE}${base}/interview`);
-  await waitFor("document.body.innerText.length > 400"); await waitFor(tabs); await sleep(600);
+  await phonePage(`${BASE}/interview`);
+  await waitFor("!!document.querySelector('.coach-orb') && document.body.innerText.length > 300"); await waitFor(tabs); await sleep(800);
   await shot("phone-interview", await phoneClip()); await normalise("phone-interview");
 } catch (e) { console.error("shoot error:", e.message); } finally { try { ws?.close(); } catch {} closeBrowser(edge, PROFILE); }

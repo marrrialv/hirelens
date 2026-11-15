@@ -21,9 +21,9 @@ import interview from "../../../public/screens/phone-interview.png";
  * alone; three phones on a phone is a thumbnail strip.
  */
 const PHONES = [
-  { src: dashboard, alt: "The home screen on a phone: a greeting, what to do now, and the applications that need your attention today.", lead: false },
-  { src: analysis, alt: "The analysis on a phone: the score, the verdict, and the highest-impact fix.", lead: true },
-  { src: interview, alt: "The interview coach on a phone: the likely questions for this listing, and the simulator.", lead: false },
+  { src: dashboard, alt: "Home on a phone: a welcome back, buttons to upload a CV or add a job, and every job you have checked on one dial, at its match.", lead: false },
+  { src: analysis, alt: "The analysis on a phone: the match score, how many points rewording the CV would gain, and what the job asks for.", lead: true },
+  { src: interview, alt: "The interview coach on a phone: ready to practise, out loud, the questions this employer is most likely to ask.", lead: false },
 ];
 
 export function InAction() {
