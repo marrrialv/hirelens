@@ -254,3 +254,23 @@ create table if not exists calendar_events (
 
 create index if not exists calendar_events_user_start_idx
   on calendar_events (user_id, starts_at);
+
+-- ## Row level security
+--
+-- Supabase publishes every table in `public` through its REST API, to anyone
+-- holding the project's anon key. HireLens never uses that API: it connects
+-- directly as the tables' owner, and an owner is not bound by row level
+-- security. So enabling it here, with no policies, closes the REST door
+-- completely — no row of a user, a CV or an analysis can be read or written
+-- through it — and changes nothing for the app. On plain Postgres it is
+-- equally harmless. Re-running it is safe.
+alter table users enable row level security;
+alter table analyses enable row level security;
+alter table applications enable row level security;
+alter table simulations enable row level security;
+alter table connections enable row level security;
+alter table device_tokens enable row level security;
+alter table job_leads enable row level security;
+alter table jobs enable row level security;
+alter table job_searches enable row level security;
+alter table calendar_events enable row level security;
