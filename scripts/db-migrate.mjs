@@ -21,9 +21,21 @@ import pg from "pg";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const schemaPath = path.resolve(here, "..", "src", "lib", "db", "schema.sql");
 
-const connectionString = process.env.DATABASE_URL;
+/* Same rule as src/lib/db/url.ts: either variable, and no sslmode (the pool sets TLS itself). */
+function cleanUrl(raw) {
+  try {
+    const url = new URL(raw);
+    url.searchParams.delete("sslmode");
+    return url.toString();
+  } catch {
+    return raw;
+  }
+}
+
+const rawUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+const connectionString = rawUrl ? cleanUrl(rawUrl) : undefined;
 if (!connectionString) {
-  console.error("DATABASE_URL is not set. Nothing to migrate.");
+  console.error("DATABASE_URL (or POSTGRES_URL) is not set. Nothing to migrate.");
   process.exit(2);
 }
 

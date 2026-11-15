@@ -19,6 +19,7 @@ import type {
   StorageBackend,
 } from "./backend";
 import { reportError } from "@/lib/observability";
+import { databaseUrl } from "./url";
 
 /**
  * The Postgres backend.
@@ -52,9 +53,9 @@ const globalForPool = globalThis as unknown as { __hirelensPool?: Pool };
 function pool(): Pool {
   if (globalForPool.__hirelensPool) return globalForPool.__hirelensPool;
 
-  const connectionString = process.env.DATABASE_URL;
+  const connectionString = databaseUrl();
   if (!connectionString) {
-    throw new Error("DATABASE_URL is not set — the Postgres backend cannot start.");
+    throw new Error("DATABASE_URL (or POSTGRES_URL) is not set — the Postgres backend cannot start.");
   }
 
   const created = new Pool({

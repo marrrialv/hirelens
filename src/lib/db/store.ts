@@ -25,6 +25,7 @@ import type {
   StorageBackend,
 } from "./backend";
 import { postgresBackend } from "./pg-backend";
+import { databaseUrl } from "./url";
 import { jsonBackend, markJsonDocumentMigrated } from "./json-backend";
 import {
   contentFingerprint,
@@ -187,7 +188,7 @@ let selected: StorageBackend | null = null;
 function backend(): StorageBackend {
   if (selected) return selected;
 
-  if (process.env.DATABASE_URL) {
+  if (databaseUrl()) {
     selected = postgresBackend;
     return selected;
   }
