@@ -16,7 +16,13 @@ import { reportError } from "@/lib/observability";
 /**
  * The queue's heartbeat.
  *
- * A scheduler calls this on an interval and it drains a bounded batch. Nothing
+ * A scheduler calls this on an interval and it drains a bounded batch.
+ *
+ * Once a day, at 07:00 UTC (vercel.json). It was every 15 minutes, which
+ * Vercel's Hobby plan refuses to deploy ("limited to daily cron jobs"). The
+ * queue only carries job-match discovery and calendar sync — a job check
+ * never waits on it — so on Hobby new matches arrive daily. On Pro, set the
+ * schedule back to a shorter interval. Nothing
  * else in the product is allowed to reach it, because a public endpoint that
  * runs arbitrary queued work on demand is a way to make the application do a
  * lot of expensive things very quickly.
