@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  * marked-up CV uses, so a CV looks the same wherever it is shown.
  */
 
-function BlockText({ block }: { block: CvBlock }) {
+export function BlockText({ block }: { block: CvBlock }) {
   switch (block.kind) {
     case "name":
       return <p className="text-[1.75rem] font-bold tracking-[-0.03em] text-ink-strong">{block.text}</p>;
@@ -47,27 +47,4 @@ export function CvPaper({ text, className }: { text: string; className?: string 
   );
 }
 
-/**
- * The first page of a CV at thumbnail size: the real text, set at full
- * size and scaled down, so the shape of the page is the shape of the CV.
- */
-export function CvThumb({ text, className }: { text: string; className?: string }) {
-  const blocks = parseCvBlocks(text).slice(0, 26);
-  return (
-    <div
-      aria-hidden
-      className={cn(
-        "relative h-[150px] w-[116px] shrink-0 overflow-hidden rounded-xl bg-white shadow-[0_6px_18px_-8px_hsl(220_30%_30%/0.35)] ring-1 ring-line",
-        className,
-      )}
-    >
-      <div className="pointer-events-none absolute left-0 top-0 w-[560px] origin-top-left scale-[0.207] select-none px-10 py-9">
-        {blocks.map((block) => (
-          <div key={block.id}>
-            <BlockText block={block} />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
+/* The thumbnail is in cv-thumb.tsx: it measures the page in the browser. */

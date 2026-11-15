@@ -28,7 +28,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { CvThumb } from "@/components/cv/cv-paper";
+import { CvThumb } from "@/components/cv/cv-thumb";
 import { CompanyMark } from "@/components/ui/company-logo";
 import { MatchRing } from "@/components/ui/match-ring";
 import { useToast } from "@/components/ui/toast";
