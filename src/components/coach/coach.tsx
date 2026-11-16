@@ -33,17 +33,26 @@ export interface CoachJob {
 
 const EASE = [0.23, 1, 0.32, 1] as const;
 
+/*
+ * The orb's box holds everything it draws: the outer ring is 1.62 times the
+ * sphere and swells by 3.5% as it breathes (coach-ripple), so the box is 1.7
+ * times the sphere. It was 1.9 with the rings filling it exactly, and the
+ * card pulled it up into its own padding to fit a laptop screen — which cut
+ * the outer ring off at the card's edge.
+ */
+const RING_BOX = 1.7;
+
 export function Orb({ size = 200 }: { size?: number }) {
   return (
     <div
       aria-hidden
       className="coach-orb-wrap relative grid place-items-center"
-      style={{ width: size * 1.9, height: size * 1.9 }}
+      style={{ width: size * RING_BOX, height: size * RING_BOX }}
     >
       <div className="absolute inset-0 grid place-items-center">
-        <span className="coach-ring absolute" style={{ width: size * 1.9, height: size * 1.9 }} />
-        <span className="coach-ring absolute" style={{ width: size * 1.55, height: size * 1.55 }} />
-        <span className="coach-ring absolute" style={{ width: size * 1.25, height: size * 1.25 }} />
+        <span className="coach-ring absolute" style={{ width: size * 1.62, height: size * 1.62 }} />
+        <span className="coach-ring absolute" style={{ width: size * 1.38, height: size * 1.38 }} />
+        <span className="coach-ring absolute" style={{ width: size * 1.17, height: size * 1.17 }} />
       </div>
       <span
         className="absolute rounded-full bg-[hsl(214_100%_80%)] opacity-45 blur-3xl"
@@ -64,10 +73,8 @@ export function CoachRoom({ jobs, canSpeak }: { jobs: CoachJob[]; canSpeak: bool
       {/* Sized to fit a laptop screen with the page header and the cards
           beside it: the orb's rings are 1.9 times the sphere, so the sphere
           stays small and the outer ring is allowed to run under the edges. */}
-      <section className="coach-stage app-card relative flex flex-col items-center justify-center overflow-hidden px-6 pb-8 pt-4 text-center">
-        <div className="-my-6">
-          <Orb size={136} />
-        </div>
+      <section className="coach-stage app-card relative flex flex-col items-center justify-center overflow-hidden px-6 pb-8 pt-6 text-center">
+        <Orb size={128} />
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={job?.id ?? "none"}
