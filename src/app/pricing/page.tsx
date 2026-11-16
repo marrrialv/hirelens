@@ -64,7 +64,7 @@ export default async function PricingPage() {
                 Simple pricing that scales with{" "}
                 <span className="rounded-lg px-2 outline-dashed outline-1 outline-offset-2 outline-accent/60">you</span>
               </h1>
-              <p className="mx-auto mt-5 max-w-xl text-lead leading-relaxed text-ink-muted">
+              <p className="mx-auto mt-5 max-w-xl text-balance text-lead leading-relaxed text-ink-muted">
                 Start free. Upgrade when every application matters. Cancel any time.
               </p>
             </div>
