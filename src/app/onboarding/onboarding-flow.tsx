@@ -187,8 +187,10 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
                 assembled.
               */}
               <p className="mt-2.5 text-lead leading-relaxed text-ink-muted">
-                First, your CV. We read it once and measure every job you
-                analyse against it.
+                Two steps to your first Application X-Ray: what your CV proves
+                for a real job, what is missing, and what to change first.
+                Start with your CV. We read it once and measure every job you
+                check against it.
               </p>
 
               <Card tone="filled" className="mt-7 p-6">
@@ -399,9 +401,15 @@ export function OnboardingFlow({ name, cv }: { name: string; cv: ExistingCv | nu
 
 /* ------------------------------------------------------------- Progress --- */
 
-const STEPS: { key: Step; label: string }[] = [
+/*
+ * The two steps, and where they lead. "Your X-Ray" is never the current
+ * step on this screen — reaching it is leaving this screen — but naming it
+ * says what the two minutes buy before they are spent.
+ */
+const STEPS: { key: Step | "result"; label: string }[] = [
   { key: "cv", label: "Your CV" },
   { key: "job", label: "The job" },
+  { key: "result", label: "Your X-Ray" },
 ];
 
 /**
