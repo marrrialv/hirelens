@@ -196,11 +196,15 @@ export function AnalysisWorkspace({ data, lens }: { data: WorkspaceData; lens: L
 function Verdict({ data }: { data: WorkspaceData }) {
   const reduced = useReducedMotion();
   const { counts } = data;
+  /*
+   * The X-Ray's three kinds of evidence, named the way the report reads
+   * them, each with what it means in plain words underneath.
+   */
   const parts = [
-    { key: "demonstrated", n: counts.demonstrated, label: "shown in your experience", fill: "bg-[hsl(152_62%_42%)]" },
-    { key: "partial", n: counts.partial, label: "mentioned, not shown", fill: "bg-[hsl(38_95%_54%)]" },
-    { key: "missing", n: counts.missing, label: "not in your CV", fill: "bg-[hsl(4_80%_62%)]" },
-    { key: "nice", n: counts.nice, label: counts.nice === 1 ? "nice-to-have" : "nice-to-haves", fill: "bg-[hsl(214_60%_80%)]" },
+    { key: "demonstrated", n: counts.demonstrated, label: "Strong evidence", sub: "Shown in a role on your CV", fill: "bg-[hsl(152_62%_42%)]" },
+    { key: "partial", n: counts.partial, label: "Partial evidence", sub: "Mentioned, but not shown", fill: "bg-[hsl(38_95%_54%)]" },
+    { key: "missing", n: counts.missing, label: "Missing", sub: "Not in your CV", fill: "bg-[hsl(4_80%_62%)]" },
+    { key: "nice", n: counts.nice, label: counts.nice === 1 ? "Nice-to-have" : "Nice-to-haves", sub: "Asked for, not required", fill: "bg-[hsl(214_60%_80%)]" },
   ];
   return (
     <div className="app-card relative overflow-hidden">
@@ -209,6 +213,10 @@ function Verdict({ data }: { data: WorkspaceData }) {
         className="pointer-events-none absolute -right-24 -top-32 size-[28rem] rounded-full bg-[radial-gradient(circle,hsl(214_100%_94%),transparent_65%)]"
       />
       <div className="relative p-5 sm:p-8">
+        <p className="mb-4 flex items-center gap-2 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-accent">
+          <ScanSearch className="size-3.5" aria-hidden />
+          Application X-Ray
+        </p>
         <div className="flex flex-wrap items-center gap-3.5">
           <CompanyMark name={data.company} logo={data.logo} size={44} />
           <div className="min-w-0 flex-1">
@@ -242,10 +250,14 @@ function Verdict({ data }: { data: WorkspaceData }) {
 
         <div className="mt-6 grid gap-6 md:grid-cols-[auto_minmax(0,1fr)] md:gap-10">
           <div className="flex items-center gap-4 md:flex-col md:items-start">
-            <MatchRing score={data.score} size={124} stroke={7} label={`Match ${data.score} out of 100`} />
-            <div>
+            <MatchRing score={data.score} size={124} stroke={7} label={`Evidence coverage ${data.score} out of 100`} />
+            <div className="max-w-[13rem]">
               <p className="text-body font-semibold text-ink-strong">{data.band}</p>
-              <p className="text-caption text-ink-muted">Overall match</p>
+              <p className="text-caption text-ink-muted">Evidence coverage</p>
+              {/* What the number is, and what it is not, beside the number. */}
+              <p className="mt-2 text-[0.75rem] leading-snug text-ink-subtle">
+                How much of this job your CV shows. Not your chance of being hired.
+              </p>
             </div>
           </div>
           <div className="min-w-0">
@@ -273,11 +285,15 @@ function Verdict({ data }: { data: WorkspaceData }) {
                   ) : null,
                 )}
               </div>
-              <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
+              <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
                 {parts.map((p) => (
-                  <li key={p.key} className="flex items-center gap-2 text-caption text-ink-muted">
-                    <span aria-hidden className={cn("size-2.5 rounded-full", p.fill)} />
-                    <span className="font-semibold text-ink-strong">{p.n}</span> {p.label}
+                  <li key={p.key} className="min-w-0">
+                    <p className="flex items-center gap-2 text-caption font-semibold text-ink-strong">
+                      <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", p.fill)} />
+                      <span className="tabular-nums">{p.n}</span>
+                      <span className="truncate">{p.label}</span>
+                    </p>
+                    <p className="mt-0.5 pl-[18px] text-[0.75rem] leading-snug text-ink-subtle">{p.sub}</p>
                   </li>
                 ))}
               </ul>
@@ -611,8 +627,8 @@ function Requirements({ data }: { data: WorkspaceData }) {
   return (
     <>
       <SectionHeading
-        title="Requirements"
-        line={`Everything the ad asks for, each read once against your CV. ${data.requirements.length} in all.`}
+        title="Evidence map"
+        line={`Everything the ad asks for, each read once against your CV, with the line of your CV that shows it, or a note that none does. ${data.requirements.length} in all.`}
       />
       <div role="tablist" aria-label="Requirement groups" className="flex gap-1 overflow-x-auto rounded-2xl bg-surface/70 p-1 ring-1 ring-line [scrollbar-width:none]">
         {GROUPS.map((g) => {

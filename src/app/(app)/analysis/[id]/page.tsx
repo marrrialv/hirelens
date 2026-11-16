@@ -25,7 +25,7 @@ export async function generateMetadata({
   const user = await requireUser();
   const analysis = await findAnalysis(id, user.id);
   return {
-    title: analysis ? `${analysis.job.company} · ${analysis.job.title}` : "Analysis",
+    title: analysis ? `X-Ray · ${analysis.job.company} · ${analysis.job.title}` : "Application X-Ray",
   };
 }
 

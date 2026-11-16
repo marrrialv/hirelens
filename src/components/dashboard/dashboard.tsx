@@ -403,7 +403,7 @@ function RecentAnalysis({ recent }: { recent: DashRecent | null }) {
             <div className="flex flex-col items-center gap-2 sm:border-r sm:border-line sm:pr-8">
               <MatchRing score={recent.score} />
               <p className="text-caption font-medium text-ink-muted">
-                Overall match
+                Evidence coverage
               </p>
             </div>
             <div className="min-w-0">
