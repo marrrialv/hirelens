@@ -25,6 +25,8 @@ import type { CompanyLogo } from "@/lib/company-logo";
 import { cn } from "@/lib/utils";
 import { LineReveal } from "@/components/motion/text-reveal";
 import { Lens, type LensJob } from "@/components/dashboard/lens";
+import { JourneySection } from "@/components/dashboard/journey";
+import type { Journey } from "@/lib/journey";
 
 /**
  * The dashboard, built to Maria's mockup of 2026-11-12.
@@ -82,6 +84,7 @@ export function Dashboard({
   next,
   jobs,
   firstName,
+  journey,
   improveHref,
 }: {
   stats: DashStat[];
@@ -90,6 +93,8 @@ export function Dashboard({
   /** Every job checked, for the lens. */
   jobs: LensJob[];
   firstName: string | null;
+  /** Progress, milestones and ideas for today, from the user's own records. */
+  journey: Journey;
   improveHref: string;
 }) {
   return (
@@ -112,6 +117,8 @@ export function Dashboard({
           <QuickActions improveHref={improveHref} />
         </div>
       </div>
+
+      <JourneySection journey={journey} />
     </div>
   );
 }

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth/session";
-import { listAnalyses, listApplications, listLeads } from "@/lib/db/store";
+import { countWaitingLeads, listAnalyses, listApplications, listLeads, listSimulations } from "@/lib/db/store";
+import { cvLibraryOf } from "@/lib/cv-library";
+import { journeyFor } from "@/lib/journey";
 import { dashboardAction } from "@/lib/next-action";
 import { triage } from "@/lib/analysis/triage";
 import { logoFor } from "@/lib/company-logo";
@@ -45,10 +47,12 @@ const plus = (n: number) =>
  */
 export default async function HomePage() {
   const user = await requireUser();
-  const [analyses, applications, leads] = await Promise.all([
+  const [analyses, applications, leads, simulations, waitingLeads] = await Promise.all([
     listAnalyses(user.id),
     listApplications(user.id),
     listLeads(user.id, ["new", "analysed", "dismissed"]),
+    listSimulations(user.id),
+    countWaitingLeads(user.id),
   ]);
   const now = new Date();
   const ms = now.getTime();
@@ -182,6 +186,13 @@ export default async function HomePage() {
       }}
       jobs={jobs}
       firstName={firstName}
+      journey={journeyFor({
+        analyses,
+        applications,
+        simulations,
+        cvDocuments: cvLibraryOf(user).documents,
+        waitingLeads,
+      })}
       improveHref={latest ? `/analysis/${latest.id}/cv` : "/profile"}
     />
   );

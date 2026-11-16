@@ -3828,3 +3828,33 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
 @keyframes lift-show {
   from { opacity: 0; }
 }
+
+/* ------------------------------------------------------------ Journey --- */
+
+/* The progress track: the line draws to the last milestone reached, the
+   stations set down in order, and a mission's check draws once. */
+.journey-line {
+  transform-origin: 0 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .journey-line {
+    animation: lift-grow 900ms var(--ease-out-quint) 250ms both;
+  }
+  .journey-station {
+    animation: lens-mark-in 380ms var(--ease-out-quint) var(--d, 0ms) both;
+  }
+  .journey-ring {
+    animation: journey-ring 900ms var(--ease-out-quint) 500ms both;
+  }
+  .mission-check {
+    stroke-dasharray: 1;
+    animation: mission-check 420ms var(--ease-out-quint) 300ms both;
+  }
+}
+@keyframes journey-ring {
+  from { stroke-dasharray: 0 100; }
+}
+@keyframes mission-check {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
