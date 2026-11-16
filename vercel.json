@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "cv-home": false
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/drain",
