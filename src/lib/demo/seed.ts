@@ -52,7 +52,7 @@ export const DEMO_ANALYSIS_SECONDARY_ID = "anl_demo_cloudflare_platform";
 const now = Date.now();
 const daysAgo = (days: number) => new Date(now - days * 86_400_000).toISOString();
 
-interface Seed {
+export interface Seed {
   company: string;
   role: string;
   location: string;
@@ -67,7 +67,7 @@ interface Seed {
  * offer. Deliberately mixed so the tracker shows a realistic search rather
  * than an implausible run of wins.
  */
-const APPLICATION_SEEDS: Seed[] = [
+export const APPLICATION_SEEDS: Seed[] = [
   {
     company: "Stripe",
     role: "Senior Software Engineer, Payments Infrastructure",

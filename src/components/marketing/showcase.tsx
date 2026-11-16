@@ -3,11 +3,11 @@
 import * as React from "react";
 import Link from "next/link";
 import { motion, useInView } from "motion/react";
-import { ArrowRight, Check, Mic, RotateCcw, ScanSearch, X } from "lucide-react";
+import { ArrowRight, Mic, RotateCcw, ScanSearch } from "lucide-react";
 import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import { useIsClient } from "@/components/motion/use-is-client";
 import { CompanyMark } from "@/components/ui/company-logo";
-import type { DemoStatus, LandingDemo } from "@/lib/demo/landing";
+import type { BoardCard, BoardColumn, DemoStatus, LandingDemo } from "@/lib/demo/landing";
 import { cn } from "@/lib/utils";
 
 /**
@@ -448,7 +448,28 @@ export function FixLine({ demo }: { demo: LandingDemo }) {
 
 /* ======================================================== After the X-Ray === */
 
+const COLUMNS: { key: BoardColumn; label: string }[] = [
+  { key: "preparing", label: "Preparing" },
+  { key: "applied", label: "Applied" },
+  { key: "interview", label: "Interview" },
+];
+
+/**
+ * The board and the coach as one scene. The X-Ray's job lifts out of
+ * Applied, travels to Interview and sets down; the coach beside the board
+ * then wakes (the orb takes its colour) and that job's first interview
+ * question types in. Tracking and practice, shown as the one flow they are.
+ */
 export function AfterXRay({ demo }: { demo: LandingDemo }) {
+  const mover = demo.board.find((card) => card.score !== null) ?? null;
+  // 0 waiting · 1 the card lifts · 2 it travels · 3 set down, the coach wakes and types · 4 done
+  const { ref, step } = usePlayback(4, (s) => (s === 1 ? 420 : s === 2 ? 720 : typingMs(demo.question) + 400), 700);
+  const lifted = step === 1 || step === 2;
+  const awake = step >= 3;
+  const typed = useTypewriter(demo.question, phaseOf(step, 3));
+  const columnOf = (card: BoardCard): BoardColumn =>
+    card === mover ? (step >= 2 ? "interview" : "applied") : card.column;
+
   return (
     <section className="relative py-14 sm:py-24">
       <div className="container">
@@ -456,104 +477,140 @@ export function AfterXRay({ demo }: { demo: LandingDemo }) {
           eyebrow="After the X-Ray"
           title={
             <>
-              Then practise, <span className="text-ink-subtle">and keep every application moving.</span>
+              Track every job. <span className="text-ink-subtle">Practise for the interview.</span>
             </>
           }
-          sub="Questions written from the same job and CV, and every application on one board with its next step."
+          sub="One board for your whole search. When a job reaches interview, practise the questions it is likely to ask."
         />
-        <div className="mx-auto mt-8 grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-4 sm:mt-12 md:grid-cols-2">
-          <Practise question={demo.question} />
-          <Track board={demo.board} />
+
+        <div
+          ref={ref}
+          className="glass glass-deep mx-auto mt-8 grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-4 rounded-[1.75rem] p-3 sm:mt-12 sm:p-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
+        >
+          {/* The board. */}
+          <div className="rounded-2xl p-1 sm:p-2">
+            <p className="px-1 pb-3 text-caption font-semibold text-ink-strong">Your applications</p>
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              {COLUMNS.map((column) => {
+                const cards = demo.board
+                  .filter((card) => columnOf(card) === column.key)
+                  // The card that has just arrived goes to the top.
+                  .sort((x, y) => Number(y === mover) - Number(x === mover));
+                const landing = column.key === "interview" && step === 2;
+                return (
+                  <div
+                    key={column.key}
+                    className={cn(
+                      "min-w-0 rounded-2xl p-1.5 transition-[background-color,box-shadow] duration-300 sm:p-2",
+                      landing ? "bg-accent-soft shadow-[inset_0_0_0_1.5px_hsl(var(--accent)/0.35)]" : "bg-ink/[0.035]",
+                    )}
+                  >
+                    <p className="flex items-center justify-between px-1 pb-2 text-[0.6875rem] font-semibold text-ink-muted">
+                      {column.label}
+                      <span className="rounded-full bg-surface px-1.5 tabular-nums text-ink-subtle">{cards.length}</span>
+                    </p>
+                    <div className="flex min-h-[10.5rem] flex-col gap-1.5 sm:min-h-[12rem] sm:gap-2">
+                      {cards.map((card) => (
+                        <motion.div
+                          key={card.company}
+                          layoutId={`board-${card.company}`}
+                          transition={{ layout: step === 0 ? { duration: 0 } : { type: "spring", duration: 0.7, bounce: 0.12 } }}
+                          className={cn("relative", card === mover && "z-10")}
+                        >
+                          <motion.div
+                            initial={false}
+                            animate={{
+                              transform: card === mover && lifted ? "scale(1.05) rotate(-2.5deg)" : "scale(1) rotate(0deg)",
+                            }}
+                            transition={{ type: "spring", duration: 0.35, bounce: 0.2 }}
+                          >
+                            <BoardCardView card={card} lifted={card === mover && lifted} />
+                          </motion.div>
+                        </motion.div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* The coach, asleep until a job reaches interview. */}
+          <div className="flex flex-col items-center rounded-2xl bg-surface/80 px-5 py-6 text-center ring-1 ring-ink/[0.05] sm:px-6">
+            <div
+              aria-hidden
+              className={cn(
+                "relative grid size-28 place-items-center transition-[filter,opacity] duration-700",
+                awake ? "opacity-100 grayscale-0" : "opacity-60 grayscale",
+              )}
+            >
+              <span className="coach-ring absolute inset-0" />
+              <span className="coach-ring absolute inset-[9%]" />
+              <span className="coach-orb size-[64%] rounded-full" />
+            </div>
+            <p className="mt-4 flex items-center justify-center gap-1.5 text-caption font-semibold text-ink-strong">
+              {awake && mover ? (
+                <>
+                  <CompanyMark name={mover.company} logo={mover.logo} size={18} />
+                  {mover.company} interview
+                </>
+              ) : (
+                "Interview coach"
+              )}
+            </p>
+            <p className="mt-3 min-h-[5.25em] w-full rounded-2xl bg-canvas/70 px-4 py-3 text-left text-caption leading-relaxed ring-1 ring-ink/[0.05]">
+              {awake ? (
+                <>
+                  <span className="sr-only">{demo.question}</span>
+                  <span aria-hidden className="text-ink-strong">
+                    {demo.question.slice(0, typed)}
+                    {typed < demo.question.length ? <span className="xray-caret">|</span> : null}
+                  </span>
+                </>
+              ) : (
+                <span className="text-ink-subtle">Move a job to Interview and the questions it is likely to ask appear here.</span>
+              )}
+            </p>
+            <Link
+              href="/signup"
+              className={cn(
+                "focus-ring mt-4 inline-flex h-10 items-center gap-2 rounded-pill px-4 text-caption font-semibold transition-colors duration-300",
+                awake ? "bg-accent-fill text-on-accent hover:bg-accent-hover" : "bg-ink/[0.06] text-ink-muted",
+              )}
+            >
+              <Mic className="size-4" aria-hidden />
+              Practise out loud
+              <span className={cn("rounded px-1 text-[0.625rem] font-bold", awake ? "bg-white/20" : "bg-ink/[0.06]")}>PRO</span>
+            </Link>
+          </div>
         </div>
       </div>
     </section>
   );
 }
 
-function Practise({ question }: { question: string }) {
-  // 0 waiting · 1 the question types in · 2 the answer is being recorded
-  const { ref, step } = usePlayback(2, typingMs(question) + 300, 400);
-  const typed = useTypewriter(question, phaseOf(step, 1));
-
+function BoardCardView({ card, lifted }: { card: BoardCard; lifted: boolean }) {
   return (
-    <div ref={ref} className="glass glass-deep flex flex-col rounded-2xl p-5 sm:p-7">
-      <div className="flex items-center justify-between">
-        <p className="text-body font-semibold text-ink-strong">Practise the questions</p>
-        <span className="rounded-md bg-accent-soft px-1.5 py-0.5 text-[0.6875rem] font-semibold text-accent">Pro: out loud</span>
+    <div
+      className={cn(
+        "rounded-xl bg-surface p-2 ring-1 transition-shadow duration-300 sm:p-2.5",
+        lifted
+          ? "shadow-[0_14px_28px_-12px_hsl(222_45%_20%/0.35)] ring-accent/35"
+          : "shadow-[0_1px_2px_hsl(222_30%_20%/0.06)] ring-ink/[0.06]",
+      )}
+    >
+      {/* Narrow columns stack the mark over the name, so the name is never cut. */}
+      <div className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
+        <CompanyMark name={card.company} logo={card.logo} size={22} />
+        <p className="min-w-0 max-w-full truncate text-[0.75rem] font-semibold text-ink-strong">{card.company}</p>
       </div>
-      <div className="mt-5 flex items-start gap-4">
-        <span aria-hidden className="coach-orb mt-1 size-14 shrink-0 rounded-full" />
-        <p className="min-h-[5.5em] flex-1 rounded-2xl rounded-tl-md bg-surface px-4 py-3 text-caption leading-relaxed text-ink-strong ring-1 ring-line">
-          <span className="sr-only">{question}</span>
-          <span aria-hidden>{question.slice(0, typed)}</span>
+      <p className="mt-1.5 line-clamp-2 text-[0.6875rem] leading-snug text-ink-muted">{card.role}</p>
+      {card.score !== null ? (
+        <p className="mt-2 inline-flex items-center gap-1 rounded-md bg-[hsl(152_60%_93%)] px-1.5 py-0.5 text-[0.6875rem] font-semibold text-[hsl(156_70%_24%)]">
+          <ScanSearch className="size-3" aria-hidden />
+          {card.score}%
         </p>
-      </div>
-      <div className="mt-5 flex items-center gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-fill text-on-accent">
-          <Mic className="size-4" aria-hidden />
-        </span>
-        <div aria-hidden className={cn("flex h-8 min-w-0 flex-1 items-center justify-between", step >= 2 && "xray-wave")}>
-          {Array.from({ length: 28 }, (_, i) => (
-            <span
-              key={i}
-              className="w-[3px] shrink-0 rounded-full bg-accent/60"
-              style={{ height: `${30 + ((i * 37) % 60)}%`, "--i": i } as React.CSSProperties}
-            />
-          ))}
-        </div>
-      </div>
-      <p className="mt-4 text-caption text-ink-muted">Answer out loud or in writing, and get feedback on every answer.</p>
-    </div>
-  );
-}
-
-const COLUMNS = ["Saved", "Applied", "Interview"] as const;
-
-function Track({ board }: { board: LandingDemo["board"] }) {
-  const { ref, step } = usePlayback(1, 900, 900);
-  const moved = step >= 1;
-  // Stripe starts in Applied and moves to Interview; the rest stay put.
-  // No offers on a demo board: it shows the tracking, not an outcome.
-  const [stripe, cloudflare, linear, vercel] = board;
-  const placed: Record<(typeof COLUMNS)[number], LandingDemo["board"]> = {
-    Saved: [vercel].filter(Boolean),
-    Applied: [...(moved ? [] : [stripe]), linear].filter(Boolean),
-    Interview: [...(moved ? [stripe] : []), cloudflare].filter(Boolean),
-  };
-
-  return (
-    <div ref={ref} className="glass glass-deep flex flex-col rounded-2xl p-5 sm:p-7">
-      <p className="text-body font-semibold text-ink-strong">Track every application</p>
-      <div className="mt-5 grid grid-cols-3 gap-2">
-        {COLUMNS.map((column) => (
-          <div key={column} className="min-w-0 rounded-xl bg-ink/[0.035] p-2">
-            <p className="px-1 pb-2 text-[0.6875rem] font-semibold text-ink-muted">
-              {column} <span className="font-normal text-ink-subtle">({placed[column].length})</span>
-            </p>
-            <div className="flex min-h-[7.5rem] flex-col gap-1.5">
-              {placed[column].map((card) => (
-                <motion.div
-                  key={card.company}
-                  layoutId={`board-${card.company}`}
-                  transition={{ type: "spring", duration: 0.6, bounce: 0 }}
-                  className="flex min-w-0 items-center gap-1.5 rounded-lg bg-surface p-1.5 shadow-[0_1px_2px_hsl(220_30%_20%/0.06)] ring-1 ring-line"
-                >
-                  <CompanyMark name={card.company} logo={card.logo} size={22} />
-                  <span className="truncate text-[0.6875rem] font-semibold text-ink-strong">{card.company}</span>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-      <p className="mt-4 flex items-center gap-1.5 text-caption text-ink-muted">
-        {moved ? (
-          <Check className="size-3.5 text-[hsl(152_62%_40%)]" aria-hidden />
-        ) : (
-          <X className="size-3.5 opacity-0" aria-hidden />
-        )}
-        Drag a card when things move. Each one keeps its X-Ray.
-      </p>
+      ) : null}
     </div>
   );
 }

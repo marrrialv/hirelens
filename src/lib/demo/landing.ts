@@ -2,6 +2,7 @@ import "server-only";
 import { getExampleAnalysis } from "./example";
 import type { MatchStrength } from "@/lib/types";
 import { logoFor, type CompanyLogo } from "@/lib/company-logo";
+import { APPLICATION_SEEDS } from "./seed";
 
 /**
  * What the landing page's demonstrations show, taken from a real X-Ray.
@@ -14,6 +15,18 @@ import { logoFor, type CompanyLogo } from "@/lib/company-logo";
  */
 
 export type DemoStatus = "strong" | "partial" | "listed" | "missing";
+
+export type BoardColumn = "preparing" | "applied" | "interview";
+
+export interface BoardCard {
+  company: string;
+  role: string;
+  logo: CompanyLogo | null;
+  /** Evidence coverage, only where a real X-Ray exists. */
+  score: number | null;
+  /** Where the card sits; the X-Ray's own job starts in Applied and moves. */
+  column: BoardColumn;
+}
 
 export interface LandingDemo {
   company: string;
@@ -28,8 +41,9 @@ export interface LandingDemo {
   fixes: { before: string; after: string; needs: string }[];
   /** One interview question the engine wrote for this listing. */
   question: string;
-  /** Companies on the demo account's board, with their marks. */
-  board: { company: string; logo: CompanyLogo | null }[];
+  /** Applications from the demo account's board, with their marks. Only
+   *  the one with a real X-Ray (the sample above) carries a score. */
+  board: BoardCard[];
 }
 
 const statusOf = (match: MatchStrength): DemoStatus =>
@@ -94,6 +108,26 @@ export async function landingDemo(): Promise<LandingDemo> {
     totals,
     fixes,
     question: a.interview.questions[0]?.question ?? "",
-    board: ["Stripe", "Cloudflare", "Linear", "Vercel"].map((company) => ({ company, logo: logoFor(company) })),
+    board: boardFrom(a.job.company, a.job.title, a.score),
   };
+}
+
+/**
+ * A few cards from the demo account's own board (src/lib/demo/seed.ts), in
+ * their own stages, plus the sample X-Ray's job, which starts in Applied so
+ * the landing page can move it to Interview. Its role and score come from
+ * the analysis itself, so the card agrees with the X-Ray shown above it.
+ */
+function boardFrom(company: string, role: string, score: number): BoardCard[] {
+  const seed = (name: string, column: BoardColumn): BoardCard | null => {
+    const s = APPLICATION_SEEDS.find((x) => x.company === name);
+    return s ? { company: s.company, role: s.role, logo: logoFor(s.company), score: null, column } : null;
+  };
+  return [
+    seed("Supabase", "preparing"),
+    { company, role, logo: logoFor(company), score, column: "applied" as const },
+    seed("Linear", "applied"),
+    seed("Cloudflare", "interview"),
+    seed("Notion", "interview"),
+  ].filter((card): card is BoardCard => card !== null);
 }
