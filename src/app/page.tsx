@@ -6,6 +6,8 @@ import { MarketingNav } from "@/components/marketing/nav";
 import { HeroPlayful } from "@/components/marketing/hero-playful";
 import { EmployerMarquee } from "@/components/marketing/employer-marquee";
 import { FixLine, MockInterview, XRayLive } from "@/components/marketing/showcase";
+import { SceneTruths } from "@/components/marketing/scene-truths";
+import { Scene } from "@/components/motion/scene";
 import { InAction } from "@/components/marketing/in-action";
 import { PricingPlayful } from "@/components/marketing/pricing-playful";
 import { Faq } from "@/components/marketing/faq";
@@ -15,8 +17,9 @@ import { landingDemo } from "@/lib/demo/landing";
 /**
  * The landing page.
  *
- * The hero says what HireLens is for; everything under it shows the product
- * doing it, in the order a user meets it: the X-Ray reading a job against a
+ * The hero says what HireLens is for, and three sentences told one at a time
+ * as you scroll say why a CV goes unanswered. Everything under them shows the
+ * product doing it, in the order a user meets it: the X-Ray reading a job against a
  * CV, a weak line rewritten, then a mock interview. Each demonstration
  * plays once, in seconds, as it comes into view, and replays the engine's own
  * output for the sample CV (src/lib/demo/landing.ts) rather than figures
@@ -32,6 +35,12 @@ export default async function LandingPage() {
       <MarketingNav />
       <main id="main" className="relative flex-1">
         <HeroPlayful ticker={<EmployerMarquee />} />
+
+        {/* Three sentences, one per stretch of scroll, then the claim. */}
+        <Scene length={2.6} className="band grain isolate">
+          <SceneTruths />
+        </Scene>
+
         <XRayLive demo={demo} />
         <FixLine demo={demo} />
         <MockInterview demo={demo} />
