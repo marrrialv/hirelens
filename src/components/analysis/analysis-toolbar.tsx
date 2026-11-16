@@ -114,13 +114,15 @@ export function AnalysisToolbar({
     cn(
       "focus-ring relative flex h-11 items-center justify-center whitespace-nowrap rounded-full px-2 text-[0.75rem] active:scale-95 sm:px-4 sm:text-body",
       "transition-[color,transform] duration-150",
-      on ? "font-semibold text-on-accent" : "text-ink-muted [@media(hover:hover)]:hover:text-ink-strong",
+      on ? "font-medium text-ink-strong" : "text-ink-muted [@media(hover:hover)]:hover:text-ink-strong",
     );
 
+  /* The current section is marked the way the landing page's bar marks the
+     current page: a faint wash, not a solid block of colour. */
   const pill = (
     <motion.span
       layoutId="analysis-view-indicator"
-      className="app-gradient absolute inset-0 rounded-full shadow-float"
+      className="absolute inset-0 rounded-full bg-ink/[0.06]"
       transition={spring}
     />
   );
@@ -130,7 +132,7 @@ export function AnalysisToolbar({
       <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 lg:px-8">
         <div
           className={cn(
-            "nav-glass relative flex items-center gap-2 overflow-hidden rounded-[1.75rem] bg-surface/85 p-1.5 shadow-float",
+            "nav-glass relative flex items-center gap-2 overflow-hidden bg-surface/76 p-1.5",
             "backdrop-blur-[28px] backdrop-saturate-[1.8]",
           )}
         >

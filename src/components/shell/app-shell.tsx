@@ -196,7 +196,12 @@ export function AppShell({
         aria-label="Main"
         className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden"
       >
-        <ul className="pointer-events-auto mx-auto grid max-w-md grid-cols-4 gap-1 rounded-[1.75rem] border border-line bg-surface/85 p-1.5 shadow-float backdrop-blur-xl">
+        {/* The landing page's bar, at the bottom: frosted glass, a hairline
+            edge, quiet labels, and the current tab marked by a faint wash
+            rather than a solid block of colour. A little more opaque than the
+            landing bar, because it always sits over content and not every
+            phone browser blurs what is behind it. */}
+        <ul className="nav-glass pointer-events-auto mx-auto grid max-w-md grid-cols-4 gap-0.5 bg-surface/85 p-1 backdrop-blur-[28px] backdrop-saturate-[1.8]">
           {TABS.map((tab) => {
             const on = isOn(pathname, tab.match);
             const Icon = tab.icon;
@@ -206,18 +211,18 @@ export function AppShell({
                   href={tab.href}
                   aria-current={on ? "page" : undefined}
                   className={cn(
-                    "focus-ring relative flex h-14 flex-col items-center justify-center gap-1 rounded-[1.375rem] text-[0.75rem] transition-[color,transform] duration-150 active:scale-95",
-                    on ? "font-semibold text-on-accent" : "text-ink-muted",
+                    "focus-ring relative flex h-12 flex-col items-center justify-center gap-1 rounded-full text-[0.6875rem] transition-[color,transform] duration-150 active:scale-95",
+                    on ? "font-medium text-ink-strong" : "text-ink-muted",
                   )}
                 >
                   {on ? (
                     <motion.span
                       layoutId="phone-tab-pill"
-                      className="app-gradient absolute inset-0 rounded-[1.375rem] shadow-float"
+                      className="absolute inset-0 rounded-full bg-ink/[0.06]"
                       transition={spring}
                     />
                   ) : null}
-                  <Icon className="relative size-5" aria-hidden />
+                  <Icon className="relative size-[18px]" aria-hidden />
                   <span className="relative leading-none">{tab.short}</span>
                 </Link>
               </li>
