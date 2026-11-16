@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion, useInView } from "motion/react";
 import { ArrowRight, Check, Mic, RotateCcw, ScanSearch, X } from "lucide-react";
 import { useReducedMotion } from "@/components/motion/use-reduced-motion";
+import { useIsClient } from "@/components/motion/use-is-client";
 import { CompanyMark } from "@/components/ui/company-logo";
 import type { DemoStatus, LandingDemo } from "@/lib/demo/landing";
 import { cn } from "@/lib/utils";
@@ -24,16 +25,6 @@ import { cn } from "@/lib/utils";
  */
 
 const EASE = [0.22, 1, 0.36, 1] as const;
-
-const subscribeNothing = () => () => {};
-/** False on the server and during hydration, true after: no mismatch. */
-function useIsClient() {
-  return React.useSyncExternalStore(
-    subscribeNothing,
-    () => true,
-    () => false,
-  );
-}
 
 /**
  * Step through a sequence while the section is on screen. Renders finished on
