@@ -1,5 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/utils";
 import { FREE_ANALYSES_PER_MONTH, PLAN_LIMITS, PRICING_PLANS } from "@/lib/pricing";
@@ -9,9 +10,10 @@ import { ACCEPTED_EXTENSIONS, MAX_UPLOAD_BYTES } from "@/lib/parsing/extract-tex
  * The questions a first visit actually has, answered from the code.
  *
  * Figures (plan limits, file types, sizes) are read from the modules that
- * enforce them, so the answer here is the answer the product gives. Every
- * answer is visible at once — a wall of cards, not an accordion — so nothing
- * has to be opened to be read.
+ * enforce them, so the answer here is the answer the product gives.
+ *
+ * An accordion of native <details>: the questions scan in one column on a
+ * phone, open with a tap, and work without script.
  */
 export function Faq() {
   const plus = PRICING_PLANS.find((plan) => plan.id === "plus")!;
@@ -43,7 +45,7 @@ export function Faq() {
     },
     {
       q: "What is free, exactly?",
-      a: `${FREE_ANALYSES_PER_MONTH === 1 ? "One job" : `${FREE_ANALYSES_PER_MONTH} jobs`} a month, with the score and the full list of what the job asks for. No card needed. Plus costs ${plus.monthly} a month (or ${plus.yearlyMonthly} if you pay for the year) and gives you ${PLAN_LIMITS.plus.analysesPerMonth} jobs a month plus the CV rewrites. Pro costs ${pro.monthly} (or ${pro.yearlyMonthly} yearly) and gives you unlimited jobs plus interview practice.`,
+      a: `${FREE_ANALYSES_PER_MONTH === 1 ? "One job" : `${FREE_ANALYSES_PER_MONTH} jobs`} a month, with the score and the full list of what the job asks for. No card needed. Plus costs $${plus.monthly} a month ($${plus.yearlyMonthly} if you pay for the year) and gives you ${PLAN_LIMITS.plus.analysesPerMonth} jobs a month plus the CV rewrites. Pro costs $${pro.monthly} ($${pro.yearlyMonthly} yearly) and gives you unlimited jobs plus interview practice.`,
     },
     {
       q: "How long does it take?",
@@ -67,73 +69,34 @@ export function Faq() {
     },
   ];
 
-  /*
-   * Three rows of cards, drifting sideways in alternate directions — the
-   * reference page's FAQ. Each row is the same list twice so the loop is
-   * seamless; hovering a row stops it so a card can be read, and reduced
-   * motion stops all three, which leaves a legible static wall. The cards
-   * are also the phone layout, where a drifting row is what a phone does
-   * best with eight questions.
-   *
-   * The second copy is `aria-hidden` so a screen reader hears each answer
-   * once.
-   */
-  const rows = [items.slice(0, 4), items.slice(4, 7), items.slice(7)];
-
   return (
-    <section id="faq" className="relative scroll-mt-16 overflow-hidden py-24 lg:py-32">
+    <section id="faq" className="relative scroll-mt-20 py-14 sm:py-24">
       <div className="container">
         <Reveal>
           <div className="mx-auto max-w-2xl text-center">
-            <p className="eyebrow mb-4">FAQ</p>
-            <h2 className="display-lg text-balance text-section text-ink-strong">
-              Questions?{" "}
-              <span className="text-ink-subtle">Answered.</span>
+            <p className="eyebrow mb-3">FAQ</p>
+            <h2 className="display-lg text-balance text-[2rem] leading-[1.08] tracking-[-0.025em] text-ink-strong sm:text-section">
+              Questions? <span className="text-ink-subtle">Answered.</span>
             </h2>
-            <p className="mx-auto mt-5 max-w-xl text-body leading-relaxed text-ink-muted">
-              Everything worth knowing before you upload anything, with the
-              numbers read from the same code that enforces them.
-            </p>
           </div>
         </Reveal>
-      </div>
 
-      <div className="faq-wall mt-12 grid gap-4">
-        {rows.map((row, rowIndex) => (
-          <div key={rowIndex} className="group/row overflow-hidden">
-            <div
-              className={cn("marquee-track flex w-max gap-4", rowIndex % 2 === 1 && "marquee-track--reverse")}
-              style={{ "--marquee-duration": `${70 + rowIndex * 12}s` } as React.CSSProperties}
-            >
-              {/*
-                The loop slides the track by half its width, so each half must
-                be at least as wide as any viewport or the far end shows
-                through as a blank. A half is the row repeated until it holds
-                six cards (~2,200px). Only the first pass is exposed to
-                assistive tech; the rest is the same text again.
-              */}
-              {[0, 1].map((half) =>
-                Array.from({ length: Math.max(1, Math.ceil(6 / row.length)) }, (_, pass) => (
-                  <ul
-                    key={`${half}-${pass}`}
-                    className="flex gap-4"
-                    aria-hidden={half === 0 && pass === 0 ? undefined : true}
-                  >
-                    {row.map((item) => (
-                      <li
-                        key={item.q}
-                        className="w-[min(22rem,80vw)] shrink-0 rounded-2xl bg-surface p-5 shadow-card ring-1 ring-ink/[0.05]"
-                      >
-                        <p className="text-body font-semibold leading-snug text-ink-strong">{item.q}</p>
-                        <div className="mt-2 text-caption leading-relaxed text-ink-muted">{item.a}</div>
-                      </li>
-                    ))}
-                  </ul>
-                )),
-              )}
-            </div>
+        <Reveal delay={0.06}>
+          <div className="glass glass-deep mx-auto mt-8 max-w-3xl rounded-2xl px-5 py-1 sm:mt-12 sm:px-7">
+            {items.map((item, i) => (
+              <details key={item.q} className={cn("group", i > 0 && "border-t border-line")}>
+                <summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-4 rounded-lg py-4 text-body font-semibold leading-snug text-ink-strong [&::-webkit-details-marker]:hidden">
+                  {item.q}
+                  <Plus
+                    className="size-4 shrink-0 text-ink-subtle transition-transform duration-200 ease-out group-open:rotate-45"
+                    aria-hidden
+                  />
+                </summary>
+                <div className="faq-answer pb-5 pr-8 text-caption leading-relaxed text-ink-muted">{item.a}</div>
+              </details>
+            ))}
           </div>
-        ))}
+        </Reveal>
       </div>
     </section>
   );

@@ -237,7 +237,7 @@ function NavLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "focus-ring relative rounded-xl px-3 py-1.5 text-body transition-colors duration-150",
+        "focus-ring relative whitespace-nowrap rounded-xl px-2.5 py-1.5 text-body transition-colors duration-150 lg:px-3",
         active
           ? "bg-ink/[0.06] text-ink-strong"
           : "text-ink-muted hover:bg-ink/[0.035] hover:text-ink-strong",
