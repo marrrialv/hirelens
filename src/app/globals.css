@@ -3942,3 +3942,18 @@ html[data-reveal-armed] [data-reveal="wipe"][data-shown] {
   border-radius: 0 0 0.6rem 0.6rem;
   background: linear-gradient(180deg, #b9bcc2, #d3d5da);
 }
+
+/* The coach's voice in the landing page's mock interview: rings leave the
+   orb while it asks and while it listens, and stop once it is scoring. */
+.voice-ring {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-talking > .voice-ring {
+    animation: voice-ring 1.4s var(--ease-out-quint) infinite;
+  }
+}
+@keyframes voice-ring {
+  from { transform: scale(0.7); opacity: 0.9; }
+  to { transform: scale(1.14); opacity: 0; }
+}

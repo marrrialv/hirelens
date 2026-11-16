@@ -1,8 +1,8 @@
 import "server-only";
 import { getExampleAnalysis } from "./example";
 import type { MatchStrength } from "@/lib/types";
-import { logoFor, type CompanyLogo } from "@/lib/company-logo";
-import { APPLICATION_SEEDS } from "./seed";
+import { evaluateAnswer, pickFollowUp } from "@/lib/interview/evaluate";
+import { DIMENSION_LABEL } from "@/lib/interview/debrief";
 
 /**
  * What the landing page's demonstrations show, taken from a real X-Ray.
@@ -16,16 +16,15 @@ import { APPLICATION_SEEDS } from "./seed";
 
 export type DemoStatus = "strong" | "partial" | "listed" | "missing";
 
-export type BoardColumn = "preparing" | "applied" | "interview";
-
-export interface BoardCard {
-  company: string;
-  role: string;
-  logo: CompanyLogo | null;
-  /** Evidence coverage, only where a real X-Ray exists. */
-  score: number | null;
-  /** Where the card sits; the X-Ray's own job starts in Applied and moves. */
-  column: BoardColumn;
+/** A sample answer to the sample job's first question, as the coach scores it. */
+export interface PracticeDemo {
+  question: string;
+  answer: string;
+  overall: number;
+  scores: { key: string; label: string; value: number }[];
+  strength: string | null;
+  improvement: string | null;
+  followUp: string | null;
 }
 
 export interface LandingDemo {
@@ -39,11 +38,8 @@ export interface LandingDemo {
   totals: { requirements: number; strong: number; partial: number; missing: number; nice: number };
   /** Real rewrites of real CV lines, with what only the user can supply. */
   fixes: { before: string; after: string; needs: string }[];
-  /** One interview question the engine wrote for this listing. */
-  question: string;
-  /** Applications from the demo account's board, with their marks. Only
-   *  the one with a real X-Ray (the sample above) carries a score. */
-  board: BoardCard[];
+  /** The interview coach on this listing's first question. */
+  practice: PracticeDemo;
 }
 
 const statusOf = (match: MatchStrength): DemoStatus =>
@@ -107,27 +103,37 @@ export async function landingDemo(): Promise<LandingDemo> {
     rows,
     totals,
     fixes,
-    question: a.interview.questions[0]?.question ?? "",
-    board: boardFrom(a.job.company, a.job.title, a.score),
+    practice: practiceFor(a.interview.questions[0]),
   };
 }
 
 /**
- * A few cards from the demo account's own board (src/lib/demo/seed.ts), in
- * their own stages, plus the sample X-Ray's job, which starts in Applied so
- * the landing page can move it to Interview. Its role and score come from
- * the analysis itself, so the card agrees with the X-Ray shown above it.
+ * A sample answer, made only of facts on the sample CV (the read-path
+ * latency work at Meridian Payments), run through the simulator's own
+ * deterministic rubric (src/lib/interview/evaluate.ts). The scores, the
+ * strength, the fix and the follow-up are what the coach gives this answer,
+ * the same every time; nothing here is written for the page.
  */
-function boardFrom(company: string, role: string, score: number): BoardCard[] {
-  const seed = (name: string, column: BoardColumn): BoardCard | null => {
-    const s = APPLICATION_SEEDS.find((x) => x.company === name);
-    return s ? { company: s.company, role: s.role, logo: logoFor(s.company), score: null, column } : null;
+const SAMPLE_ANSWER =
+  "At Meridian Payments the payments read path had a p99 latency of 840 milliseconds, and I was responsible for bringing it down. So I restructured the query layer and introduced a read-through cache. As a result p99 went from 840ms to 190ms. Where it stopped: that was the read path, and I have not tuned query performance on the sharded ledger itself.";
+
+function practiceFor(question: Parameters<typeof evaluateAnswer>[0] | undefined): PracticeDemo {
+  if (!question) {
+    return { question: "", answer: "", overall: 0, scores: [], strength: null, improvement: null, followUp: null };
+  }
+  const e = evaluateAnswer(question, SAMPLE_ANSWER);
+  return {
+    question: question.question,
+    answer: SAMPLE_ANSWER,
+    overall: e.overall,
+    scores: (Object.keys(e.scores) as (keyof typeof e.scores)[]).map((key) => ({
+      key,
+      label: DIMENSION_LABEL[key] ?? key,
+      value: e.scores[key],
+    })),
+    // The rubric's first strength is about the figures the answer gives.
+    strength: e.strengths[0] ?? null,
+    improvement: e.improvements[0] ?? null,
+    followUp: pickFollowUp(question, e),
   };
-  return [
-    seed("Supabase", "preparing"),
-    { company, role, logo: logoFor(company), score, column: "applied" as const },
-    seed("Linear", "applied"),
-    seed("Cloudflare", "interview"),
-    seed("Notion", "interview"),
-  ].filter((card): card is BoardCard => card !== null);
 }

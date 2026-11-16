@@ -37,7 +37,7 @@ export interface SessionDebrief {
   improvement: { question: string; from: number; to: number } | null;
 }
 
-const DIMENSION_LABEL: Record<string, string> = {
+export const DIMENSION_LABEL: Record<string, string> = {
   relevance: "Answering what was asked",
   technicalDepth: "Depth of reasoning",
   specificity: "Specificity",

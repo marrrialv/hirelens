@@ -5,7 +5,7 @@ import { MarketingFooter } from "@/components/marketing/chrome";
 import { MarketingNav } from "@/components/marketing/nav";
 import { HeroPlayful } from "@/components/marketing/hero-playful";
 import { EmployerMarquee } from "@/components/marketing/employer-marquee";
-import { AfterXRay, FixLine, XRayLive } from "@/components/marketing/showcase";
+import { FixLine, MockInterview, XRayLive } from "@/components/marketing/showcase";
 import { InAction } from "@/components/marketing/in-action";
 import { PricingPlayful } from "@/components/marketing/pricing-playful";
 import { Faq } from "@/components/marketing/faq";
@@ -17,7 +17,7 @@ import { landingDemo } from "@/lib/demo/landing";
  *
  * The hero says what HireLens is for; everything under it shows the product
  * doing it, in the order a user meets it: the X-Ray reading a job against a
- * CV, a weak line rewritten, then practice and tracking. Each demonstration
+ * CV, a weak line rewritten, then a mock interview. Each demonstration
  * plays once, in seconds, as it comes into view, and replays the engine's own
  * output for the sample CV (src/lib/demo/landing.ts) rather than figures
  * written for the page. Then the app on a phone, the plans, questions, and
@@ -34,7 +34,7 @@ export default async function LandingPage() {
         <HeroPlayful ticker={<EmployerMarquee />} />
         <XRayLive demo={demo} />
         <FixLine demo={demo} />
-        <AfterXRay demo={demo} />
+        <MockInterview demo={demo} />
         <InAction />
         <PricingPlayful />
         <Faq />
