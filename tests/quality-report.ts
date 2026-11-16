@@ -23,6 +23,7 @@
  */
 
 import { parseCv } from "../src/lib/parsing/cv-parser";
+import { parseJob } from "../src/lib/parsing/job-parser";
 import { runAnalysis } from "../src/lib/analysis/run";
 import { triage } from "../src/lib/analysis/triage";
 import { rewriteIntroducesFacts } from "../src/lib/analysis/rewrite";
@@ -58,6 +59,28 @@ const BENEFIT = /\b(healthcare|health insurance|bonus|holiday|pension|cycle-to-w
 async function main() {
   const all = await Promise.all(QUALITY_CASES.map((c) => analyse(c.key)));
   const by = Object.fromEntries(QUALITY_CASES.map((c, i) => [c.key, all[i]]));
+
+  /*
+   * ---- A listing pasted on a phone reads as it does on a desktop.
+   *
+   * Phones paste line breaks as U+2028/U+2029, spaces as no-break spaces,
+   * invisible zero-width characters, or flatten the whole listing into one
+   * paragraph. Each of these once cost requirements, and a short listing lost
+   * all of them and was refused ("We couldn't find any requirements").
+   */
+  for (const c of QUALITY_CASES) {
+    const typed = parseJob(c.job).requirements.map((r) => r.label).sort().join(" | ");
+    const pastes: Record<string, string> = {
+      "iOS line separators": c.job.replace(/\n/g, " "),
+      "paragraph separators": c.job.replace(/\n\n/g, " ").replace(/\n/g, " "),
+      "no-break and zero-width spaces": c.job.replace(/ /g, " ").replace(/\n/g, "​\n"),
+      "flattened into one paragraph": c.job.replace(/\n+/g, " "),
+    };
+    for (const [how, text] of Object.entries(pastes)) {
+      const got = parseJob(text).requirements.map((r) => r.label).sort().join(" | ");
+      check(`${c.key}: pasted with ${how}, the same requirements are read`, got === typed, `got ${got}`);
+    }
+  }
 
   /* ---- Every case */
   for (const [key, a] of Object.entries(by)) {

@@ -8,7 +8,7 @@ import type {
   Seniority,
 } from "@/lib/types";
 import { detectSkills } from "./taxonomy";
-import { joinWrappedLines as joinWrapped } from "./lines";
+import { joinWrappedLines as joinWrapped, normalisePastedText } from "./lines";
 import { hasQuantity } from "./quantities";
 import { INDUSTRY_HINTS } from "./industries";
 
@@ -383,7 +383,7 @@ function skillYearsFromContext(lines: string[]): number | null {
 }
 
 export function parseCv(text: string, fileName: string | null = null): ParsedCv {
-  const normalised = text.replace(/ /g, " ").replace(/\r\n?/g, "\n");
+  const normalised = normalisePastedText(text);
   const lines = joinWrappedLines(normalised).split("\n");
   const sections = splitSections(lines);
   const warnings: string[] = [];

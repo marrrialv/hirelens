@@ -10,6 +10,7 @@ import { runAnalysis } from "@/lib/analysis/run";
 import type { AnalysisStreamMessage } from "@/lib/analysis/stages";
 import { ListingFetchError, fetchListing } from "@/lib/parsing/fetch-listing";
 import { parseJob } from "@/lib/parsing/job-parser";
+import { normalisePastedText } from "@/lib/parsing/lines";
 import { PLAN_LIMITS, planFor } from "@/lib/pricing";
 import type { Application } from "@/lib/types";
 import { consume, retryMessage } from "@/lib/auth/rate-limit";
@@ -147,6 +148,13 @@ export async function POST(request: Request) {
   } else if (jobUrl) {
     sourceUrl = jobUrl;
   }
+
+  /*
+   * Cleaned once, here, so the text that is stored, shown and scored is the
+   * same text: a phone pastes line breaks as U+2028 and can flatten a
+   * listing into one paragraph (see normalisePastedText).
+   */
+  jobText = normalisePastedText(jobText).trim();
 
   if (jobText.length < 240) {
     return fail(

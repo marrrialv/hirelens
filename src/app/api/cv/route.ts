@@ -9,6 +9,7 @@ import {
   extractText,
 } from "@/lib/parsing/extract-text";
 import { parseCv } from "@/lib/parsing/cv-parser";
+import { normalisePastedText } from "@/lib/parsing/lines";
 import { consume, retryMessage } from "@/lib/auth/rate-limit";
 
 export const runtime = "nodejs";
@@ -125,6 +126,9 @@ export async function POST(request: Request) {
     }
   }
 
+  // Stored as read: phone pastes and some exports carry U+2028 line breaks
+  // and odd spaces that the CV view would otherwise show as one paragraph.
+  text = normalisePastedText(text).trim();
   const parsed = parseCv(text, fileName);
 
   // A CV with no detectable roles or skills would produce a meaningless score,

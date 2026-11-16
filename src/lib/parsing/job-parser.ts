@@ -6,7 +6,7 @@ import {
   requirementTokens,
   type ExtractedRequirement,
 } from "./requirements";
-import { joinWrappedLines } from "./lines";
+import { joinWrappedLines, normalisePastedText } from "./lines";
 import { rankIndustries } from "./industries";
 
 /**
@@ -917,7 +917,7 @@ function buildRequirements(
 }
 
 export function parseJob(text: string, sourceUrl: string | null = null): ParsedJob {
-  const normalised = text.replace(/ /g, " ").replace(/\r\n?/g, "\n");
+  const normalised = normalisePastedText(text);
   // Listings wrap their bullets exactly like CVs do; join them before parsing
   // so requirements and responsibilities are whole sentences.
   const lines = joinWrappedLines(normalised).split("\n");

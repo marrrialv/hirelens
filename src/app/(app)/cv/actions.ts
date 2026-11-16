@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { findAnalysis, updateUser } from "@/lib/db/store";
 import { parseCv } from "@/lib/parsing/cv-parser";
+import { normalisePastedText } from "@/lib/parsing/lines";
 import {
   cvFromDocument,
   cvLibraryOf,
@@ -122,7 +123,7 @@ export async function makeMainCvAction(id: string): Promise<CvActionResult> {
 
 /** Save edited text. Editing the main CV changes what new checks read. */
 export async function saveCvTextAction(id: string, text: string): Promise<CvActionResult> {
-  const body = text.replace(/\r\n/g, "\n").trim();
+  const body = normalisePastedText(text).trim();
   if (body.length < 200) return { ok: false, error: "That is too short to be a whole CV." };
   if (body.length > MAX_TEXT) return { ok: false, error: "That is too long to be a CV." };
   const { user, library } = await load();
