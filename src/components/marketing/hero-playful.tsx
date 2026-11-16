@@ -150,7 +150,7 @@ export function HeroPlayful({ ticker }: { ticker: React.ReactNode }) {
           each alone on one, which reads as a mistake; 38 fits it in the two
           the design is built around. Measured, not guessed.
         */}
-        <h1 className="display-xl mt-8 max-w-4xl text-balance text-[2.375rem] leading-[1.05] tracking-[-0.022em] text-ink-strong sm:mt-10 sm:text-[clamp(2.5rem,5.4vw,4rem)]">
+        <h1 className="display-xl mt-8 max-w-4xl text-balance text-[2.375rem] leading-[1.05] tracking-[-0.022em] text-ink-strong sm:mt-10 sm:text-[clamp(2.5rem,4.6vw,3.5rem)]">
           {/*
             One sentence, split across the two weights so the grey half sets
             it up and the black half lands it. Broken here on purpose: at the
@@ -159,20 +159,21 @@ export function HeroPlayful({ ticker }: { ticker: React.ReactNode }) {
             "missing." alone underneath.
           */}
           <WordsIn
-            text="Stop guessing what"
+            text="Your CV might be why"
             className="font-normal text-ink-muted"
             delay={0.2}
           />
           <br />
-          <WordsIn text="your CV is missing." delay={0.5} />
+          <WordsIn text="you're not getting interviews." delay={0.5} />
         </h1>
 
         <motion.p
-          className="mx-auto mt-6 max-w-2xl text-lead leading-relaxed text-ink-muted sm:text-h3"
+          className="mx-auto mt-6 max-w-2xl text-balance text-lead leading-relaxed text-ink-muted sm:text-h3"
           {...enter(0.85)}
         >
-          Paste a job and your CV. Two minutes later you know exactly what to
-          change to get your dream job.
+          Discover what your CV actually proves against a job description,
+          uncover hidden gaps, and get a clear plan to become a stronger
+          applicant.
         </motion.p>
 
         <motion.div
@@ -184,7 +185,7 @@ export function HeroPlayful({ ticker }: { ticker: React.ReactNode }) {
               href="/signup"
               className="focus-ring group inline-flex h-12 items-center gap-2 rounded-pill bg-dark px-6 text-body font-semibold text-ink-inverted"
             >
-              Analyze a job — free
+              Analyze my CV — free
               <ArrowRight
                 className="size-4 transition-transform duration-300 group-hover:translate-x-0.5"
                 aria-hidden
@@ -195,7 +196,7 @@ export function HeroPlayful({ ticker }: { ticker: React.ReactNode }) {
             href="/example"
             className="focus-ring rounded-pill px-4 py-2.5 text-body text-accent underline-offset-4 hover:underline"
           >
-            Read an example analysis
+            Explore an example
           </Link>
         </motion.div>
 

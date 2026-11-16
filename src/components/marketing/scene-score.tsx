@@ -132,6 +132,7 @@ export function SceneScore() {
   return (
     <div className="container flex flex-1 flex-col [justify-content:safe_center] pt-24 pb-10 sm:pt-28 sm:pb-12">
       <div className="mx-auto w-full max-w-5xl">
+        <p className="eyebrow mb-3">Application X-Ray</p>
         <h2 className="display-lg text-balance text-h1 text-ink-strong [@media(min-height:860px)]:text-section">
           Every point has a line behind it.{" "}
           {/* The second sentence is the heading's fourth line on a phone,
