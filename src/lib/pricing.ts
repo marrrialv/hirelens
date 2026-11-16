@@ -53,8 +53,8 @@ export const PRICING_PLANS: PricingPlan[] = [
     id: "plus",
     name: "Plus",
     tagline: "Improve your CV for every job you apply to, and prepare for the questions.",
-    monthly: 8,
-    yearlyMonthly: 6,
+    monthly: 15,
+    yearlyMonthly: 11,
     highlight: {
       value: "10",
       unit: "X-Rays / month",
@@ -73,8 +73,8 @@ export const PRICING_PLANS: PricingPlan[] = [
     id: "pro",
     name: "Pro",
     tagline: "Practise interviews out loud and see the patterns across your whole search.",
-    monthly: 20,
-    yearlyMonthly: 15,
+    monthly: 39,
+    yearlyMonthly: 29,
     highlight: {
       value: "Unlimited",
       unit: "X-Rays",

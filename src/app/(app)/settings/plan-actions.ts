@@ -11,8 +11,8 @@ import { PLAN_ORDER, planFor } from "@/lib/pricing";
  *
  * ## What this used to do
  *
- * Set `plan` to whatever it was asked for. The pricing page advertises Pro at
- * $20/month; this function granted it for nothing, to anyone who clicked. Every
+ * Set `plan` to whatever it was asked for. The pricing page advertises Pro as
+ * a paid plan; this function granted it for nothing, to anyone who clicked. Every
  * paid feature — unlimited analyses, CV optimisation, the interview simulator —
  * was one request away, and every one of those analyses spends the API budget
  * of whoever owns the key.
