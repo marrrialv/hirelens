@@ -74,6 +74,8 @@ export function AnalysisToolbar({
   role,
   logo,
   backHref,
+  backLabel = "Back to your applications",
+  example = false,
 }: {
   id: string;
   company: string;
@@ -81,11 +83,17 @@ export function AnalysisToolbar({
   /** The company's logo, looked up on the server; null when unknown. */
   logo: CompanyLogo | null;
   backHref: string;
+  backLabel?: string;
+  /**
+   * On the public example: always the section bar (the other views need an
+   * account, so "More" goes), and it rests under the site's own bar.
+   */
+  example?: boolean;
 }) {
   const pathname = usePathname();
   const reduced = useReducedMotion();
   const base = `/analysis/${id}`;
-  const onMain = pathname === base;
+  const onMain = example || pathname === base;
   const [section, setSection] = React.useState("overview");
 
   const heading = jobHeading(company, role);
@@ -128,7 +136,7 @@ export function AnalysisToolbar({
   );
 
   return (
-    <div className="sticky top-3 z-30">
+    <div className={cn("sticky z-30", example ? "top-[4.5rem] sm:top-[4.875rem]" : "top-3")}>
       <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 lg:px-8">
         <div
           className={cn(
@@ -142,7 +150,7 @@ export function AnalysisToolbar({
           ) : null}
           <Link
             href={backHref}
-            aria-label="Back to your applications"
+            aria-label={backLabel}
             className={cn(
               "focus-ring pressable size-11 shrink-0 place-items-center rounded-full text-ink-strong",
               "bg-ink/[0.05] [@media(hover:hover)]:hover:bg-ink/[0.09]",
@@ -212,7 +220,7 @@ export function AnalysisToolbar({
             </nav>
           )}
 
-          {onMain ? (
+          {onMain && !example ? (
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
                 <button

@@ -385,8 +385,13 @@ function DocBlock({
   onSelect: () => void;
 }) {
   const ref = React.useRef<HTMLButtonElement>(null);
+  /* Follow the selection when it moves to this line — not when the page
+     opens with this line already selected, or the analysis would open
+     scrolled down to the editor instead of at its verdict. */
+  const wasActive = React.useRef(active);
   React.useEffect(() => {
-    if (active) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (active && !wasActive.current) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    wasActive.current = active;
   }, [active]);
 
   /* Accepting a change lights its line in the document, so the eye sees
@@ -879,7 +884,16 @@ function ReviewDialog({
                 Start over
               </button>
             </div>
-            {draft.savedId ? (
+            {data.example ? (
+              /* The example has no account to save into: the edits are the
+                 visitor's to try, and keeping them is what signing up is for. */
+              <Link
+                href="/signup"
+                className="app-gradient focus-ring pressable inline-flex h-11 items-center gap-2 rounded-xl px-5 text-caption font-semibold text-on-accent"
+              >
+                Sign up to do this with your CV
+              </Link>
+            ) : draft.savedId ? (
               <Link
                 href={`/cv/${draft.savedId}`}
                 className="focus-ring pressable inline-flex h-11 items-center gap-2 rounded-xl bg-[hsl(152_60%_93%)] px-5 text-caption font-semibold text-[hsl(156_70%_22%)]"

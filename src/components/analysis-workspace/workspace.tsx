@@ -114,7 +114,16 @@ export interface WorkspaceData {
   canRewrite: boolean;
   stage: Stage | null;
   dimensions: DimensionScore[];
+  /**
+   * The public example (/example): the same screen, but what needs an
+   * account (saving a version, the interview view, the board) leads to the
+   * interview questions on the page or to sign-up instead.
+   */
+  example?: boolean;
 }
+
+/** Where "prepare for the interview" goes: its own view, or on the example, down the page. */
+const interviewHref = (data: WorkspaceData) => (data.example ? "#interview" : `/analysis/${data.id}/interview`);
 
 const EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -357,7 +366,7 @@ function Priorities({ data }: { data: WorkspaceData }) {
               key={p.id}
               p={p}
               company={data.company}
-              analysisId={data.id}
+              interview={interviewHref(data)}
               hasSuggestion={data.suggestions.some((s) => s.blockId !== null && s.blockId === p.blockId)}
               open={open === p.id}
               onToggle={() => setOpen((current) => (current === p.id ? null : p.id))}
@@ -402,14 +411,14 @@ function Tag({ children, tone = "neutral" }: { children: React.ReactNode; tone?:
 function PriorityItem({
   p,
   company,
-  analysisId,
+  interview,
   hasSuggestion,
   open,
   onToggle,
 }: {
   p: Priority;
   company: string;
-  analysisId: string;
+  interview: string;
   hasSuggestion: boolean;
   open: boolean;
   onToggle: () => void;
@@ -542,7 +551,7 @@ function PriorityItem({
                   </button>
                 ) : null}
                 <Link
-                  href={`/analysis/${analysisId}/interview`}
+                  href={interview}
                   className="focus-ring pressable inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-caption font-semibold text-ink-strong"
                 >
                   <MessageSquare className="size-3.5" aria-hidden />
@@ -813,17 +822,24 @@ function NextSteps({ data }: { data: WorkspaceData }) {
       line: "Keep the accepted changes as their own CV in My CVs. Your original stays as it is.",
     },
     {
-      href: `/analysis/${data.id}/interview`,
+      href: interviewHref(data),
       icon: MessageSquare,
       title: "Prepare for the interview",
       line: "Questions drawn from the gaps above, and how to answer them honestly.",
     },
-    {
-      href: "/applications",
-      icon: LayoutGrid,
-      title: "Back to your applications",
-      line: data.stage ? `This job is at “${STAGE_LABEL[data.stage]}”.` : "See where this job sits among the others.",
-    },
+    data.example
+      ? {
+          href: "/signup",
+          icon: LayoutGrid,
+          title: "Run this on your CV",
+          line: "Check a job you want against your own CV, free. Every application then sits on one board.",
+        }
+      : {
+          href: "/applications",
+          icon: LayoutGrid,
+          title: "Back to your applications",
+          line: data.stage ? `This job is at “${STAGE_LABEL[data.stage]}”.` : "See where this job sits among the others.",
+        },
   ];
   return (
     <section aria-labelledby="next-steps" className="mt-14">
