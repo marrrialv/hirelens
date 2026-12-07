@@ -245,7 +245,6 @@ export async function runAnalysis(input: RunAnalysisInput): Promise<AnalysisResu
         company: job.company,
         score: breakdown.score,
         band: BAND_LABEL[band],
-        percentile: positioning.percentile,
         strengths: breakdown.strengths,
         gaps: breakdown.gaps,
         topImprovement: vetted.improvements[0]?.title ?? null,

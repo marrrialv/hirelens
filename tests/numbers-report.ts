@@ -19,7 +19,8 @@ import { parseJob } from "../src/lib/parsing/job-parser";
 import { parseCv } from "../src/lib/parsing/cv-parser";
 import { scoreApplication, buildImprovements } from "../src/lib/scoring/engine";
 import { percentileFor, bandFor, WEIGHTS } from "../src/lib/scoring/weights";
-import { positionLabel } from "../src/lib/utils";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { buildFindings, summarise, byImpact, byEffort } from "../src/lib/analysis/findings";
 import { LISTINGS } from "./fixtures/listings";
 import { CVS } from "./fixtures/cvs";
@@ -183,26 +184,37 @@ console.log(
     `${collided.length} percentiles cover more than one score.\n`,
 );
 
-/* The position must be a band, never a bare figure implying measurement. */
-for (const p of [3, 17, 42, 63, 89, 97]) {
-  const shown = positionLabel(p);
+/*
+ * The modelled position is never shown, and never handed to a model.
+ *
+ * It is a curve applied to the score, placed among generated profiles. It was
+ * once printed as "82nd percentile", then softened to a band, and was still
+ * passed to the verdict prompt as "stronger than ~N% of modelled profiles" —
+ * which invites a model to tell someone they beat N% of real applicants. No
+ * screen, component or prompt may read it now.
+ */
+{
+  const roots = ["src/app", "src/components", "src/lib/ai"];
+  const offenders: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(tsx?|mjs)$/.test(entry.name)) {
+        const text = readFileSync(full, "utf8");
+        if (/positioning\.(percentile|cohort|thresholdPercentile)|percentileFor\(|modelled profiles/.test(text)) {
+          offenders.push(full);
+        }
+      }
+    }
+  };
+  for (const root of roots) walk(root);
   check(
-    `position at the ${p}th is shown as a band, not a number`,
-    !/\d/.test(shown),
-    `shows "${shown}"`,
+    "no screen, component or AI prompt reads the modelled percentile",
+    offenders.length === 0,
+    offenders.join(", "),
   );
 }
-
-/* Bands must be monotone: a higher score never reads as a worse position. */
-const rank = ["Bottom quarter", "Lower half", "Upper half", "Top quarter", "Top tenth"];
-let lastRank = -1;
-let monotone = true;
-for (let p = 0; p <= 100; p++) {
-  const r = rank.indexOf(positionLabel(p));
-  if (r < lastRank) monotone = false;
-  lastRank = r;
-}
-check("position bands never go backwards as the score rises", monotone);
 
 /*
  * Search-level statistics must not print a rate from a handful of rows.

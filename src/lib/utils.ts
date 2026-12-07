@@ -86,31 +86,6 @@ export function clamp(value: number, min: number, max: number) {
  * flatter. Every surface that shows a position uses this so they can't drift
  * apart.
  */
-/**
- * Where a score sits, as a band rather than a point.
- *
- * ## Why this is not a number any more
- *
- * The percentile is a logistic transform of the score and nothing else:
- * `100 / (1 + exp(-(score - 58) / 11))`. It measures no candidates, real or
- * otherwise — it is the score, re-expressed. Printed as "82nd percentile" it
- * reads as a population statistic, which is the strongest claim in the product
- * and the one with the least behind it.
- *
- * Its precision is also fabricated: 101 possible scores map onto 63 distinct
- * percentiles, so the unit digit encodes nothing the score can distinguish.
- *
- * A band says the true thing — roughly where this sits — without implying a
- * measurement. Every caller pairs it with the word *modelled*.
- */
-export function positionLabel(percentile: number) {
-  if (percentile >= 90) return "Top tenth";
-  if (percentile >= 75) return "Top quarter";
-  if (percentile >= 50) return "Upper half";
-  if (percentile >= 25) return "Lower half";
-  return "Bottom quarter";
-}
-
 export function slugify(value: string) {
   return value
     .toLowerCase()

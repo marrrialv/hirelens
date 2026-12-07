@@ -178,8 +178,16 @@ function newId(prefix: string): string {
  *    read as listed, not shown. Scores move for CVs that list such skills.
  *    Rewrite templates stopped assuming every team is engineers, and treat
  *    numbers written as words as numbers.
+ * 27: the matcher, measured against a labelled benchmark (tests/fixtures/
+ *    benchmark.ts). Paraphrases of non-technical work are read through
+ *    concepts ("led a team of 8" shows managing a team); certificates are
+ *    found wherever the CV lists them, with levels compared; a requirement's
+ *    own "N+ years" is checked against the roles that show it; words that
+ *    share six letters and no meaning (internal/international) no longer
+ *    match; and a two-word requirement must sit together on one line.
+ *    Scores move in both directions.
  */
-export const SCHEMA_VERSION = 26;
+export const SCHEMA_VERSION = 27;
 
 /* ----------------------------------------------------- Backend selection --- */
 

@@ -34,9 +34,23 @@ const SECTION_PATTERNS: { key: SectionKey; re: RegExp }[] = [
     re: /^(?:work|professional|relevant|career|previous|employment)?\s*(experience|employment|history|background|roles|positions|record)\b/i,
   },
   { key: "education", re: /^education\b/i },
-  { key: "skills", re: /^(technical\s+)?(skills|technologies|tech\s+stack|competencies)\b/i },
+  /*
+   * "Languages" is a skills list in all but name, and the commonest extra
+   * heading on a European CV. Unrecognised, its lines were filed under
+   * whatever section came before — a role, often — and "Spanish (fluent)"
+   * became a bullet of the last job.
+   */
+  { key: "skills", re: /^(technical\s+|key\s+)?(skills|technologies|tech\s+stack|competencies|languages)\b/i },
   { key: "projects", re: /^(selected\s+)?projects\b/i },
-  { key: "certifications", re: /^(certifications?|licenses?|awards?)\b/i },
+  /*
+   * British spelling ("Licences") and the UK and EU habit of a
+   * "Qualifications" or "Training" section for certificates, cards and
+   * professional exams.
+   */
+  {
+    key: "certifications",
+    re: /^(certifications?|licen[cs]es?|awards?|(?:professional\s+)?qualifications?|training|courses)\b/i,
+  },
 ];
 
 type SectionKey =

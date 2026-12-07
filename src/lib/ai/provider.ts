@@ -15,7 +15,21 @@ import type Anthropic from "@anthropic-ai/sdk";
  * the scoring engine already produced.
  */
 
-const MODEL = "claude-opus-5";
+/*
+ * Claude Opus 5.5: the current Opus, and cheaper per token than the Opus 5 it
+ * replaces ($4/$20 per million against $5/$25). Thinking cannot be turned off
+ * on it; `effort: "low"` below is the control, and its default would be
+ * "medium", so it is set explicitly.
+ */
+const MODEL = "claude-opus-5-5";
+
+/*
+ * Server-side refusal fallbacks. A request a safety classifier declines is
+ * re-run on a fallback model inside the same call instead of failing — the
+ * caller would otherwise drop to deterministic copy for a request that was
+ * never harmful (a CV mentioning security clearances, say).
+ */
+const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
 let clientPromise: Promise<Anthropic | null> | null = null;
 
@@ -69,9 +83,11 @@ async function generate<T>({
   if (!client) return null;
 
   try {
-    const response = await client.messages.create({
+    const response = await client.beta.messages.create({
       model: MODEL,
       max_tokens: 16000,
+      betas: [FALLBACK_BETA],
+      fallbacks: "default",
       system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
       /*
        * Low effort, deliberately.
@@ -126,19 +142,24 @@ export interface VerdictInput {
   company: string;
   score: number;
   band: string;
-  percentile: number;
   strengths: string[];
   gaps: string[];
   topImprovement: string | null;
 }
 
+/*
+ * No percentile, deliberately. It used to be passed as "stronger than
+ * approximately N% of" a cohort — but N is a curve applied to the score
+ * itself and the cohort is generated, not people. Given that line, a model
+ * will tell someone they beat 63% of applicants, which is a claim about other
+ * candidates that nothing measured. tests/numbers-report.ts keeps it out.
+ */
 export async function writeVerdict(input: VerdictInput): Promise<string | null> {
   return generate<string>({
     system: VERDICT_SYSTEM,
     prompt: [
       `Role: ${input.role} at ${input.company}`,
-      `Competitiveness score: ${input.score}/100 (${input.band})`,
-      `Modelled position: stronger than approximately ${input.percentile}% of modelled profiles`,
+      `Evidence coverage: ${input.score}/100 (${input.band}) — how much of what this listing asks for the CV shows, not a chance of being hired`,
       "",
       "Strengths found:",
       ...input.strengths.map((strength) => `- ${strength}`),

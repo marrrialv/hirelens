@@ -4,7 +4,7 @@ import * as React from "react";
 import { motion } from "motion/react";
 import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import { AnimatedNumber } from "@/components/motion/animated-number";
-import { cn, positionLabel } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 /**
  * The horizontal building blocks.
@@ -279,77 +279,6 @@ export function RankedBars({
           </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------ Position --- */
-
-/**
- * Where this application sits, on one line.
- *
- * A percentile marker on a track, with the modelled competitive threshold
- * marked. This replaces a scatter plot: the plot showed a cohort of dots on two
- * axes and the honest answer is one-dimensional, so the second axis was
- * decoration that implied more measurement than exists.
- */
-export function PositionTrack({
-  percentile,
-  thresholdPercentile,
-}: {
-  percentile: number;
-  thresholdPercentile: number | null;
-}) {
-  const reduced = useReducedMotion();
-  const clears = thresholdPercentile !== null && percentile >= thresholdPercentile;
-
-  return (
-    <div>
-      {/*
-        A band, not an ordinal.
-
-        This read "82nd percentile" in the largest type on the panel. The
-        percentile is `100 / (1 + exp(-(score - 58) / 11))` — the score itself,
-        re-expressed, measuring no candidates at all. Presented as an ordinal it
-        is the most confident-looking figure in the product and the one with the
-        least behind it, and its precision is fabricated besides: 101 scores map
-        onto 63 percentiles, so the unit digit distinguishes nothing.
-
-        The band says what can honestly be said, and the word "modelled" is on
-        the same line rather than in a footnote below the fold.
-      */}
-      <div className="flex items-baseline gap-2">
-        <p className="display text-figure-sm leading-none text-ink-strong">
-          {positionLabel(percentile)}
-        </p>
-      </div>
-      <p className="mt-1 text-caption text-ink-muted">
-        of what this job is asking for
-      </p>
-
-      <div className="relative mt-5 h-1.5 rounded-full bg-sunken">
-        <motion.div
-          className="absolute inset-y-0 left-0 rounded-full bg-ink-strong"
-          initial={reduced ? false : { width: 0 }}
-          animate={{ width: `${percentile}%` }}
-          transition={{ duration: 0.6, ease: [0.4, 0, 0.6, 1] }}
-        />
-        {thresholdPercentile !== null ? (
-          <span
-            aria-hidden
-            className="absolute -top-1 h-3.5 w-px bg-ink/40"
-            style={{ left: `${thresholdPercentile}%` }}
-          />
-        ) : null}
-      </div>
-
-      {thresholdPercentile !== null ? (
-        <p className="mt-3 text-caption leading-relaxed text-ink-muted">
-          {clears
-            ? "You are above the bar this job sets."
-            : "You are below the bar this job sets."}
-        </p>
-      ) : null}
     </div>
   );
 }

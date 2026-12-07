@@ -16,7 +16,8 @@ import type {
 } from "@/lib/types";
 import { SENIORITY_RANK } from "@/lib/types";
 import { getSkill } from "@/lib/parsing/taxonomy";
-import { requirementTokens, stemToken } from "@/lib/parsing/requirements";
+import { abbreviationAlternatives, lemma, requirementTokens, stemToken } from "@/lib/parsing/requirements";
+import { conceptsIn, containsPhrase, lineShows, phraseTokens, type Concept } from "@/lib/parsing/concepts";
 import { clamp, seededRandom } from "@/lib/utils";
 import {
   DIMENSIONS,
@@ -136,6 +137,8 @@ interface MatchResult {
   proof: EvidenceRef[];
   /** Adjacent experience that partially counts. */
   related: EvidenceRef[];
+  /** Replaces the plain verdict when the strength alone would mislead. */
+  assessment?: string;
 }
 
 /**
@@ -280,15 +283,139 @@ function searchableLines(cv: ParsedCv): SearchUnit[] {
  */
 const PREFIX_MATCH_MIN = 6;
 
+/**
+ * Words that share six letters and nothing else.
+ *
+ * The prefix rule exists for registration/registered. It also read "booked
+ * international shipments… audited the invoices" as proof of *internal audit*,
+ * and "team communication" as proof of *community management* — both found by
+ * the accuracy benchmark as false proofs. Two words in different families here
+ * are never the same word, however many letters they share.
+ */
+const FALSE_FRIENDS: RegExp[] = [
+  /^communit/, /^communicat/,
+  /^internal/, /^internation/, /^internship/,
+  /^physic$/, /^physical/, /^physician/,
+  /^electric/, /^electron/,
+  /^personal/, /^personnel/,
+  /^product$/, /^production/, /^productiv/,
+  /^organic/, /^organi[sz]/,
+  /^generat/, /^general/,
+];
+
+function family(token: string): number {
+  return FALSE_FRIENDS.findIndex((pattern) => pattern.test(token));
+}
+
 function covers(lineTokens: Set<string>, token: string): boolean {
   if (lineTokens.has(token)) return true;
   if (token.length < PREFIX_MATCH_MIN) return false;
 
   const head = token.slice(0, PREFIX_MATCH_MIN);
+  const mine = family(token);
   for (const candidate of lineTokens) {
-    if (candidate.length >= PREFIX_MATCH_MIN && candidate.startsWith(head)) return true;
+    if (candidate.length < PREFIX_MATCH_MIN || !candidate.startsWith(head)) continue;
+    const theirs = family(candidate);
+    if ((mine >= 0 || theirs >= 0) && mine !== theirs) continue;
+    return true;
   }
   return false;
+}
+
+/**
+ * Do a short requirement's words sit together on this line?
+ *
+ * A requirement of two or three content words is usually one compound noun —
+ * product photography, account management, customer complaints — and its
+ * words carry that meaning only together. "Owned the product roadmap and
+ * picked the photography partner" holds both words of *product photography*
+ * and says nothing about it; the held-out benchmark caught it as a false
+ * proof. The words must fall within a window of their own count plus two, so
+ * "handled 40 customer complaints" and "managed 30 key accounts" still count.
+ */
+function withinReach(line: string, group: string[]): boolean {
+  const words = line
+    .toLowerCase()
+    .replace(/[^a-z0-9+#./\- ]/g, " ")
+    .split(/[\s/\-]+/)
+    .map((word) => word.replace(/^[.]+|[.]+$/g, ""))
+    .filter(Boolean)
+    .map(lemma);
+  const positions = group.map((token) =>
+    words.flatMap((word, index) => (covers(new Set([word]), token) ? [index] : [])),
+  );
+  if (positions.some((list) => !list.length)) return false;
+  const reach = group.length + 2;
+  const walk = (index: number, low: number, high: number): boolean => {
+    if (index === positions.length) return high - low + 1 <= reach;
+    return positions[index].some((at) => walk(index + 1, Math.min(low, at), Math.max(high, at)));
+  };
+  return walk(0, Infinity, -Infinity);
+}
+
+/* ------------------------------------------------------------ Concepts --- */
+
+const STRENGTH_ORDER: MatchStrength[] = ["missing", "weak", "needs-evidence", "partial", "strong"];
+
+/**
+ * Judge a requirement by the concepts it names.
+ *
+ * Final, by design: a requirement that names a concept is never handed on to
+ * word overlap afterwards, because word overlap is exactly what read "motion
+ * sensor firmware" as motion design. Every concept the requirement names must
+ * be shown; the row takes the weakest of them.
+ *
+ * Only whole lines are searched — a role's title, one bullet, one project,
+ * one skills line — never a role assembled into one string, so a concept's
+ * phrase cannot be stitched together from two different sentences.
+ */
+function classifyByConcepts(concepts: Concept[], cv: ParsedCv): MatchResult {
+  const units = searchableLines(cv).filter((unit) => !unit.parts || unit.parts.length === 1);
+
+  const results = concepts.map((concept) => {
+    const hits = units.filter((unit) => lineShows(concept, unit.line));
+    const inRole = hits.filter((unit) => unit.inRole);
+    if (inRole.length) {
+      const proof = dedupeRefs(inRole.flatMap((unit) => unit.parts ?? [cvRef(cv, unit.line)])).slice(0, 3);
+      const substantive = proof.some((ref) => /\d/.test(ref.quote) && ref.quote.length > 60);
+      const strength: MatchStrength = proof.length >= 2 || substantive ? "strong" : "partial";
+      return { strength, proof, related: [] as EvidenceRef[] };
+    }
+    if (hits.length) {
+      return {
+        strength: "needs-evidence" as MatchStrength,
+        proof: [] as EvidenceRef[],
+        related: [hits[0].parts?.[0] ?? cvRef(cv, hits[0].line)],
+      };
+    }
+    return { strength: "missing" as MatchStrength, proof: [] as EvidenceRef[], related: [] as EvidenceRef[] };
+  });
+
+  const weakest = [...results].sort(
+    (a, b) => STRENGTH_ORDER.indexOf(a.strength) - STRENGTH_ORDER.indexOf(b.strength),
+  )[0];
+
+  if (weakest.strength === "strong" || weakest.strength === "partial") {
+    const proof = dedupeRefs(results.flatMap((result) => result.proof)).slice(0, 3);
+    return {
+      strength: weakest.strength,
+      evidence:
+        proof.length >= 2
+          ? `Demonstrated in ${proof.length} places in your roles`
+          : `“${truncate(proof[0]?.quote ?? "", 110)}”`,
+      proof,
+      related: [],
+    };
+  }
+  if (weakest.strength === "needs-evidence") {
+    return {
+      strength: "needs-evidence",
+      evidence: "Named in your CV, but not shown in any role",
+      proof: [],
+      related: weakest.related,
+    };
+  }
+  return { strength: "missing", evidence: "Not in your CV", proof: [], related: [] };
 }
 
 /**
@@ -313,6 +440,9 @@ function classifyPhraseMatch(requirement: JobRequirement, cv: ParsedCv): MatchRe
   const groups = requirement.tokenGroups?.length
     ? requirement.tokenGroups
     : [requirement.tokens];
+  const concepts = conceptsIn(requirement.label);
+  if (concepts.length) return classifyByConcepts(concepts, cv);
+
   if (!groups.some((group) => group.length)) {
     return { strength: "missing", evidence: "Not in your CV", proof: [], related: [] };
   }
@@ -322,13 +452,39 @@ function classifyPhraseMatch(requirement: JobRequirement, cv: ParsedCv): MatchRe
 
   for (const entry of searchableLines(cv)) {
     const lineTokens = new Set(requirementTokens(entry.line));
+    const assembled = (entry.parts?.length ?? 0) > 1;
     // Any one alternative satisfying the line satisfies the requirement.
     let best = 0;
     let matched = false;
     for (const group of groups) {
       if (!group.length) continue;
       const covered = group.filter((token) => covers(lineTokens, token)).length;
-      if (covered === group.length) matched = true;
+      /*
+       * A whole role, stitched into one string, may only fill in a minority
+       * of the requirement's words: some single line of it must carry most of
+       * them. Without this, "Product Manager" in a title and "picked the
+       * photography partner" in a bullet added up to proof of *product
+       * photography* — a false proof the held-out benchmark found. A two-word
+       * requirement must now sit on one line, while "Registered Nurse" in the
+       * title plus "NMC registered since 2019" in a bullet still proves NMC
+       * registration, which is what the assembly was for.
+       */
+      /*
+       * Two words are one compound noun: they must sit together on one line.
+       * Three or more may be spread across a role, as long as one line of it
+       * carries most of them — "prioritised the backlog with the engineering
+       * lead" and "…before it went on the roadmap" show *prioritising a roadmap
+       * with engineering*, and the quality suite holds that.
+       */
+      const compound = group.length === 2;
+      const anchored = assembled
+        ? !compound &&
+          (entry.parts ?? []).some((part) => {
+            const partTokens = new Set(requirementTokens(part.quote));
+            return group.filter((token) => covers(partTokens, token)).length * 2 > group.length;
+          })
+        : !compound || withinReach(entry.line, group);
+      if (covered === group.length && anchored) matched = true;
       best = Math.max(best, covered / group.length);
     }
     if (matched) hits.push(entry);
@@ -492,35 +648,154 @@ function classifyCredential(requirement: JobRequirement, cv: ParsedCv): MatchRes
     };
   }
 
-  /*
-   * A certification or licence, where there is no level to compare. Matched on
-   * the education section's own text — still binary, because "partially
-   * certified" is not a state anyone is in.
-   */
-  const named = entries.find((entry) =>
-    requirement.label
-      .toLowerCase()
-      .split(/[^a-z0-9+#.]+/)
-      .filter((token) => token.length > 3)
-      .some((token) => `${entry.credential} ${entry.field ?? ""}`.toLowerCase().includes(token)),
-  );
-
-  return named
-    ? {
-        strength: "strong",
-        evidence: describe(named),
-        proof: [quoteOf(named)],
-        related: [],
-      }
-    : {
-        strength: "missing",
-        evidence: "Not found in your education section",
-        proof: [],
-        related: [],
-      };
+  return classifyCertificate(requirement, cv);
 }
 
+/** Words that say a credential is required without saying which one. */
+const CREDENTIAL_WORDS =
+  /\b(valid|current|full|clean|holder|held|certifications?|certificates?|certified|qualifications?|licen[cs]es?|licen[cs]ed|cards?|accredited|accreditation|in[\s-]date)\b/gi;
+
+const LEVEL = /\blevel\s*(\d)\b/i;
+
+/** Every line of the CV as written, without bullet glyphs. */
+function cvLines(cv: ParsedCv): string[] {
+  return cv.raw
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*([•▪◦*\-–—]|\d+[.)])\s+/, "").trim())
+    .filter((line) => line.length > 1);
+}
+
+/** Where a line sits, for the citation. */
+function credentialLocator(cv: ParsedCv, line: string): string {
+  const flat = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
+  if (cv.certifications.some((entry) => flat(entry) === flat(line))) return "Certifications";
+  if (cv.education.some((entry) => flat(entry.line ?? entry.credential) === flat(line))) return "Education";
+  return locateInCv(cv, line);
+}
+
+/**
+ * A certificate, licence or card: held, or not.
+ *
+ * This looked only in the education section, so a Basic Life Support
+ * certificate, a Level 2 food hygiene certificate and a driving licence — all
+ * listed under Certifications, where people put them — were reported as "not
+ * found". The accuracy benchmark caught all three.
+ *
+ * The whole CV is searched now, for the credential's own name as a phrase:
+ * the words that only say "a credential is needed" (valid, certificate,
+ * licence, card) are set aside, and what remains must appear together on one
+ * line. "Qualified" is kept, so "supported two solicitors" never proves
+ * "qualified solicitor". A stated level is compared: a Level 3 does not prove a
+ * Level 5.
+ */
+function classifyCertificate(requirement: JobRequirement, cv: ParsedCv): MatchResult {
+  const wantedLevel = Number(requirement.label.match(LEVEL)?.[1] ?? 0);
+  const bare = requirement.label.replace(LEVEL, " ").replace(CREDENTIAL_WORDS, " ").replace(/\s+/g, " ").trim();
+  const names = abbreviationAlternatives(bare)
+    .map((name) => phraseTokens(name).filter((token) => !["a", "an", "the", "of", "in", "and", "or"].includes(token)))
+    .filter((tokens) => tokens.length);
+
+  // Nothing left to look for: the listing named no particular credential.
+  if (!names.length) return classifyPhraseMatch(requirement, cv);
+
+  const lines = cvLines(cv);
+  let below: { line: string; level: number } | null = null;
+  for (const line of lines) {
+    const tokens = phraseTokens(line);
+    if (!names.some((name) => containsPhrase(tokens, name, 1))) continue;
+    const level = Number(line.match(LEVEL)?.[1] ?? 0);
+    if (wantedLevel && level && level < wantedLevel) {
+      below ??= { line, level };
+      continue;
+    }
+    return {
+      strength: "strong",
+      evidence: `“${truncate(line, 110)}”`,
+      proof: [{ source: "cv", quote: line, locator: credentialLocator(cv, line) }],
+      related: [],
+    };
+  }
+
+  if (below) {
+    return {
+      strength: "missing",
+      evidence: `Your CV shows Level ${below.level}, below the Level ${wantedLevel} this listing asks for`,
+      proof: [],
+      related: [{ source: "cv", quote: below.line, locator: credentialLocator(cv, below.line) }],
+    };
+  }
+  return { strength: "missing", evidence: "Not in your CV", proof: [], related: [] };
+}
+
+/* --------------------------------------------------------------- Years --- */
+
+const YEARS_ASKED = /(\d{1,2})\s*\+?\s*(?:(?:[-–—]|to)\s*\d{1,2}\s*)?\+?\s*years?(?:'|’s)?\b/i;
+
+/**
+ * The years this requirement itself asks for, if its own clause states them.
+ *
+ * "5+ years of Python and experience with AWS" asks five years of Python, not
+ * of AWS: the years apply only when the requirement's words sit in the clause
+ * the number introduces.
+ */
+function yearsAsked(requirement: JobRequirement): number | null {
+  const source = requirement.evidence || requirement.label;
+  const match = source.match(YEARS_ASKED);
+  if (!match || match.index === undefined) return null;
+  const clause = source
+    .slice(match.index + match[0].length)
+    .split(/[;,.]|\band\b|\bor\b/i)[0]
+    .toLowerCase();
+  const tokens = requirementTokens(requirement.label);
+  if (!tokens.length) return null;
+  const clauseTokens = new Set(requirementTokens(clause));
+  const present = tokens.filter((token) => covers(clauseTokens, token)).length;
+  return present * 2 >= tokens.length ? Number(match[1]) : null;
+}
+
+/** Years of the roles the proof comes from; the whole CV when it cannot be placed. */
+function yearsShown(cv: ParsedCv, proof: EvidenceRef[]): number {
+  const roles = cv.roles.filter((role) =>
+    proof.some((ref) => {
+      const quote = ref.quote.trim();
+      return (
+        role.bullets.some((bullet) => bullet.trim() === quote) ||
+        (role.heading ?? "").trim() === quote ||
+        ref.locator.startsWith(`${role.title}, ${role.company}`)
+      );
+    }),
+  );
+  if (!roles.length) return cv.totalYears;
+  return roles.reduce((sum, role) => sum + role.months, 0) / 12;
+}
+
+/**
+ * Classify, then hold the result to the years the requirement asks for.
+ *
+ * The benchmark found a CV with under four years in software reported as
+ * showing "8+ years of software engineering", while the experience section of
+ * the same report said it fell short. A requirement row and the experience
+ * score now agree: shown, but for fewer years than asked, is not shown.
+ */
 function classifyMatch(requirement: JobRequirement, cv: ParsedCv): MatchResult {
+  const result = classifyMatchBase(requirement, cv);
+  if (result.strength !== "strong" && result.strength !== "partial") return result;
+  if (isCredential(requirement.label)) return result;
+  const asked = yearsAsked(requirement);
+  if (!asked) return result;
+  const shown = yearsShown(cv, result.proof);
+  if (shown + 0.25 >= asked) return result;
+  const rounded = Math.round(shown * 10) / 10;
+  return {
+    strength: "weak",
+    evidence: `About ${rounded} ${rounded === 1 ? "year" : "years"} in the roles that show it; this asks for ${asked}+`,
+    proof: [],
+    related: result.proof,
+    assessment: "Shown, for fewer years than asked",
+  };
+}
+
+function classifyMatchBase(requirement: JobRequirement, cv: ParsedCv): MatchResult {
   // A credential is answered by the education section or not at all — never by
   // wording that happens to overlap with a role bullet.
   if (isCredential(requirement.label)) return classifyCredential(requirement, cv);
@@ -822,7 +1097,7 @@ function scoreSkills(job: ParsedJob, cv: ParsedCv) {
   );
 
   const rows: SkillMatchRow[] = scoreable.map((requirement) => {
-    const { strength, evidence, proof, related } = classifyMatch(requirement, cv);
+    const { strength, evidence, proof, related, assessment } = classifyMatch(requirement, cv);
     const weight = IMPORTANCE_WEIGHT[requirement.importance];
 
     // What this one row could still contribute to the *overall* score if its
@@ -877,7 +1152,7 @@ function scoreSkills(job: ParsedJob, cv: ParsedCv) {
       requirement: listingRef(requirement.evidence, requirement.importance),
       candidateEvidence: proof,
       relatedEvidence: related,
-      assessment: ASSESSMENT[strength],
+      assessment: assessment ?? ASSESSMENT[strength],
       gap: gapFor(strength, requirement.label),
       strengthNow: STRENGTH_NOW[strength],
       strengthPotential: STRENGTH_POTENTIAL[strength],

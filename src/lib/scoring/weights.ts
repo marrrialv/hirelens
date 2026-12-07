@@ -125,7 +125,7 @@ export function percentileFor(score: number): number {
  * credential on one screen and a skill on the next.
  */
 const CREDENTIAL =
-  /\b(degrees?|bachelor|master|mba|phd|doctorate|diploma|certifi\w*|licen[cs]\w*|accredited|bar\s+admission|jd|cpa|cfa)\b/i;
+  /\b(degrees?|bachelor|master|mba|phd|doctorate|diploma|certifi\w*|licen[cs]\w*|accredited|bar\s+admission|jd|cpa|cfa|qualifications?|cscs|cpcs|ipaf|pasma|sia)\b/i;
 
 export function isCredential(requirement: string): boolean {
   return CREDENTIAL.test(requirement);

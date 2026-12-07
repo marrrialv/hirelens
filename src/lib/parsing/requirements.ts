@@ -100,6 +100,12 @@ const STOPWORDS = new Set([
   "considerable", "previous", "exposure", "competency", "competence",
   "command", "fluency", "grasp", "track", "record", "able", "capable",
   "capability", "solid", "hands-on", "real",
+  /*
+   * How a tool is used, not what it is. "Experience using Salesforce" asks for
+   * Salesforce; requiring the word "using" meant "Logged 80 calls a day in
+   * Salesforce" did not count.
+   */
+  "using", "utilising", "utilizing", "leveraging",
 ]);
 
 /**
@@ -110,12 +116,29 @@ const STOPWORDS = new Set([
  */
 export function stemToken(word: string): string {
   let value = word;
+  let stripped = false;
   if (value.length > 6 && value.endsWith("ling")) value = `${value.slice(0, -4)}l`;
-  else if (value.length > 5 && /(?:ing|ed)$/.test(value)) value = value.replace(/(?:ing|ed)$/, "");
+  else if (value.length > 5 && /(?:ing|ed)$/.test(value)) {
+    value = value.replace(/(?:ing|ed)$/, "");
+    stripped = true;
+  }
   if (value.endsWith("ies") && value.length > 4) return `${value.slice(0, -3)}y`;
+  /*
+   * "-sses" is the plural of a word ending in -ss: classes, processes,
+   * addresses. Taking only the "es" and then collapsing the doubled letter
+   * below turned "classes" into "clas" while "class" stayed "class", so a CV
+   * that taught "a mixed-ability class" never met a listing's "classes".
+   */
+  if (value.endsWith("sses")) return value.slice(0, -2);
   if (value.endsWith("ss")) return value;
   if (value.endsWith("es") && value.length > 4) value = value.slice(0, -2);
   else if (value.endsWith("s") && value.length > 3) value = value.slice(0, -1);
+  /*
+   * A doubled consonant left by removing -ing/-ed is collapsed even in a short
+   * word: "running" leaves "runn" and "planned" leaves "plann", and both must
+   * meet "run" and "plan". Without the flag the length guard below kept them.
+   */
+  if (stripped && value.length >= 4 && /([b-df-hj-np-rtv-z])\1$/.test(value)) return value.slice(0, -1);
   /*
    * British spelling doubles the consonant before -ing/-ed: modelling,
    * labelled, travelling, cancelled. Stripping the suffix left "modell",
@@ -126,6 +149,28 @@ export function stemToken(word: string): string {
    */
   if (value.length > 4 && /([b-df-hj-np-tv-z])\1$/.test(value)) value = value.slice(0, -1);
   return value;
+}
+
+/**
+ * Irregular past forms, mapped to the verb they belong to, so "ran" meets
+ * "running" and "led" meets "leading". Words with a second, unrelated meaning
+ * ("saw", "left", "rose", "fell", "found") are left out on purpose.
+ */
+const LEMMA: Record<string, string> = {
+  ran: "run", led: "lead", wrote: "write", written: "write", built: "build",
+  taught: "teach", drove: "drive", driven: "drive", sold: "sell", made: "make",
+  held: "hold", met: "meet", spoke: "speak", spoken: "speak", gave: "give",
+  given: "give", took: "take", taken: "take", chose: "choose", chosen: "choose",
+  grew: "grow", grown: "grow", drew: "draw", drawn: "draw", won: "win",
+  brought: "bring", bought: "buy", sought: "seek", kept: "keep", began: "begin",
+  begun: "begin", oversaw: "oversee", overseen: "oversee", undertook: "undertake",
+  undertaken: "undertake", understood: "understand", dealt: "deal", spent: "spend",
+  sent: "send",
+};
+
+/** A word reduced the way both sides of every comparison reduce it. */
+export function lemma(word: string): string {
+  return stemToken(LEMMA[word] ?? word);
 }
 
 /**
@@ -164,7 +209,7 @@ export function requirementTokens(phrase: string): string[] {
     .map((word) => word.replace(/^[.]+|[.]+$/g, ""))
     .filter((word) => word.length > 1 && !STOPWORDS.has(word));
 
-  return [...new Set(words.map(stemToken))];
+  return [...new Set(words.map(lemma))];
 }
 
 /* ------------------------------------------------------------- Extraction --- */
