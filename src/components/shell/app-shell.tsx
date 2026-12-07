@@ -8,6 +8,7 @@ import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import {
   Bell,
   Crown,
+  Dna,
   FileOutput,
   FileText,
   Handshake,
@@ -28,7 +29,7 @@ import { cn } from "@/lib/utils";
 /**
  * The signed-in shell, built to Maria's mockups of 2026-11-12.
  *
- * A sidebar of six places on a desktop, with the plan and the account at
+ * A sidebar of seven places on a desktop, with the plan and the account at
  * its foot; the bell and the account at the top right of the page; and on
  * a phone, where there is no room for a sidebar, the same places as a bar
  * at the bottom where a thumb already is.
@@ -40,6 +41,7 @@ import { cn } from "@/lib/utils";
 const PLACES = [
   { href: "/home", label: "Dashboard", short: "Dashboard", icon: House, match: ["/home", "/dashboard", "/start"] },
   { href: "/cv", label: "My CVs", short: "My CV", icon: FileText, match: ["/cv", "/profile"] },
+  { href: "/dna", label: "Career DNA", short: "DNA", icon: Dna, match: ["/dna"] },
   { href: "/inbox", label: "Job Matches", short: "Matches", icon: Network, match: ["/inbox"] },
   {
     href: "/applications",
@@ -53,8 +55,11 @@ const PLACES = [
 ] as const;
 
 /* A phone gets four: the places visited every session. Matches and
-   Settings are one tap away under the bell and the account. */
-const TABS = PLACES.filter((p) => ["/home", "/cv", "/applications", "/interview"].includes(p.href));
+   Settings are one tap away under the bell and the account; Career DNA is
+   reached from My CVs, so the My CV tab stays lit on it. */
+const TABS = PLACES.filter((p) => ["/home", "/cv", "/applications", "/interview"].includes(p.href)).map((p) =>
+  p.href === "/cv" ? { ...p, match: [...p.match, "/dna"] } : p,
+);
 
 const isOn = (pathname: string, match: readonly string[]) =>
   match.some((m) => pathname === m || pathname.startsWith(`${m}/`));

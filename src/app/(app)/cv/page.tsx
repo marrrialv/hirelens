@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Dna } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { listAnalyses, listApplications } from "@/lib/db/store";
 import { cvLibraryOf, insightsFrom, statsByDocument } from "@/lib/cv-library";
@@ -81,6 +83,16 @@ export default async function MyCvsPage({
       <PageHeader
         title="My CVs"
         line="Manage your CVs, see how each one performs, and make versions for different jobs."
+        actions={
+          /* Career DNA's way in on a phone, where it has no tab of its own. */
+          <Link
+            href="/dna"
+            className="focus-ring pressable inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-caption font-semibold text-ink-strong"
+          >
+            <Dna className="size-4 text-accent" aria-hidden />
+            Career DNA
+          </Link>
+        }
       />
       <CvLibraryView
         docs={docs}
