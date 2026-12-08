@@ -19,36 +19,11 @@
  * floors in the fixture file.
  */
 
-import { parseJob } from "../src/lib/parsing/job-parser";
-import { parseCv } from "../src/lib/parsing/cv-parser";
-import { scoreApplication } from "../src/lib/scoring/engine";
-import type { MatchStrength, SkillMatchRow } from "../src/lib/types";
+import type { SkillMatchRow } from "../src/lib/types";
 import { BENCHMARK, BENCHMARK_FLOOR, HOLDOUT, type BenchCase, type Verdict } from "./fixtures/benchmark";
+import { engineVerdict, isCorrect, isFalseProof } from "./fixtures/benchmark-judge";
 
 const VERBOSE = process.argv.includes("--verbose");
-
-function listingFor(requirement: string): string {
-  return [
-    "Test Role",
-    "Testbed Ltd — Remote",
-    "",
-    "Requirements",
-    `- ${requirement}`,
-    "",
-    "Responsibilities",
-    "- Do the work described above",
-  ].join("\n");
-}
-
-const VERDICT: Record<MatchStrength, Verdict> = {
-  strong: "shown",
-  partial: "shown",
-  "needs-evidence": "listed",
-  weak: "absent",
-  missing: "absent",
-};
-
-const RANK: Record<MatchStrength, number> = { strong: 4, partial: 3, "needs-evidence": 2, weak: 1, missing: 0 };
 
 interface Outcome {
   c: BenchCase;
@@ -58,20 +33,9 @@ interface Outcome {
   falseProof: boolean;
 }
 
-/**
- * Run one case. The listing states one requirement, but the parser may split
- * it into several rows; the reader sees all of them, so the case is judged by
- * the strongest — a false proof on any row is a false proof.
- */
 export function judge(c: BenchCase): Outcome {
-  const job = parseJob(listingFor(c.requirement), null);
-  const parsed = parseCv(c.cv, "benchmark.txt");
-  const rows = scoreApplication(job, parsed).skillRows;
-  const row = [...rows].sort((a, b) => RANK[b.match] - RANK[a.match])[0] ?? null;
-  const got: Verdict = row ? VERDICT[row.match] : "absent";
-  const ok = got === c.expect || (c.alsoOk ?? []).includes(got);
-  const falseProof = got === "shown" && c.expect !== "shown" && !(c.alsoOk ?? []).includes("shown");
-  return { c, got, row, ok, falseProof };
+  const { got, row } = engineVerdict(c);
+  return { c, got, row, ok: isCorrect(c, got), falseProof: isFalseProof(c, got) };
 }
 
 function pct(n: number, d: number): string {
