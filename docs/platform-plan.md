@@ -88,3 +88,29 @@ decisions only the founder can make (provider, legal entity, prices are set).
 The held-out recall is the open problem: deterministic matching cannot know that "ran a
 £250k events budget" is managing a budget without a growing list. The meaning-based layer
 (next) closes that gap; it needs a decision on model and cost.
+
+**Stage 2 (Career DNA) — done** (`src/lib/career-dna.ts`, `/dna`, `npm run test:dna`).
+
+- Derived on every visit from the CV as re-parsed today and every X-Ray, never stored, so
+  it cannot drift from either. Each capability carries the CV line that shows it, how long
+  and how recently; credentials are listed separately; skills named but shown in no role
+  are their own list.
+- "What your search keeps asking for" counts each requirement once per job, however the
+  listing worded it (`demandKey`), split into shown, not on the CV, and listed-not-shown.
+- Not yet: confirming or adding evidence once for every future X-Ray. That needs a stored
+  layer beside the CV and a rule for how it enters a verdict — a design decision, not a
+  page.
+
+**Stage 3 (Career Gap Simulator) — done** (`src/lib/gap-simulator.ts`, `/dna`,
+`npm run test:simulator`).
+
+- For each recurring gap, every recent job that asks for it is re-scored by the real
+  engine with that requirement taken as shown (`scoreApplication(job, cv, { assume })`).
+  The figures are the engine's: "before" equals the X-Ray, "after" moves the way the
+  X-Ray would, and a test holds both. Nothing is written.
+- Cost: the unchanged rows of a re-score reuse the baseline's classifications, and CV
+  lines are tokenised once. On the demo account the simulation went from 194 ms to 25 ms
+  and a plain X-Ray from 20 ms to 3 ms; every benchmark figure is unchanged.
+- Not yet: specific ways to build each missing capability (a course, a project, a
+  measurable bullet). Generic advice is worse than none; this wants per-capability
+  guidance written and checked, or the AI layer.

@@ -129,7 +129,7 @@ const STRENGTH_POTENTIAL: Record<MatchStrength, number> = {
   missing: 0,
 };
 
-interface MatchResult {
+export interface MatchResult {
   strength: MatchStrength;
   /** Collapsed-row summary. */
   evidence: string;
@@ -307,7 +307,7 @@ function family(token: string): number {
   return FALSE_FRIENDS.findIndex((pattern) => pattern.test(token));
 }
 
-function covers(lineTokens: Set<string>, token: string): boolean {
+function covers(lineTokens: ReadonlySet<string>, token: string): boolean {
   if (lineTokens.has(token)) return true;
   if (token.length < PREFIX_MATCH_MIN) return false;
 
@@ -333,6 +333,28 @@ function covers(lineTokens: Set<string>, token: string): boolean {
  * proof. The words must fall within a window of their own count plus two, so
  * "handled 40 customer complaints" and "managed 30 key accounts" still count.
  */
+/**
+ * A line's tokens, remembered.
+ *
+ * Every requirement in a listing searches every line of the CV, so the same
+ * few dozen lines were tokenised once per requirement — and a gap simulation
+ * re-scores the listing many times over. Tokenising is a pure function of the
+ * text, so the cache is keyed by the text itself and cannot go stale. It is
+ * bounded: past the cap it starts again rather than growing with every CV a
+ * long-lived server process ever reads. Callers must not mutate the set.
+ */
+const TOKEN_CACHE_CAP = 4000;
+const tokenCache = new Map<string, ReadonlySet<string>>();
+
+function tokenSet(line: string): ReadonlySet<string> {
+  const known = tokenCache.get(line);
+  if (known) return known;
+  if (tokenCache.size >= TOKEN_CACHE_CAP) tokenCache.clear();
+  const tokens = new Set(requirementTokens(line));
+  tokenCache.set(line, tokens);
+  return tokens;
+}
+
 function withinReach(line: string, group: string[]): boolean {
   const words = line
     .toLowerCase()
@@ -430,7 +452,7 @@ function cite(cv: ParsedCv, unit: SearchUnit, groups: string[][]): EvidenceRef[]
   if (!unit.parts) return [cvRef(cv, unit.line)];
   const wanted = new Set(groups.flat());
   const carrying = unit.parts.filter((part) => {
-    const tokens = new Set(requirementTokens(part.quote));
+    const tokens = tokenSet(part.quote);
     return [...wanted].some((token) => covers(tokens, token));
   });
   return (carrying.length ? carrying : unit.parts.slice(0, 1)).slice(0, 3);
@@ -451,7 +473,7 @@ function classifyPhraseMatch(requirement: JobRequirement, cv: ParsedCv): MatchRe
   const partials: (SearchUnit & { covered: number })[] = [];
 
   for (const entry of searchableLines(cv)) {
-    const lineTokens = new Set(requirementTokens(entry.line));
+    const lineTokens = tokenSet(entry.line);
     const assembled = (entry.parts?.length ?? 0) > 1;
     // Any one alternative satisfying the line satisfies the requirement.
     let best = 0;
@@ -477,14 +499,17 @@ function classifyPhraseMatch(requirement: JobRequirement, cv: ParsedCv): MatchRe
        * with engineering*, and the quality suite holds that.
        */
       const compound = group.length === 2;
-      const anchored = assembled
-        ? !compound &&
-          (entry.parts ?? []).some((part) => {
-            const partTokens = new Set(requirementTokens(part.quote));
-            return group.filter((token) => covers(partTokens, token)).length * 2 > group.length;
-          })
-        : !compound || withinReach(entry.line, group);
-      if (covered === group.length && anchored) matched = true;
+      // Only a line holding every word can match, so only then is it worth
+      // asking whether the words sit together.
+      const anchored = () =>
+        assembled
+          ? !compound &&
+            (entry.parts ?? []).some((part) => {
+              const partTokens = tokenSet(part.quote);
+              return group.filter((token) => covers(partTokens, token)).length * 2 > group.length;
+            })
+          : !compound || withinReach(entry.line, group);
+      if (covered === group.length && anchored()) matched = true;
       best = Math.max(best, covered / group.length);
     }
     if (matched) hits.push(entry);
@@ -1077,7 +1102,34 @@ function bestRelocationTarget(cv: ParsedCv, label: string): EvidenceRef | null {
   return longest ? cvRef(cv, longest) : null;
 }
 
-function scoreSkills(job: ParsedJob, cv: ParsedCv) {
+/**
+ * What-if scoring, for the gap simulator only. Every real X-Ray scores without
+ * it.
+ */
+export interface ScoringOptions {
+  /** Requirements to take as shown in a role. */
+  assume?: (requirement: JobRequirement) => boolean;
+  /**
+   * Classifications already made against this CV, reused across re-scores.
+   *
+   * A simulation re-scores the same job many times with one requirement
+   * changed; every other row classifies exactly as it did the first time, and
+   * classifying is three quarters of the engine's cost. Keyed by the
+   * requirement object, so it is only valid for one CV — the caller owns it
+   * and discards it with the CV.
+   */
+  classified?: Map<JobRequirement, MatchResult>;
+}
+
+function classifyOnce(requirement: JobRequirement, cv: ParsedCv, classified?: Map<JobRequirement, MatchResult>): MatchResult {
+  const known = classified?.get(requirement);
+  if (known) return known;
+  const result = classifyMatch(requirement, cv);
+  classified?.set(requirement, result);
+  return result;
+}
+
+function scoreSkills(job: ParsedJob, cv: ParsedCv, { assume, classified }: ScoringOptions = {}) {
   /*
    * Dispositions are excluded from the score.
    *
@@ -1097,7 +1149,15 @@ function scoreSkills(job: ParsedJob, cv: ParsedCv) {
   );
 
   const rows: SkillMatchRow[] = scoreable.map((requirement) => {
-    const { strength, evidence, proof, related, assessment } = classifyMatch(requirement, cv);
+    /*
+     * The gap simulator's question — "what if your CV showed this?" — is
+     * answered by the real engine with one requirement taken as shown, so the
+     * figure it reports is the engine's, down to how experience relevance
+     * moves with it. Never set outside a simulation.
+     */
+    const { strength, evidence, proof, related, assessment } = assume?.(requirement)
+      ? { strength: "strong" as MatchStrength, evidence: "Taken as shown, for the simulation", proof: [], related: [], assessment: undefined }
+      : classifyOnce(requirement, cv, classified);
     const weight = IMPORTANCE_WEIGHT[requirement.importance];
 
     // What this one row could still contribute to the *overall* score if its
@@ -1606,8 +1666,15 @@ function scoreEvidence(cv: ParsedCv) {
   };
 }
 
-export function scoreApplication(job: ParsedJob, cv: ParsedCv): ScoreBreakdown {
-  const skills = scoreSkills(job, cv);
+/**
+ * Score one CV against one listing.
+ *
+ * `options` is the gap simulator's "what if" (src/lib/gap-simulator.ts):
+ * requirements taken as shown, and classifications reused between re-scores.
+ * Every real X-Ray calls this without it.
+ */
+export function scoreApplication(job: ParsedJob, cv: ParsedCv, options?: ScoringOptions): ScoreBreakdown {
+  const skills = scoreSkills(job, cv, options);
   // Experience is scored *after* skills because relevance is derived from the
   // requirement rows: years only count as relevant years against a listing this
   // CV demonstrably overlaps with.

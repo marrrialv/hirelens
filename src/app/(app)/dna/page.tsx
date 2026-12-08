@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Dna, GraduationCap, ScanSearch, Sparkles, Tag, Trophy } from "lucide-react";
+import { ArrowRight, Dna, FlaskConical, GraduationCap, ScanSearch, Sparkles, Tag, Trophy } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { listAnalyses } from "@/lib/db/store";
 import { careerDnaFrom, type Capability, type DemandRow } from "@/lib/career-dna";
+import { simulateGaps, type GapImpact } from "@/lib/gap-simulator";
+import { parseCv } from "@/lib/parsing/cv-parser";
 import { PageHeader } from "@/components/ui/primitives";
 import { AppCard } from "@/components/ui/app-card";
 import type { Seniority } from "@/lib/types";
@@ -24,6 +26,8 @@ export const metadata: Metadata = { title: "Career DNA" };
 
 /** Capabilities listed before the rest fold away. */
 const SHOWN_FIRST = 5;
+/** Simulated gaps shown before the rest fold away: two rows on a laptop. */
+const GAPS_FIRST = 4;
 
 /**
  * Career DNA: what a person's career shows, and what their search asks for.
@@ -34,7 +38,19 @@ const SHOWN_FIRST = 5;
  */
 export default async function CareerDnaPage() {
   const user = await requireUser();
-  const cv = user.cv?.parsed ?? null;
+  /*
+   * Read the CV again rather than trusting the parse stored at upload: that
+   * one is frozen, so a parser improvement would never reach anyone who
+   * uploaded before it. The analysis rebuild does the same.
+   */
+  let cv = user.cv?.parsed ?? null;
+  if (user.cv) {
+    try {
+      cv = parseCv(user.cv.text, user.cv.fileName);
+    } catch {
+      // The stored parse is still a true reading, only an older one.
+    }
+  }
 
   if (!cv) {
     return (
@@ -53,6 +69,7 @@ export default async function CareerDnaPage() {
   const analyses = await listAnalyses(user.id);
   const dna = careerDnaFrom(cv, analyses);
   const { summary, demand } = dna;
+  const simulation = simulateGaps(cv, analyses, demand);
 
   return (
     <div className="container max-w-5xl py-6 sm:py-12 lg:py-16">
@@ -230,6 +247,47 @@ export default async function CareerDnaPage() {
             </Link>
           )}
         </AppCard>
+
+        {/* ---------------------------------------------- Gap simulator --- */}
+        {simulation.gaps.length ? (
+          <AppCard
+            icon={FlaskConical}
+            title="What closing a gap would change"
+            description={`Each job you checked, scored again as if your CV showed it in a role. A simulation: nothing on your CV or in your X-Rays changes.`}
+          >
+            {simulation.together ? (
+              <div className="mb-6 rounded-2xl bg-accent-soft px-4 py-4 sm:flex sm:items-center sm:justify-between sm:gap-6 sm:px-5">
+                <p className="text-caption leading-relaxed text-ink">
+                  Close <span className="font-semibold text-ink-strong">{listOf(simulation.together.labels)}</span>, and your average
+                  coverage across the {simulation.simulated} {simulation.simulated === 1 ? "job" : "jobs"} you checked moves:
+                </p>
+                <p className="mt-2 flex shrink-0 items-baseline gap-2 sm:mt-0" aria-label={`From ${simulation.together.before} to ${simulation.together.after}`}>
+                  <span className="text-[1.5rem] font-semibold tabular-nums tracking-[-0.03em] text-ink-muted">{simulation.together.before}</span>
+                  <ArrowRight className="size-4 text-accent" aria-hidden />
+                  <span className="text-[1.75rem] font-semibold tabular-nums tracking-[-0.03em] text-ink-strong">{simulation.together.after}</span>
+                </p>
+              </div>
+            ) : null}
+            <ul className="grid gap-3 md:grid-cols-2">
+              {simulation.gaps.slice(0, GAPS_FIRST).map((gap) => (
+                <GapCard key={gap.key} gap={gap} />
+              ))}
+            </ul>
+            {simulation.gaps.length > GAPS_FIRST ? (
+              <details className="group">
+                <summary className="focus-ring mt-3 inline-flex cursor-pointer list-none items-center gap-1 rounded text-caption font-semibold text-accent [&::-webkit-details-marker]:hidden">
+                  <span className="group-open:hidden">Show {simulation.gaps.length - GAPS_FIRST} more</span>
+                  <span className="hidden group-open:inline">Show fewer</span>
+                </summary>
+                <ul className="mt-3 grid gap-3 md:grid-cols-2">
+                  {simulation.gaps.slice(GAPS_FIRST).map((gap) => (
+                    <GapCard key={gap.key} gap={gap} />
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+          </AppCard>
+        ) : null}
       </div>
     </div>
   );
@@ -352,5 +410,59 @@ function DemandGroup({
         <p className="mt-3 text-caption text-ink-muted">{empty}</p>
       )}
     </div>
+  );
+}
+
+function listOf(items: string[]): string {
+  if (items.length < 2) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+function GapCard({ gap }: { gap: GapImpact }) {
+  const shown = gap.jobs.slice(0, 3);
+  return (
+    <li className="flex min-w-0 flex-col rounded-2xl bg-surface p-4 ring-1 ring-ink/[0.06]">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        <p className="min-w-0 text-body font-semibold text-ink-strong">{gap.label}</p>
+        <span
+          className={cn(
+            "shrink-0 rounded-md px-1.5 py-0.5 text-[0.6875rem] font-semibold",
+            gap.kind === "missing" ? "bg-[hsl(4_90%_95%)] text-[hsl(4_70%_38%)]" : "bg-[hsl(38_100%_92%)] text-[hsl(30_80%_28%)]",
+          )}
+        >
+          {gap.kind === "missing" ? "Not on your CV" : "On your CV, not shown"}
+        </span>
+      </div>
+      <p className="mt-1 text-caption text-ink-muted">
+        <span className="font-semibold text-[hsl(156_70%_24%)]">+{gap.averageGain}</span>
+        {gap.jobs.length === 1
+          ? " in the one job that asks for it"
+          : ` on average across the ${gap.jobs.length} jobs that ask for it`}
+      </p>
+      <ul className="mt-3 space-y-1.5">
+        {shown.map((job) => (
+          <li key={job.analysisId} className="flex items-baseline justify-between gap-3 text-[0.75rem]">
+            <Link href={`/analysis/${job.analysisId}#requirements`} className="focus-ring min-w-0 truncate rounded text-ink hover:text-accent">
+              {job.company} · {job.title}
+            </Link>
+            <span className="shrink-0 tabular-nums text-ink-muted">
+              {job.before} → <span className="font-semibold text-ink-strong">{job.after}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 border-t border-line pt-3 text-[0.75rem] leading-relaxed text-ink-muted">
+        {gap.kind === "listed"
+          ? "It is on your CV already. A bullet in the role where you did it turns it into proof."
+          : "If you have done this, add a line to the role where you did. If you have not, this is the gap worth building toward."}
+      </p>
+      <Link
+        href={gap.kind === "listed" ? "/cv" : `/analysis/${gap.jobs[0].analysisId}#requirements`}
+        className="focus-ring mt-2 inline-flex items-center gap-1 self-start rounded text-caption font-semibold text-accent"
+      >
+        {gap.kind === "listed" ? "Edit your CV" : "See where it is asked"}
+        <ArrowRight className="size-3.5" aria-hidden />
+      </Link>
+    </li>
   );
 }

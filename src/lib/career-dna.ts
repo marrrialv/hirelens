@@ -296,6 +296,16 @@ function achievements(cv: ParsedCv): Achievement[] {
  * management"), otherwise by the engine's own canonical. The verdict shown is
  * the most recent listing's, because that is the CV as it stands now.
  */
+/**
+ * One key per requirement, however a listing worded it: the concept when one
+ * applies, otherwise the engine's own canonical. Shared with the gap
+ * simulator, so both count the same requirement as the same thing.
+ */
+export function demandKey(label: string, canonical: string): string {
+  const concept = conceptsIn(label)[0];
+  return concept ? `concept:${concept.key}` : canonical || flat(label);
+}
+
 function demandFrom(analyses: AnalysisResult[]): CareerDna["demand"] {
   const recentFirst = [...analyses].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const rows = new Map<string, DemandRow>();
@@ -304,7 +314,7 @@ function demandFrom(analyses: AnalysisResult[]): CareerDna["demand"] {
     const seenHere = new Set<string>();
     for (const row of analysis.skillRows) {
       const concept = conceptsIn(row.skill)[0];
-      const key = concept ? `concept:${concept.key}` : row.canonical || flat(row.skill);
+      const key = demandKey(row.skill, row.canonical);
       if (seenHere.has(key)) continue;
       seenHere.add(key);
       const existing = rows.get(key);
