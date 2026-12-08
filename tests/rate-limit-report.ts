@@ -183,6 +183,18 @@ async function main() {
     check("before the table exists (not yet migrated), requests are counted locally", beforeMigration.ok && noTable.mode() === "degraded");
     const missing = errors.at(-1) as { code?: string } | undefined;
     check("…and the error says the table is missing (42P01)", missing?.code === "42P01", String(missing?.code));
+    check("…and names the command that fixes it", /db:migrate/.test(String((missing as Error | undefined)?.message)));
+
+    let at = 0;
+    let asked = 0;
+    const noTableYet: Queryable = { query: () => { asked++; return Promise.reject(Object.assign(new Error("relation does not exist"), { code: "42P01" })); } };
+    const waiting = instance(noTableYet, { now: () => at });
+    await waiting.consume("analyze", LIMIT, "usr_m");
+    at += 5 * 60_000;
+    await waiting.consume("analyze", LIMIT, "usr_m");
+    at += 6 * 60_000;
+    await waiting.consume("analyze", LIMIT, "usr_m");
+    check("an unmigrated table is checked every 10 minutes, not every 30 seconds", asked === 2, `${asked} queries`);
 
     const throwsOnConnect = createLimiter({ db: () => { throw new Error("DATABASE_URL is not set"); }, secret: SECRET, memory: memoryCounter() });
     check("a pool that cannot even be created is a failure, not a crash", (await throwsOnConnect.consume("analyze", LIMIT, "usr_x")).ok);

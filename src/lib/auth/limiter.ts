@@ -182,8 +182,13 @@ export function createLimiter(options: LimiterOptions): Limiter {
     try {
       return await withTimeout(run(options.db()), timeoutMs);
     } catch (error) {
-      downUntil = now() + cooldownMs;
-      options.onError?.(error);
+      // A missing table (42P01) is a deploy waiting for `npm run db:migrate`,
+      // not an outage: check far less often, and say what fixes it.
+      const unmigrated = (error as { code?: string } | null)?.code === "42P01";
+      downUntil = now() + (unmigrated ? Math.max(cooldownMs, 10 * 60_000) : cooldownMs);
+      options.onError?.(
+        unmigrated ? Object.assign(new Error("rate_limits table missing — run: npm run db:migrate"), { code: "42P01" }) : error,
+      );
       return null;
     }
   }
