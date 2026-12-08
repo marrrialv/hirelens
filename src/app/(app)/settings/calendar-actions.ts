@@ -55,7 +55,7 @@ export async function disconnectCalendar(): Promise<void> {
 export async function syncCalendarNow(): Promise<void> {
   const user = await requireUser();
 
-  const rate = consume("analyze", user.id);
+  const rate = await consume("calendarSync", user.id);
   if (!rate.ok) return;
 
   await enqueueJob("calendar.sync", user.id, {});

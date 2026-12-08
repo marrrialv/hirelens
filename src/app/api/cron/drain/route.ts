@@ -12,6 +12,7 @@ import { sweepDiscovery } from "@/lib/discovery/poll";
 /* Same reason: importing the module is what registers `calendar.sync`. */
 import { sweepCalendars } from "@/lib/google/sync";
 import { reportError } from "@/lib/observability";
+import { sweepRateLimits } from "@/lib/auth/rate-limit";
 
 /**
  * The queue's heartbeat.
@@ -71,12 +72,16 @@ export async function GET(request: Request) {
     const swept = await sweepDiscovery();
     const calendars = await sweepCalendars();
     const report = await drain(10);
+    // Finished rate-limit windows. Never fails the drain: a stale row only
+    // costs a few bytes until tomorrow.
+    const rateLimitRows = await sweepRateLimits().catch(() => 0);
     return NextResponse.json({
       ok: true,
       ms: Date.now() - started,
       registered: registeredKinds(),
       swept,
       calendars,
+      rateLimitRows,
       ...report,
     });
   } catch (error) {

@@ -1,5 +1,6 @@
 "use server";
 
+import { consume, retryMessage } from "@/lib/auth/rate-limit";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
@@ -127,6 +128,8 @@ export async function saveCvTextAction(id: string, text: string): Promise<CvActi
   if (body.length < 200) return { ok: false, error: "That is too short to be a whole CV." };
   if (body.length > MAX_TEXT) return { ok: false, error: "That is too long to be a CV." };
   const { user, library } = await load();
+  const rate = await consume("cvEdit", user.id);
+  if (!rate.ok) return { ok: false, error: `You have saved a lot of edits in a short time. ${retryMessage(rate.retryAfter)}` };
   const doc = find(library, id);
   if (!doc) return { ok: false, error: "That CV is no longer in your library." };
   const parsed = reparse(body, doc.fileName);
@@ -155,6 +158,8 @@ export async function saveTailoredCvAction(input: {
     return { ok: false, error: "That text does not look like a whole CV." };
   }
   const { user, library } = await load();
+  const rate = await consume("cvEdit", user.id);
+  if (!rate.ok) return { ok: false, error: `You have saved a lot of edits in a short time. ${retryMessage(rate.retryAfter)}` };
   const analysis = await findAnalysis(input.analysisId, user.id);
   if (!analysis) return { ok: false, error: "That job check no longer exists." };
   const source = find(library, input.sourceId);

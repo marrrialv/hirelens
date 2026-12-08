@@ -73,7 +73,7 @@ export async function POST(request: Request) {
    * how fast. A Pro account was unlimited, and each call reaches a paid API and
    * fetches an arbitrary external URL.
    */
-  const rate = consume("analyze", user.id);
+  const rate = await consume("analyze", user.id);
   if (!rate.ok) {
     return fail(
       "You're analysing faster than we can keep up with.",

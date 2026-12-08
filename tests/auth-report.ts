@@ -39,14 +39,14 @@ function check(name: string, condition: boolean, detail = "") {
 console.log("RATE LIMITING\n" + "=".repeat(70));
 
 const KEY = "test-subject";
-reset("signIn", KEY);
+await reset("signIn", KEY);
 
 const limit = LIMITS.signIn.max;
 let lastOk = true;
-for (let i = 0; i < limit; i++) lastOk = consume("signIn", KEY).ok;
+for (let i = 0; i < limit; i++) lastOk = (await consume("signIn", KEY)).ok;
 check(`the first ${limit} sign-in attempts are allowed`, lastOk);
 
-const overflow = consume("signIn", KEY);
+const overflow = await consume("signIn", KEY);
 check("attempt beyond the limit is refused", !overflow.ok);
 check("refusal carries a retry-after", overflow.retryAfter > 0, `got ${overflow.retryAfter}`);
 check(
@@ -56,21 +56,21 @@ check(
 );
 
 // Buckets must not bleed into one another.
-reset("signIn", "other-subject");
-check("a different identifier is unaffected", consume("signIn", "other-subject").ok);
-check("a different bucket is unaffected", consume("analyze", KEY).ok);
-check("the exhausted bucket is still exhausted", !peek("signIn", KEY).ok);
+await reset("signIn", "other-subject");
+check("a different identifier is unaffected", (await consume("signIn", "other-subject")).ok);
+check("a different bucket is unaffected", (await consume("analyze", KEY)).ok);
+check("the exhausted bucket is still exhausted", !(await peek("signIn", KEY)).ok);
 
-reset("signIn", KEY);
-check("reset clears the bucket", peek("signIn", KEY).ok);
+await reset("signIn", KEY);
+check("reset clears the bucket", (await peek("signIn", KEY)).ok);
 
 // The expensive endpoints must actually be capped.
-reset("analyze", KEY);
+await reset("analyze", KEY);
 let analyzeOk = true;
-for (let i = 0; i < LIMITS.analyze.max; i++) analyzeOk = consume("analyze", KEY).ok;
+for (let i = 0; i < LIMITS.analyze.max; i++) analyzeOk = (await consume("analyze", KEY)).ok;
 check(`analysis allows ${LIMITS.analyze.max} per window`, analyzeOk);
-check("analysis is refused beyond the cap", !consume("analyze", KEY).ok);
-reset("analyze", KEY);
+check("analysis is refused beyond the cap", !(await consume("analyze", KEY)).ok);
+await reset("analyze", KEY);
 
 /* --------------------------------------------------------- reset token --- */
 

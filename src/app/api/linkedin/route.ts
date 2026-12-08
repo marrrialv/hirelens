@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   if (!user) return fail("You need to be signed in.", null, 401);
 
   /* Unzipping and parsing four CSVs is real work on a multi-megabyte file. */
-  const rate = consume("cvUpload", user.id);
+  const rate = await consume("cvUpload", user.id);
   if (!rate.ok) {
     return fail("Too many uploads in a short time.", retryMessage(rate.retryAfter), 429);
   }

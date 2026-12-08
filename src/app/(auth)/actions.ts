@@ -45,7 +45,7 @@ export async function signUp(
 
   // Account creation is metered per caller: it is the cheapest way to consume
   // the API budget, since every new account carries a free analysis.
-  const signUpLimit = consume("signUp", `ip:${await callerAddress()}`);
+  const signUpLimit = await consume("signUp", `ip:${await callerAddress()}`);
   if (!signUpLimit.ok) {
     return {
       error: `Too many accounts created from here. ${retryMessage(signUpLimit.retryAfter)}`,
@@ -117,8 +117,10 @@ export async function signIn(
    * attempt, so an attacker cannot pick whichever is cheaper.
    */
   const address = await callerAddress();
-  const byAccount = consume("signIn", `email:${parsed.data.email}`);
-  const byCaller = consume("signIn", `ip:${address}`);
+  const [byAccount, byCaller] = await Promise.all([
+    consume("signIn", `email:${parsed.data.email}`),
+    consume("signInCaller", `ip:${address}`),
+  ]);
   if (!byAccount.ok || !byCaller.ok) {
     return {
       error: `Too many sign-in attempts. ${retryMessage(Math.max(byAccount.retryAfter, byCaller.retryAfter))}`,
@@ -151,7 +153,7 @@ export async function signIn(
    * who proved they own the account. The caller bucket is left alone, so a
    * client sweeping many accounts gains nothing by occasionally guessing one.
    */
-  reset("signIn", `email:${parsed.data.email}`);
+  await reset("signIn", `email:${parsed.data.email}`);
 
   await createSession(user.id);
 

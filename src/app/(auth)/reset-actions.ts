@@ -45,8 +45,10 @@ export async function requestPasswordReset(
    * caller limit stops one client walking a list of addresses to find which are
    * registered by watching how long each request takes.
    */
-  const byAddress = consume("passwordResetRequest", `email:${email}`);
-  const byCaller = consume("passwordResetRequest", `ip:${await callerAddress()}`);
+  const [byAddress, byCaller] = await Promise.all([
+    consume("passwordResetRequest", `email:${email}`),
+    consume("passwordResetRequestCaller", `ip:${await callerAddress()}`),
+  ]);
   if (!byAddress.ok || !byCaller.ok) {
     return {
       sent: false,
@@ -110,7 +112,7 @@ export async function completePasswordReset(
     return { error: "That reset link is not valid. Request a new one." };
   }
 
-  const limit = consume("passwordResetSubmit", `ip:${await callerAddress()}`);
+  const limit = await consume("passwordResetSubmit", `ip:${await callerAddress()}`);
   if (!limit.ok) {
     return { error: `Too many attempts. ${retryMessage(limit.retryAfter)}` };
   }

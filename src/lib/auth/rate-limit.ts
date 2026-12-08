@@ -1,94 +1,69 @@
 import "server-only";
 import { headers } from "next/headers";
+import { sharedQueryable } from "@/lib/db/pg-backend";
+import { backendName } from "@/lib/db/store";
+import { reportError } from "@/lib/observability";
+import { createLimiter, memoryCounter, type Limit, type Limiter, type LimiterMode, type RateLimitResult } from "./limiter";
+
+export type { Limit, RateLimitResult } from "./limiter";
 
 /**
  * Server-side rate limiting.
  *
  * ## What this protects
  *
- * Two different things, for two different reasons.
+ * **Authentication.** `verifyPassword` is constant time and does equal work
+ * for a missing user, which defeats timing attacks and user enumeration — and
+ * does nothing whatever against volume.
  *
- * **Authentication** was completely unmetered. `verifyPassword` is constant
- * time and does equal work for a missing user, which defeats timing attacks and
- * user enumeration — and does nothing whatever against volume. A password could
- * be attacked at whatever rate the network allowed.
+ * **The expensive endpoints** — analysis (which fetches an arbitrary external
+ * URL), CV parsing, interview scoring, polling job boards. The free plan caps
+ * analyses per *month*, which is a billing control, not an abuse control.
  *
- * **The expensive endpoints** — analysis, CV parsing, interview scoring — each
- * reach a paid API and, in the case of analysis, fetch an arbitrary external
- * URL. The free plan caps analyses per *month*, which is a billing control, not
- * an abuse control: a Pro account could run them in a loop.
+ * ## Where the count lives
  *
- * ## The honest limitation
- *
- * This counts in the process's own memory. On a single instance it is exact. On
- * a platform that scales by process, each instance keeps its own count, so the
- * effective limit is the configured one multiplied by the number of live
- * instances.
- *
- * That is a real weakness and it is written here rather than hidden: it raises
- * the cost of an attack by orders of magnitude without eliminating it. The fix
- * is a shared counter — Redis, or a table in the Postgres we already run — and
- * `consume` is the only function that changes when that happens.
- *
- * A fixed window rather than a sliding one, deliberately: it is exactly
- * predictable, which matters more here than smoothing the boundary.
+ * In Postgres when Postgres is the backend, so every server instance shares
+ * one count; in this process's memory otherwise (the local JSON store, which
+ * is one process anyway). If the database fails, attempts are counted in
+ * memory until it answers again. `limiter.ts` has the reasons.
  */
 
-export interface RateLimitResult {
-  ok: boolean;
-  /** Attempts left in the current window. */
-  remaining: number;
-  /** Seconds until the window resets. */
-  retryAfter: number;
-}
-
-interface Window {
-  count: number;
-  resetAt: number;
-}
-
 /**
- * Cached on `globalThis` so Next's dev server does not hand every hot reload a
- * fresh, empty limiter — which would make the limit untestable locally and,
- * worse, look like it was working.
- */
-const globalForLimiter = globalThis as unknown as {
-  __hirelensRateLimit?: Map<string, Window>;
-};
-const windows: Map<string, Window> =
-  globalForLimiter.__hirelensRateLimit ?? (globalForLimiter.__hirelensRateLimit = new Map());
-
-/** Bounded so a flood of unique keys cannot grow the map without limit. */
-const MAX_KEYS = 20_000;
-
-function sweep(now: number) {
-  for (const [key, window] of windows) {
-    if (window.resetAt <= now) windows.delete(key);
-  }
-}
-
-export interface Limit {
-  /** Attempts permitted per window. */
-  max: number;
-  /** Window length in seconds. */
-  windowSeconds: number;
-}
-
-/**
- * The limits, in one place so they can be read as a policy rather than found
- * scattered across route handlers.
+ * The limits, in one place so they can be read as a policy.
  *
- * Sign-in is the tightest: ten attempts per fifteen minutes is generous for a
- * person who has forgotten which password they used, and ruinous for a script.
+ * Buckets keyed by caller address are shared by everyone behind that address —
+ * an office, a university, a mobile network's NAT — so they are set well above
+ * what one person needs and well below what a script needs. The tight limits
+ * are on buckets keyed by account.
  */
 export const LIMITS = {
+  /* Per account: ten tries in fifteen minutes is generous for a person who
+     has forgotten which password they used, and ruinous for a script. */
   signIn: { max: 10, windowSeconds: 15 * 60 },
-  signUp: { max: 5, windowSeconds: 60 * 60 },
+  /* Per address, across accounts: stops one client working through a list of
+     accounts, without a shared address locking out the people behind it. */
+  signInCaller: { max: 30, windowSeconds: 15 * 60 },
+  /* Per address. Every new account carries a free analysis; ten an hour lets
+     a class or an office sign up together. */
+  signUp: { max: 10, windowSeconds: 60 * 60 },
   passwordResetRequest: { max: 5, windowSeconds: 60 * 60 },
+  passwordResetRequestCaller: { max: 20, windowSeconds: 60 * 60 },
   passwordResetSubmit: { max: 10, windowSeconds: 60 * 60 },
   analyze: { max: 20, windowSeconds: 60 * 60 },
   cvUpload: { max: 20, windowSeconds: 60 * 60 },
+  /* Saving edited CV text re-parses it — cheap, but not free, and a person
+     saves by pressing a button. */
+  cvEdit: { max: 60, windowSeconds: 60 * 60 },
   interviewAnswer: { max: 120, windowSeconds: 60 * 60 },
+  /* Watching a company, or "check now": each queues a poll of three
+     third-party job boards. Its own bucket, so watching companies never uses
+     up someone's job checks. */
+  discoveryPoll: { max: 30, windowSeconds: 60 * 60 },
+  calendarSync: { max: 10, windowSeconds: 60 * 60 },
+  /* The command palette searches as you type (140 ms debounce) and each
+     search reads every saved analysis. A fast typist sends a few hundred an
+     hour; a loop sends thousands. */
+  search: { max: 1200, windowSeconds: 60 * 60 },
   /*
    * Capture is cheap — a database write, no model call — so it is generous
    * compared with `analyze`. It is metered at all because it accepts up to a
@@ -110,53 +85,69 @@ export const LIMITS = {
 
 export type LimitName = keyof typeof LIMITS;
 
+/*
+ * Memory windows survive hot reloads on `globalThis`, so the dev server does
+ * not hand every reload a fresh, empty limiter — which would make the limit
+ * untestable locally and look like it was working.
+ */
+const globalForLimiter = globalThis as unknown as {
+  __hirelensRateLimitMemory?: Map<string, { count: number; resetAt: number }>;
+};
+
+let instance: Limiter | null = null;
+
+function limiter(): Limiter {
+  if (instance) return instance;
+  let postgres = false;
+  try {
+    postgres = backendName() === "postgres";
+  } catch {
+    // No backend at all (production without DATABASE_URL): every request is
+    // failing anyway; count in memory rather than throw from the limiter.
+  }
+  instance = createLimiter({
+    db: postgres ? sharedQueryable : null,
+    // Keys the stored hashes. SESSION_SECRET is required in production; the
+    // fallback only ever applies to local development.
+    secret: process.env.SESSION_SECRET ?? "hirelens-local-rate-limit",
+    onError: (error) => reportError("database", error, { where: "rate limit — counting per instance for 30s" }),
+    memory: memoryCounter(
+      globalForLimiter.__hirelensRateLimitMemory ?? (globalForLimiter.__hirelensRateLimitMemory = new Map()),
+    ),
+  });
+  return instance;
+}
+
 /**
  * Record an attempt against a bucket.
  *
- * `identifier` is whatever the bucket is keyed by — an IP for anonymous
+ * `identifier` is whatever the bucket is keyed by — an address for anonymous
  * endpoints, a user id for authenticated ones, an email address where the thing
- * being protected belongs to an account rather than a client.
+ * being protected belongs to an account rather than a client. It is hashed
+ * before it is stored.
  */
-export function consume(name: LimitName, identifier: string): RateLimitResult {
-  const limit: Limit = LIMITS[name];
-  const now = Date.now();
-  const key = `${name}:${identifier}`;
-
-  if (windows.size > MAX_KEYS) sweep(now);
-
-  const existing = windows.get(key);
-  if (!existing || existing.resetAt <= now) {
-    windows.set(key, { count: 1, resetAt: now + limit.windowSeconds * 1000 });
-    return { ok: true, remaining: limit.max - 1, retryAfter: limit.windowSeconds };
-  }
-
-  existing.count += 1;
-  const retryAfter = Math.max(1, Math.ceil((existing.resetAt - now) / 1000));
-
-  if (existing.count > limit.max) {
-    return { ok: false, remaining: 0, retryAfter };
-  }
-  return { ok: true, remaining: limit.max - existing.count, retryAfter };
+export function consume(name: LimitName, identifier: string): Promise<RateLimitResult> {
+  return limiter().consume(name, LIMITS[name], identifier);
 }
 
 /** Read a bucket without recording an attempt. */
-export function peek(name: LimitName, identifier: string): RateLimitResult {
-  const limit: Limit = LIMITS[name];
-  const now = Date.now();
-  const existing = windows.get(`${name}:${identifier}`);
-  if (!existing || existing.resetAt <= now) {
-    return { ok: true, remaining: limit.max, retryAfter: 0 };
-  }
-  return {
-    ok: existing.count <= limit.max,
-    remaining: Math.max(0, limit.max - existing.count),
-    retryAfter: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
-  };
+export function peek(name: LimitName, identifier: string): Promise<RateLimitResult> {
+  return limiter().peek(name, LIMITS[name], identifier);
 }
 
 /** Clear a bucket — used after a successful sign-in, and by the tests. */
-export function reset(name: LimitName, identifier: string): void {
-  windows.delete(`${name}:${identifier}`);
+export function reset(name: LimitName, identifier: string): Promise<void> {
+  return limiter().reset(name, identifier);
+}
+
+/** Remove long-finished windows; the daily cron calls this. */
+export function sweepRateLimits(): Promise<number> {
+  return limiter().sweep();
+}
+
+/** "shared", "local", or "degraded" (shared store failing; counting per instance). */
+export function rateLimitMode(): LimiterMode {
+  return limiter().mode();
 }
 
 /**

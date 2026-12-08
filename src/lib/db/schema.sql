@@ -255,6 +255,19 @@ create table if not exists calendar_events (
 create index if not exists calendar_events_user_start_idx
   on calendar_events (user_id, starts_at);
 
+-- Rate-limit windows, shared by every server instance (src/lib/auth/limiter.ts).
+--
+-- `key` is the bucket name and a keyed hash of who is being counted, never an
+-- email or IP address. Rows are tiny and short-lived; the daily cron deletes
+-- windows that ended over an hour ago.
+create table if not exists rate_limits (
+  key      text        primary key,
+  count    integer     not null,
+  reset_at timestamptz not null
+);
+
+create index if not exists rate_limits_reset_idx on rate_limits (reset_at);
+
 -- ## Row level security
 --
 -- Supabase publishes every table in `public` through its REST API, to anyone
@@ -274,3 +287,4 @@ alter table job_leads enable row level security;
 alter table jobs enable row level security;
 alter table job_searches enable row level security;
 alter table calendar_events enable row level security;
+alter table rate_limits enable row level security;

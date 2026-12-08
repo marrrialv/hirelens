@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { consume } from "@/lib/auth/rate-limit";
 import { currentUser } from "@/lib/auth/session";
 import { listAnalyses, listApplications } from "@/lib/db/store";
 import { STAGE_LABEL } from "@/lib/types";
@@ -34,6 +35,11 @@ function rank(haystack: string, needle: string): number {
 export async function GET(request: Request) {
   const user = await currentUser();
   if (!user) return NextResponse.json({ hits: [] });
+
+  const rate = await consume("search", user.id);
+  if (!rate.ok) {
+    return NextResponse.json({ hits: [] }, { status: 429, headers: { "Retry-After": String(rate.retryAfter) } });
+  }
 
   const query = (new URL(request.url).searchParams.get("q") ?? "")
     .trim()

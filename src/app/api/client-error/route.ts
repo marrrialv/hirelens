@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const MAX_BODY = 4 * 1024;
 
 export async function POST(request: Request) {
-  const limit = consume("clientError", `ip:${await callerAddress()}`);
+  const limit = await consume("clientError", `ip:${await callerAddress()}`);
   if (!limit.ok) return new NextResponse(null, { status: 429 });
 
   const raw = await request.text().catch(() => "");

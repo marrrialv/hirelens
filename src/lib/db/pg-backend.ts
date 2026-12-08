@@ -78,6 +78,11 @@ function pool(): Pool {
   return created;
 }
 
+/** The pool, for the shared rate limiter (src/lib/auth/limiter.ts). */
+export function sharedQueryable(): Pick<Pool, "query"> {
+  return pool();
+}
+
 async function query<T = unknown>(text: string, values: unknown[] = []): Promise<T[]> {
   const result = await pool().query(text, values);
   return result.rows as T[];

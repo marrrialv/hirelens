@@ -60,7 +60,7 @@ export async function POST(request: Request) {
   }
   const headers = corsHeaders(origin!);
 
-  const rate = consume("extensionExchange", await callerAddress());
+  const rate = await consume("extensionExchange", await callerAddress());
   if (!rate.ok) {
     return NextResponse.json(
       { error: "Too many attempts.", hint: retryMessage(rate.retryAfter) },

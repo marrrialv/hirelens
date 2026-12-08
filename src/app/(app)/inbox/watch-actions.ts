@@ -71,7 +71,7 @@ export async function watchCompany(formData: FormData): Promise<void> {
    * reaches three third-party APIs. Someone pasting a list would otherwise turn
    * one click into a burst of requests against Greenhouse.
    */
-  const rate = consume("analyze", user.id);
+  const rate = await consume("discoveryPoll", user.id);
   if (!rate.ok) return;
 
   const existing = await listSearches(user.id);
@@ -114,7 +114,7 @@ export async function checkNow(formData: FormData): Promise<void> {
   const id = String(formData.get("id") ?? "");
   if (!id) return;
 
-  const rate = consume("analyze", user.id);
+  const rate = await consume("discoveryPoll", user.id);
   if (!rate.ok) return;
 
   const search = await findSearch(id, user.id);

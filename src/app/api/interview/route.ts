@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   }
 
   // Every answer scored reaches the model for its coaching line.
-  const rate = consume("interviewAnswer", user.id);
+  const rate = await consume("interviewAnswer", user.id);
   if (!rate.ok) {
     return fail(`Too many answers in a short time. ${retryMessage(rate.retryAfter)}`, 429);
   }

@@ -41,7 +41,7 @@ export async function POST(request: Request) {
 
   // Parsing a document is cheap but not free, and the upload path accepts
   // multi-megabyte files.
-  const rate = consume("cvUpload", user.id);
+  const rate = await consume("cvUpload", user.id);
   if (!rate.ok) {
     return badRequest("Too many uploads in a short time.", retryMessage(rate.retryAfter), 429);
   }

@@ -103,7 +103,7 @@ export async function POST(request: Request) {
   }
   const { user } = session;
 
-  const rate = consume("extensionCapture", user.id);
+  const rate = await consume("extensionCapture", user.id);
   if (!rate.ok) {
     return NextResponse.json(
       { error: "Too many captures.", hint: retryMessage(rate.retryAfter) },
