@@ -12,6 +12,7 @@ import {
   cvLibraryOf,
   newDocId,
   withParsed,
+  withoutDocument,
 } from "@/lib/cv-library";
 import { jobHeading, type CvDocument, type CvLibrary, type User } from "@/lib/types";
 
@@ -109,6 +110,23 @@ export async function restoreCvAction(id: string): Promise<CvActionResult> {
   const doc = find(library, id);
   if (!doc) return { ok: false, error: "That CV is no longer in your library." };
   await save(user, replace(library, { ...doc, archived: false }));
+  return { ok: true, id };
+}
+
+/**
+ * Delete a CV for good: its text, its parse, its name. Only an archived one,
+ * so the CV new job checks read can never go in one click. Versions tailored
+ * from it stay, and simply stop naming it as their source. Analyses already
+ * run keep the lines they quoted, as the privacy policy says.
+ */
+export async function deleteCvAction(id: string): Promise<CvActionResult> {
+  const { user, library } = await load();
+  const doc = find(library, id);
+  if (!doc) return { ok: false, error: "That CV is no longer in your library." };
+  if (library.mainId === id || !doc.archived) {
+    return { ok: false, error: "Archive this CV first; only an archived CV can be deleted." };
+  }
+  await save(user, withoutDocument(library, id));
   return { ok: true, id };
 }
 

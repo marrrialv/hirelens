@@ -22,6 +22,7 @@ import {
   Search,
   Sparkles,
   Star,
+  Trash2,
   TriangleAlert,
   Type,
   Upload,
@@ -29,6 +30,7 @@ import {
   Zap,
 } from "lucide-react";
 import { CvThumb } from "@/components/cv/cv-thumb";
+import { Button } from "@/components/ui/button";
 import { CompanyMark } from "@/components/ui/company-logo";
 import { MatchRing } from "@/components/ui/match-ring";
 import { useToast } from "@/components/ui/toast";
@@ -36,6 +38,7 @@ import type { CompanyLogo } from "@/lib/company-logo";
 import type { CvUploadResponse } from "@/app/api/cv/route";
 import {
   archiveCvAction,
+  deleteCvAction,
   duplicateCvAction,
   makeMainCvAction,
   renameCvAction,
@@ -366,6 +369,7 @@ function Badge({ doc }: { doc: LibraryDoc }) {
 function DocRow({ doc, jobs }: { doc: LibraryDoc; jobs: LibraryJob[] }) {
   const { run, pending } = useCvAction();
   const [renaming, setRenaming] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   const [picking, setPicking] = React.useState(false);
 
   const meta = doc.main
@@ -478,6 +482,7 @@ function DocRow({ doc, jobs }: { doc: LibraryDoc; jobs: LibraryJob[] }) {
             onMakeMain={() => run(() => makeMainCvAction(doc.id), `${doc.name} is now your main CV`)}
             onArchive={() => run(() => archiveCvAction(doc.id), `${doc.name} archived`)}
             onRestore={() => run(() => restoreCvAction(doc.id), `${doc.name} restored`)}
+            onDelete={() => setDeleting(true)}
           />
         </div>
         {doc.archived ? (
@@ -508,6 +513,12 @@ function DocRow({ doc, jobs }: { doc: LibraryDoc; jobs: LibraryJob[] }) {
         onSave={(name) => run(() => renameCvAction(doc.id, name), "Renamed", () => setRenaming(false))}
       />
       <JobPicker open={picking} onOpenChange={setPicking} jobs={jobs} docId={doc.id} docName={doc.name} />
+      <DeleteDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        name={doc.name}
+        onDelete={() => run(() => deleteCvAction(doc.id), `${doc.name} deleted`, () => setDeleting(false))}
+      />
     </article>
   );
 }
@@ -519,6 +530,7 @@ function RowMenu({
   onMakeMain,
   onArchive,
   onRestore,
+  onDelete,
 }: {
   doc: LibraryDoc;
   onRename: () => void;
@@ -526,6 +538,7 @@ function RowMenu({
   onMakeMain: () => void;
   onArchive: () => void;
   onRestore: () => void;
+  onDelete: () => void;
 }) {
   const item =
     "flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-caption text-ink outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[highlighted]:bg-accent-soft data-[highlighted]:text-ink-strong";
@@ -569,9 +582,14 @@ function RowMenu({
           ) : null}
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           {doc.archived ? (
-            <DropdownMenu.Item onSelect={onRestore} className={item}>
-              <RotateCcw className="size-4" aria-hidden /> Restore
-            </DropdownMenu.Item>
+            <>
+              <DropdownMenu.Item onSelect={onRestore} className={item}>
+                <RotateCcw className="size-4" aria-hidden /> Restore
+              </DropdownMenu.Item>
+              <DropdownMenu.Item onSelect={onDelete} className={cn(item, "text-negative data-[highlighted]:bg-negative-soft data-[highlighted]:text-negative")}>
+                <Trash2 className="size-4" aria-hidden /> Delete permanently
+              </DropdownMenu.Item>
+            </>
           ) : (
             <DropdownMenu.Item onSelect={onArchive} disabled={doc.main} className={item}>
               <Archive className="size-4" aria-hidden />
@@ -631,6 +649,36 @@ function Sheet({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+function DeleteDialog({
+  open,
+  onOpenChange,
+  name,
+  onDelete,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  name: string;
+  onDelete: () => void;
+}) {
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Delete ${name}?`}
+      description="Its text is removed from HireLens for good. Job checks already run with it keep the lines they quoted."
+    >
+      <div className="flex justify-end gap-2">
+        <Dialog.Close className="focus-ring h-10 rounded-xl px-4 text-caption font-semibold text-ink-muted">
+          Keep it
+        </Dialog.Close>
+        <Button type="button" variant="danger" onClick={onDelete}>
+          Delete permanently
+        </Button>
+      </div>
+    </Sheet>
   );
 }
 

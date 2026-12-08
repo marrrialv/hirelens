@@ -96,6 +96,21 @@ export function cvLibraryOf(user: Pick<User, "cv" | "cvLibrary">): CvLibrary {
   return { mainId, documents };
 }
 
+/**
+ * The library without one document — its text gone, not hidden. Versions
+ * tailored from it stay and stop naming it as their source; if it was the
+ * main CV, there is no main CV until another is chosen.
+ */
+export function withoutDocument(library: CvLibrary, id: string | null): CvLibrary {
+  if (!id) return library;
+  return {
+    mainId: library.mainId === id ? null : library.mainId,
+    documents: library.documents
+      .filter((doc) => doc.id !== id)
+      .map((doc) => (doc.sourceId === id ? { ...doc, sourceId: null } : doc)),
+  };
+}
+
 /* ---------------------------------------------------------- Attribution --- */
 
 /**

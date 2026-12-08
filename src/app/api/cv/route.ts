@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth/session";
 import { updateUser } from "@/lib/db/store";
-import { cvLibraryOf, documentFromCv, nameFromFile, newDocId } from "@/lib/cv-library";
+import { cvLibraryOf, documentFromCv, nameFromFile, newDocId, withoutDocument } from "@/lib/cv-library";
 import {
   ACCEPTED_EXTENSIONS,
   ExtractionError,
@@ -173,10 +173,19 @@ export async function POST(request: Request) {
   return NextResponse.json(response);
 }
 
+/**
+ * Remove the CV — the text, not just the pointer to it.
+ *
+ * This cleared `cv` alone, while the same text stayed in the library as the
+ * main document: "Remove CV" removed nothing a person could no longer see at
+ * /cv. Now the main document goes too. Other CVs in the library are separate
+ * documents with their own archive and delete.
+ */
 export async function DELETE() {
   const user = await currentUser();
   if (!user) return badRequest("You need to be signed in.", undefined, 401);
 
-  await updateUser(user.id, { cv: null });
+  const library = cvLibraryOf(user);
+  await updateUser(user.id, { cv: null, cvLibrary: withoutDocument(library, library.mainId) });
   return NextResponse.json({ ok: true });
 }
