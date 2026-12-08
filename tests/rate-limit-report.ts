@@ -25,6 +25,7 @@ import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { RATE_LIMIT_TABLE, createLimiter, memoryCounter, type Limit, type Queryable } from "../src/lib/auth/limiter";
 import { LIMITS } from "../src/lib/auth/rate-limit";
+import { SCHEMA_TABLES } from "../src/lib/db/tables";
 
 let pass = 0;
 let fail = 0;
@@ -270,6 +271,7 @@ async function main() {
     check("schema.sql creates rate_limits", /create table if not exists rate_limits/.test(schema));
     check("…with row level security, like every other table", /alter table rate_limits enable row level security/.test(schema));
     const declared = [...schema.matchAll(/create table if not exists\s+([a-z_]+)/gi)].map((m) => m[1]).sort();
+    check("the health check asks for exactly the tables schema.sql creates", JSON.stringify(declared) === JSON.stringify([...SCHEMA_TABLES].sort()), declared.join(","));
     const secured = [...schema.matchAll(/alter table\s+([a-z_]+)\s+enable row level security/gi)].map((m) => m[1]).sort();
     check("every table has row level security", JSON.stringify(secured) === JSON.stringify(declared), secured.join(","));
   }

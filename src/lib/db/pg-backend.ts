@@ -20,6 +20,7 @@ import type {
 } from "./backend";
 import { reportError } from "@/lib/observability";
 import { databaseUrl } from "./url";
+import { SCHEMA_TABLES } from "./tables";
 
 /**
  * The Postgres backend.
@@ -1169,4 +1170,15 @@ export async function pingDatabase(): Promise<void> {
     if ((error as { code?: string })?.code === "42P01") throw new SchemaMissingError();
     throw error;
   }
+}
+
+/** Tables schema.sql declares that this database does not have. */
+export async function missingTables(): Promise<string[]> {
+  const rows = await query<{ name: string }>(
+    `select table_name as name from information_schema.tables
+      where table_schema = 'public' and table_name = any($1)`,
+    [[...SCHEMA_TABLES]],
+  );
+  const present = new Set(rows.map((row) => row.name));
+  return SCHEMA_TABLES.filter((table) => !present.has(table));
 }

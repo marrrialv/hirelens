@@ -53,12 +53,21 @@ export async function GET() {
 
   let database: "ok" | "unreachable" | "unmigrated" | "not-applicable" = "not-applicable";
   let detail: string | undefined;
+  /*
+   * Whether every table the code expects exists. Only a yes or no: which
+   * tables are missing is for whoever runs `npm run db:migrate`, not for a
+   * public endpoint.
+   */
+  let schema: "current" | "behind" | "unknown" | "not-applicable" = "not-applicable";
   if (backend === "postgres") {
     try {
-      const { pingDatabase } = await import("@/lib/db/pg-backend");
+      const { pingDatabase, missingTables } = await import("@/lib/db/pg-backend");
       await pingDatabase();
       database = "ok";
+      schema = (await missingTables()).length ? "behind" : "current";
+      if (schema === "behind") detail = "The database is missing tables this version uses. Run: npm run db:migrate";
     } catch (error) {
+      schema = "unknown";
       const { SchemaMissingError } = await import("@/lib/db/pg-backend");
       if (error instanceof SchemaMissingError) {
         database = "unmigrated";
@@ -71,9 +80,19 @@ export async function GET() {
   }
 
   const body = {
-    status: database === "unreachable" || database === "unmigrated" ? "degraded" : "ok",
+    status: database === "unreachable" || database === "unmigrated" || schema === "behind" ? "degraded" : "ok",
     backend,
     database,
+    schema,
+    /*
+     * "shared": one count across every instance. "per-instance": each process
+     * counts alone — the local JSON store, or a database without the
+     * rate_limits table yet.
+     */
+    rateLimits: backend === "postgres" && schema === "current" ? "shared" : "per-instance",
+    /* Which commit is serving, so a deploy can be checked rather than assumed.
+       Vercel sets this; it is null anywhere else. */
+    commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
     ...(detail ? { detail } : {}),
     // Both of these are safe in development and dangerous in production, so the
     // check reports them rather than assuming whoever deployed remembered.
