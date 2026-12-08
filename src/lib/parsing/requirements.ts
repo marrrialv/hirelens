@@ -212,6 +212,17 @@ export function requirementTokens(phrase: string): string[] {
   return [...new Set(words.map(lemma))];
 }
 
+/**
+ * Words that say where or at what scale a skill is used, never which skill:
+ * "containerised workloads", "Kubernetes in production environments". A
+ * phrase that is a recognised skill plus only these is that skill.
+ */
+const SKILL_FILLER = new Set(
+  ["workloads", "production", "environments", "systems", "services", "platforms", "tools", "tooling", "stack", "technologies", "infrastructure", "applications", "deployments", "solutions", "ecosystem", "experience", "hands-on", "deep", "strong", "solid", "proven", "knowledge"].flatMap(
+    requirementTokens,
+  ),
+);
+
 /* ------------------------------------------------------------- Extraction --- */
 
 /**
@@ -829,11 +840,25 @@ export function extractRequirements(
        * one side known — which is the common case, and the one that was
        * producing phantom requirements.
        */
-      const disjunctive =
-        /\bor\b/i.test(line) &&
-        !/\band\b/i.test(line.replace(/\b(?:and|&)\s+(?:a|an|the)?\s*$/i, ""));
+      const isChoice = (text: string) =>
+        /\bor\b/i.test(text) && !/\band\b/i.test(text.replace(/\b(?:and|&)\s+(?:a|an|the)?\s*$/i, ""));
+      const disjunctive = isChoice(line);
 
-      const alternation = detected.length > 1 && disjunctive;
+      /*
+       * The choice is read in its own clause.
+       *
+       * "Strong Go or Python, and comfort reading code in the other" offers Go
+       * or Python, then adds something. The whole-line test saw the "and" and
+       * produced two required rows, so a Go engineer was marked short on
+       * Python. A clause after ", and" no longer undoes the choice before it —
+       * but only the skills inside that clause are offered as alternatives:
+       * "AWS or GCP, and Terraform" is still a choice of cloud, plus Terraform.
+       */
+      const choiceClause = line.split(/[,;]\s*(?:and|but|plus)\s+/i).find(isChoice);
+      const choice = choiceClause
+        ? detected.filter((skill) => detectSkills(choiceClause).has(skill.canonical))
+        : [];
+      const alternation = choice.length > 1;
 
       /*
        * Elaboration is a facet, not a requirement.
@@ -956,25 +981,28 @@ export function extractRequirements(
       if (alternation) {
         // One row, satisfied by any of the alternatives. The first is the label
         // because the listing named it first.
-        const primary = detected[0];
-        for (const skill of detected) knownLines.add(skill.label.toLowerCase());
+        const primary = choice[0];
+        for (const skill of choice) knownLines.add(skill.label.toLowerCase());
         const existing = found.get(primary.canonical);
         if (!existing || (existing.importance !== "required" && importance === "required")) {
           found.set(primary.canonical, {
-            phrase: detected.map((skill) => skill.label).join(" or "),
+            phrase: choice.map((skill) => skill.label).join(" or "),
             canonical: primary.canonical,
             known: true,
             category: primary.category,
             kind: "hard",
             importance,
             tokens: requirementTokens(primary.label),
-            tokenGroups: detected.map((skill) => requirementTokens(skill.label)),
-            alternativeCanonicals: detected.map((skill) => skill.canonical),
+            tokenGroups: choice.map((skill) => requirementTokens(skill.label)),
+            alternativeCanonicals: choice.map((skill) => skill.canonical),
             evidence: line.slice(0, 240),
           });
         }
-      } else {
+      }
+      {
+        // Every skill outside the choice is a requirement of its own.
         for (const skill of detected) {
+          if (choice.includes(skill) && alternation) continue;
           knownLines.add(skill.label.toLowerCase());
           if (isFacetSkill(skill)) {
             facets.push(skill.label);
@@ -998,9 +1026,33 @@ export function extractRequirements(
         }
       }
 
+      /*
+       * A recognised skill plus words that add nothing is that skill.
+       *
+       * "Deep production experience with Kubernetes and containerised
+       * workloads" named Containers, and "containerised workloads" then went on
+       * to become a second row because it is not the skill's name verbatim —
+       * the same requirement, asked twice, failed twice. Only filler is
+       * absorbed: "mentoring junior engineers" says more than Mentorship, and
+       * keeps its own row so the mentoring concept can read it.
+       */
+      const claimedBySkill = (phrase: string) => {
+        const hits = [...detectSkills(phrase).values()].filter(({ skill }) =>
+          detected.some((known) => known.canonical === skill.canonical),
+        );
+        if (!hits.length) return false;
+        const named = new Set(hits.flatMap(({ skill }) => [skill.label, ...skill.aliases].flatMap(requirementTokens)));
+        return requirementTokens(phrase).every((token) => named.has(token) || SKILL_FILLER.has(token));
+      };
+
       for (const group of groups) {
         // Don't list a phrase the taxonomy already claimed under its own name.
-        const unclaimed = group.filter((phrase) => !knownLines.has(phrase.toLowerCase()));
+        // "…and comfort reading code in the other" qualifies the choice; it
+        // names nothing a CV could show on its own.
+        const refersBack = (phrase: string) => alternation && /\bthe (?:other|latter|former)\b/i.test(phrase);
+        const unclaimed = group.filter(
+          (phrase) => !knownLines.has(phrase.toLowerCase()) && !claimedBySkill(phrase) && !refersBack(phrase),
+        );
         if (!unclaimed.length) continue;
 
         // Elaboration phrases are recorded on the head and go no further.

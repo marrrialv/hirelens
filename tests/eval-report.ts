@@ -229,8 +229,9 @@ function checkAnalysis(
  */
 function checkNamed(results: Map<string, AnalysisResult>) {
   const get = (cv: string, listing: string) => results.get(`${cv}|${listing}`)!;
+  // A row offering a choice ("Java or Kotlin") is the row for each option.
   const rowOf = (r: AnalysisResult, skill: string) =>
-    r.skillRows.find((row) => row.skill.toLowerCase() === skill.toLowerCase());
+    r.skillRows.find((row) => row.skill.toLowerCase().split(" or ").includes(skill.toLowerCase()));
 
   /* A senior whose bullets name the stack verbatim is not "adjacent". */
   {
@@ -240,6 +241,10 @@ function checkNamed(results: Map<string, AnalysisResult>) {
       const row = rowOf(r, skill);
       if (!row) fail("senior-not-adjacent", where, `no row for ${skill}`);
       else if (row.match !== "strong") fail("senior-not-adjacent", where, `${skill} is "${row.match}", expected strong`);
+    }
+    /* "Strong Java or Kotlin, and comfort reading and writing Go" offers a choice. */
+    if (r.skillRows.some((row) => row.skill === "Kotlin")) {
+      fail("choice-kept", where, "Kotlin is its own row: a choice of Java or Kotlin was read as both");
     }
     const aws = rowOf(r, "AWS");
     if (!aws?.facets?.length) fail("facets", where, "AWS row carries no facets (EKS, IAM, VPC networking…)");

@@ -186,8 +186,15 @@ function newId(prefix: string): string {
  *    share six letters and no meaning (internal/international) no longer
  *    match; and a two-word requirement must sit together on one line.
  *    Scores move in both directions.
+ * 28: a tool and the kind of work it does are no longer the same skill.
+ *    "Data pipelines" and "ETL" were aliases of Airflow, "data warehouse"
+ *    and BigQuery of Snowflake, Kinesis of Kafka — so a listing asking for
+ *    data pipelines read as asking for Airflow, and ETL work was credited as
+ *    Airflow. Generic terms are their own rows now; a tool still proves the
+ *    work it does (Airflow shows data pipelines); rival products are similar,
+ *    not the same. Scores move where listings or CVs named these.
  */
-export const SCHEMA_VERSION = 27;
+export const SCHEMA_VERSION = 28;
 
 /* ----------------------------------------------------- Backend selection --- */
 

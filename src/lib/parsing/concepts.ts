@@ -197,6 +197,17 @@ export const CONCEPTS: Concept[] = [
 
   /* ------------------------------------------------- data & tools */
   {
+    /*
+     * "Owned the on-call rotation for four services" did not show "owning an
+     * on-call rotation for a system with real users": the requirement's other
+     * words were not on the line. The rota is the thing asked for.
+     */
+    key: "on-call",
+    label: "On-call",
+    names: ["on call rotation", "on call rota", "on call duty", "on call duties", "on call responsibilities", "on call schedule", "being on call", "join the on call", "participate in on call"],
+    shownBy: ["on call", "pagerduty", "pager duty"],
+  },
+  {
     key: "ab-testing",
     label: "A/B testing",
     names: ["a b testing", "ab testing", "split testing", "multivariate testing", "experimentation"],

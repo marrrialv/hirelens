@@ -16,6 +16,7 @@ import type { Application } from "@/lib/types";
 import { consume, retryMessage } from "@/lib/auth/rate-limit";
 import { reportError } from "@/lib/observability";
 import { cvLibraryOf } from "@/lib/cv-library";
+import { readCv } from "@/lib/parsing/read-cv";
 
 export const runtime = "nodejs";
 // Company research and model calls can take a while; give the route room.
@@ -54,7 +55,9 @@ export async function POST(request: Request) {
    * evidence drawn from roles and skills; with neither, there is no analysis to
    * degrade gracefully into.
    */
-  const { roles, skills } = user.cv.parsed;
+  // Read as today's parser reads it, like Career DNA and the inbox scores.
+  const cv = readCv(user.cv);
+  const { roles, skills } = cv;
   if (!roles.length && !skills.length) {
     return fail(
       "We can't read anything from your saved CV.",
@@ -197,7 +200,6 @@ export async function POST(request: Request) {
    * checklist frozen at the step that failed, which tells the candidate more
    * than a bare 500 ever did.
    */
-  const cv = user.cv.parsed;
   const userId = user.id;
   /* Which library CV this check reads, so My CVs can count it against that CV. */
   const cvId = cvLibraryOf(user).mainId ?? undefined;

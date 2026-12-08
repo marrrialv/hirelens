@@ -7,6 +7,7 @@ import type {
   SkillMatchRow,
 } from "@/lib/types";
 import { isCredential } from "@/lib/scoring/weights";
+import { heldSkill } from "@/lib/scoring/engine";
 
 /**
  * Interview question generation.
@@ -48,7 +49,7 @@ function fragment(value: string, max = 130): string {
 }
 
 function strongestEvidenceFor(canonical: string, cv: ParsedCv): string | null {
-  const skill = cv.skills.find((entry) => entry.canonical === canonical);
+  const skill = heldSkill(cv, canonical);
   if (!skill) return null;
   const proof = skill.evidence.find((line) => /\d/.test(line)) ?? skill.evidence[0];
   return proof ? truncate(proof, 200) : null;

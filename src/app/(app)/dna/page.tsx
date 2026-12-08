@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth/session";
 import { listAnalyses } from "@/lib/db/store";
 import { careerDnaFrom, type Capability, type DemandRow } from "@/lib/career-dna";
 import { simulateGaps, type GapImpact } from "@/lib/gap-simulator";
-import { parseCv } from "@/lib/parsing/cv-parser";
+import { readCv } from "@/lib/parsing/read-cv";
 import { PageHeader } from "@/components/ui/primitives";
 import { AppCard } from "@/components/ui/app-card";
 import type { Seniority } from "@/lib/types";
@@ -38,19 +38,8 @@ const GAPS_FIRST = 4;
  */
 export default async function CareerDnaPage() {
   const user = await requireUser();
-  /*
-   * Read the CV again rather than trusting the parse stored at upload: that
-   * one is frozen, so a parser improvement would never reach anyone who
-   * uploaded before it. The analysis rebuild does the same.
-   */
-  let cv = user.cv?.parsed ?? null;
-  if (user.cv) {
-    try {
-      cv = parseCv(user.cv.text, user.cv.fileName);
-    } catch {
-      // The stored parse is still a true reading, only an older one.
-    }
-  }
+  // The CV as today's parser reads it — the same reading every X-Ray uses.
+  const cv = user.cv ? readCv(user.cv) : null;
 
   if (!cv) {
     return (

@@ -749,6 +749,63 @@ export const BENCHMARK: BenchCase[] = [
     expect: "shown",
     why: "The licence is held.",
   },
+
+  /* ---------------------------------------- a tool and the kind of work */
+  {
+    key: "data-pipelines-by-tool",
+    field: "data",
+    kind: "paraphrase",
+    requirement: "Experience building data pipelines",
+    cv: cv("Data Engineer", "Northwind", "Jan 2021 to Present", [
+      "Ran 40 Airflow DAGs feeding the finance reporting warehouse every night.",
+    ]),
+    expect: "shown",
+    why: "Running Airflow DAGs is building data pipelines.",
+  },
+  {
+    key: "airflow-from-generic-etl",
+    field: "data",
+    kind: "trap",
+    requirement: "Hands-on experience with Airflow",
+    cv: cv("Data Analyst", "Halcyon", "Mar 2020 to Present", [
+      "Built nightly ETL jobs that load 2M sales rows into the reporting database.",
+    ]),
+    expect: "absent",
+    why: "ETL work is close to Airflow, not Airflow — the listing named the tool.",
+  },
+  {
+    key: "bigquery-not-snowflake",
+    field: "data",
+    kind: "trap",
+    requirement: "Experience with BigQuery",
+    cv: cv("Analytics Engineer", "Brightline", "Jun 2019 to Present", [
+      "Modelled 3 years of sales data in Snowflake for the commercial team.",
+    ]),
+    expect: "absent",
+    why: "Snowflake is a rival warehouse, not BigQuery.",
+  },
+  {
+    key: "containers-by-kubernetes",
+    field: "software",
+    kind: "paraphrase",
+    requirement: "Experience running containers in production",
+    cv: cv("Platform Engineer", "Carter", "2020 to Present", [
+      "Ran 120 services on Kubernetes across three regions with 99.95% uptime.",
+    ]),
+    expect: "shown",
+    why: "Running services on Kubernetes is running containers.",
+  },
+  {
+    key: "sw-on-call-paraphrase",
+    field: "software",
+    kind: "paraphrase",
+    requirement: "Experience owning an on-call rotation for a system with real users",
+    cv: cv("Backend Engineer", "Meridian", "2019 to Present", [
+      "Owned the on-call rotation for four services, cutting mean time to recovery from 47 to 12 minutes.",
+    ]),
+    expect: "shown",
+    why: "Owning the on-call rotation is the thing asked; the rest of the sentence describes the system.",
+  },
 ];
 
 /**
@@ -1127,9 +1184,9 @@ export const HOLDOUT: BenchCase[] = [
  */
 export const BENCHMARK_FLOOR = {
   /** Share of all cases judged as the label (or an allowed alternative). */
-  accuracy: 56 / 56,
+  accuracy: 61 / 61,
   /** Of the cases where a role shows it, the share the X-Ray found. */
-  shownRecall: 32 / 33,
+  shownRecall: 35 / 36,
   /*
    * The same two, on the held-out set (2026-12-08). Recall here is low on
    * purpose-written paraphrases — "ran a £250k events budget" for "managing a

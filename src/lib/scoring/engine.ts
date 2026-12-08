@@ -820,6 +820,24 @@ function classifyMatch(requirement: JobRequirement, cv: ParsedCv): MatchResult {
   };
 }
 
+/**
+ * What the CV shows of a skill: the skill itself, plus every tool on the CV
+ * that is a kind of it (`implies` in the taxonomy) — Airflow shows data
+ * pipelines, Kubernetes shows containers. Never the other way: a generic
+ * "built ETL jobs" is adjacent to Airflow, and is judged as adjacent.
+ */
+export function heldSkill(cv: ParsedCv, canonical: string): ParsedCv["skills"][number] | null {
+  const direct = cv.skills.find((skill) => skill.canonical === canonical);
+  const kinds = cv.skills.filter((skill) => getSkill(skill.canonical)?.implies?.includes(canonical));
+  if (!kinds.length) return direct ?? null;
+  const base = direct ?? kinds[0];
+  return {
+    ...base,
+    years: Math.max(direct?.years ?? 0, ...kinds.map((skill) => skill.years ?? 0)) || null,
+    evidence: [...new Set([...(direct?.evidence ?? []), ...kinds.flatMap((skill) => skill.evidence)])],
+  };
+}
+
 function classifyMatchBase(requirement: JobRequirement, cv: ParsedCv): MatchResult {
   // A credential is answered by the education section or not at all — never by
   // wording that happens to overlap with a role bullet.
@@ -844,9 +862,9 @@ function classifyMatchBase(requirement: JobRequirement, cv: ParsedCv): MatchResu
       ? requirement.alternativeCanonicals
       : [requirement.canonical];
 
-  const evidenced = alternatives.find((key) => cv.skills.some((skill) => skill.canonical === key));
+  const evidenced = alternatives.find((key) => heldSkill(cv, key));
   const canonical = evidenced ?? requirement.canonical;
-  const direct = cv.skills.find((skill) => skill.canonical === canonical);
+  const direct = heldSkill(cv, canonical);
 
   if (direct) {
     const proofLines = direct.evidence.filter((line) => !looksLikeSkillsList(line));

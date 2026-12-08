@@ -16,6 +16,19 @@ export interface SkillDefinition {
   /** Canonical keys that partially satisfy this one (adjacent experience). */
   adjacent?: string[];
   /**
+   * Broader skills this one is a kind of: a CV that shows Airflow shows data
+   * pipelines. One direction only — a listing that asks for Airflow is not
+   * answered by "built ETL jobs", which is adjacent to it, not it.
+   *
+   * This replaced aliases that were not synonyms. "Data pipelines" and "ETL"
+   * were aliases *of Airflow*, so a listing asking for data pipelines was
+   * shown as asking for Airflow, and a CV that built ETL jobs was credited
+   * with Airflow in its Career DNA. Rival products were folded the same way —
+   * BigQuery counted as Snowflake, Kinesis as Kafka. A row must carry the
+   * listing's own meaning, and a CV is credited only with what it shows.
+   */
+  implies?: string[];
+  /**
    * Phrases that veto a match on the same line — the term appears, but as part
    * of a longer phrase meaning something else entirely.
    *
@@ -61,9 +74,11 @@ export const SKILLS: SkillDefinition[] = [
   { canonical: "aws", label: "AWS", category: "cloud", aliases: ["amazon web services", "ec2", "s3", "lambda"] },
   { canonical: "gcp", label: "GCP", category: "cloud", aliases: ["google cloud", "google cloud platform"] },
   { canonical: "azure", label: "Azure", category: "cloud", aliases: ["microsoft azure"] },
-  { canonical: "kubernetes", label: "Kubernetes", category: "infrastructure", aliases: ["k8s", "eks", "gke"] },
-  { canonical: "docker", label: "Docker", category: "infrastructure", aliases: ["containers", "containerization"] },
-  { canonical: "terraform", label: "Terraform", category: "infrastructure", aliases: ["iac", "infrastructure as code"] },
+  { canonical: "kubernetes", label: "Kubernetes", category: "infrastructure", aliases: ["k8s", "eks", "gke"], implies: ["containers"] },
+  { canonical: "docker", label: "Docker", category: "infrastructure", aliases: [], adjacent: ["containers"], implies: ["containers"] },
+  { canonical: "containers", label: "Containers", category: "infrastructure", aliases: ["containerization", "containerisation", "containerised", "containerized"] },
+  { canonical: "terraform", label: "Terraform", category: "infrastructure", aliases: [], adjacent: ["iac"], implies: ["iac"] },
+  { canonical: "iac", label: "Infrastructure as code", category: "infrastructure", aliases: ["iac"] },
   { canonical: "ci-cd", label: "CI/CD", category: "infrastructure", aliases: ["continuous integration", "continuous delivery", "github actions", "jenkins", "circleci"] },
   { canonical: "linux", label: "Linux", category: "infrastructure", aliases: ["unix"] },
   { canonical: "observability", label: "Observability", category: "infrastructure", aliases: ["monitoring", "datadog", "prometheus", "grafana", "opentelemetry"] },
@@ -72,12 +87,22 @@ export const SKILLS: SkillDefinition[] = [
   { canonical: "sql", label: "SQL", category: "data", aliases: ["ansi sql"] },
   { canonical: "postgresql", label: "PostgreSQL", category: "data", aliases: ["postgres", "psql"], adjacent: ["sql"] },
   { canonical: "mysql", label: "MySQL", category: "data", aliases: [], adjacent: ["sql"] },
-  { canonical: "mongodb", label: "MongoDB", category: "data", aliases: ["mongo", "nosql"] },
-  { canonical: "redis", label: "Redis", category: "data", aliases: ["memcached", "caching layer"] },
-  { canonical: "kafka", label: "Kafka", category: "data", aliases: ["event streaming", "pub/sub", "kinesis"] },
+  { canonical: "mongodb", label: "MongoDB", category: "data", aliases: ["mongo"], adjacent: ["nosql"], implies: ["nosql"] },
+  { canonical: "nosql", label: "NoSQL databases", category: "data", aliases: ["nosql"] },
+  { canonical: "redis", label: "Redis", category: "data", aliases: [], adjacent: ["memcached", "caching"], implies: ["caching"] },
+  { canonical: "memcached", label: "Memcached", category: "data", aliases: [], adjacent: ["redis"], implies: ["caching"] },
+  { canonical: "caching", label: "Caching layer", category: "data", aliases: [] },
+  { canonical: "kafka", label: "Kafka", category: "data", aliases: ["apache kafka"], adjacent: ["kinesis", "event-streaming"], implies: ["event-streaming"] },
+  { canonical: "kinesis", label: "Kinesis", category: "data", aliases: ["amazon kinesis"], adjacent: ["kafka"], implies: ["event-streaming"] },
+  { canonical: "event-streaming", label: "Event streaming", category: "data", aliases: ["pub/sub"] },
   { canonical: "spark", label: "Spark", category: "data", aliases: ["apache spark", "pyspark"] },
-  { canonical: "airflow", label: "Airflow", category: "data", aliases: ["dagster", "data pipelines", "etl"] },
-  { canonical: "snowflake", label: "Snowflake", category: "data", aliases: ["bigquery", "redshift", "data warehouse"] },
+  { canonical: "airflow", label: "Airflow", category: "data", aliases: ["apache airflow"], adjacent: ["dagster", "data-pipelines"], implies: ["data-pipelines"] },
+  { canonical: "dagster", label: "Dagster", category: "data", aliases: [], adjacent: ["airflow"], implies: ["data-pipelines"] },
+  { canonical: "data-pipelines", label: "Data pipelines", category: "data", aliases: ["data pipeline", "etl", "elt"] },
+  { canonical: "snowflake", label: "Snowflake", category: "data", aliases: [], adjacent: ["bigquery", "redshift", "data-warehouse"], implies: ["data-warehouse"] },
+  { canonical: "bigquery", label: "BigQuery", category: "data", aliases: ["big query"], adjacent: ["snowflake", "redshift"], implies: ["data-warehouse"] },
+  { canonical: "redshift", label: "Redshift", category: "data", aliases: ["amazon redshift"], adjacent: ["snowflake", "bigquery"], implies: ["data-warehouse"] },
+  { canonical: "data-warehouse", label: "Data warehousing", category: "data", aliases: ["data warehouse", "data warehouses"] },
   { canonical: "ml", label: "Machine learning", category: "data", aliases: ["machine learning", "ml", "pytorch", "tensorflow", "scikit-learn"] },
 
   // Practices
@@ -101,7 +126,9 @@ export const SKILLS: SkillDefinition[] = [
 
   // Tooling
   { canonical: "git", label: "Git", category: "tooling", aliases: ["github", "gitlab", "version control"] },
-  { canonical: "jira", label: "Jira", category: "tooling", aliases: ["linear", "issue tracking"] },
+  // Not "Linear": as a bare word it read "linear regression" as Jira.
+  { canonical: "jira", label: "Jira", category: "tooling", aliases: [], adjacent: ["issue-tracking"], implies: ["issue-tracking"] },
+  { canonical: "issue-tracking", label: "Issue tracking", category: "tooling", aliases: [] },
 ];
 
 const LOOKUP = new Map<string, SkillDefinition>();
