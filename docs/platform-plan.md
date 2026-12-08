@@ -114,3 +114,29 @@ The held-out recall is the open problem: deterministic matching cannot know that
 - Not yet: specific ways to build each missing capability (a course, a project, a
   measurable bullet). Generic advice is worse than none; this wants per-capability
   guidance written and checked, or the AI layer.
+
+**Stage 4 (Opportunity Radar, first part) — done** (`src/lib/radar.ts`, `/inbox`,
+`npm run test:radar`).
+
+- Every waiting job is scored against the CV before anyone spends an analysis on it, and
+  the inbox is ranked by fit (or newest, by choice). The figure is the X-Ray's: the lead's
+  text goes through exactly what the analyse route does with it, and a test holds the two
+  equal. No model call, no allowance. Text the analyse route would refuse gets "No score",
+  not a number.
+- Each row says why, in the X-Ray's own words: "Your CV proves 2 of the 5 skills it
+  requires", and what is not in the CV.
+- Found while building it, and fixed in the X-Ray itself (schema 28): the taxonomy filed
+  generic terms under vendors ("data pipelines" was Airflow, "data warehouse" Snowflake,
+  BigQuery was Snowflake, "linear regression" was Jira); "Go or Python, and …" became two
+  required rows; "containerised workloads" was asked twice; an on-call rota in a role did
+  not show "owning an on-call rotation". Five benchmark cases pin these; the old code
+  fails three of them with two false proofs.
+- New X-Rays now score the CV as today's parser reads it (`readCv`), as Career DNA, the
+  simulator and the schema rebuild already did, so a "before" can never disagree with
+  the X-Ray it names.
+- Not yet: adjacent titles from Career DNA, and a weekly digest — the digest needs an
+  email provider, which is a decision for the founder.
+
+What word matching still cannot do, seen on real data: "improving developer experience
+measurably" against "cut average build time from 22 to 6 minutes". That is the
+meaning-based layer, and the open decision is its model and cost.
