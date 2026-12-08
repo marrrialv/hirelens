@@ -101,6 +101,12 @@ export async function GET() {
       process.env.HIRELENS_SELF_SERVE_PRO === "1" ||
       (!production && process.env.HIRELENS_SELF_SERVE_PRO !== "0"),
     modelConfigured: Boolean(process.env.ANTHROPIC_API_KEY),
+    // Without a mail provider, password reset cannot reach anyone: the page
+    // says so, but whoever runs the deployment should know before a user does.
+    emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM),
+    // Without it, connecting a calendar is refused rather than storing tokens
+    // in the clear.
+    tokenEncryptionConfigured: Boolean(process.env.TOKEN_ENCRYPTION_KEY?.trim()),
     // The address the app puts in emails and the sitemap. Fixed at build time,
     // so if this says localhost the fix is a rebuild with the variable set,
     // not a restart.

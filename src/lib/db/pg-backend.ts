@@ -64,6 +64,11 @@ function pool(): Pool {
     max: 5,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
+    // No query here should take seconds; one that does is stuck, and holding
+    // one of five connections until the function times out starves the rest.
+    // Client-side on purpose: `statement_timeout` is sent as a startup
+    // parameter, which transaction-mode poolers can refuse outright.
+    query_timeout: 15_000,
     // Hosted Postgres terminates TLS at a proxy with a certificate chain the
     // Node bundle does not carry. This is the documented configuration for
     // Supabase and Neon connection strings.
@@ -558,6 +563,8 @@ export const postgresBackend: StorageBackend = {
       await client.query("delete from jobs where user_id = $1", [userId]);
       await client.query("delete from job_leads where user_id = $1", [userId]);
       await client.query("delete from device_tokens where user_id = $1", [userId]);
+      await client.query("delete from calendar_events where user_id = $1", [userId]);
+      await client.query("delete from job_searches where user_id = $1", [userId]);
       await client.query("delete from connections where user_id = $1", [userId]);
       await client.query("delete from simulations where user_id = $1", [userId]);
       await client.query("delete from applications where user_id = $1", [userId]);
