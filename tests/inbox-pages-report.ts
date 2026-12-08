@@ -14,7 +14,8 @@
  * already has its own coverage. What is under test here is everything after it.
  */
 
-import { createHmac, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { issueSessionToken } from "../src/lib/auth/session-token";
 import { readFileSync } from "node:fs";
 import { strToU8, zipSync } from "fflate";
 
@@ -34,14 +35,11 @@ function serverEnv(key: string): string | undefined {
   return undefined;
 }
 
-/** The same scheme as `src/lib/auth/session.ts`. */
+/** Exactly the app's cookie (src/lib/auth/session-token.ts), for a user with no password. */
 function sessionCookie(userId: string): string {
   const secret =
     serverEnv("SESSION_SECRET") ?? "hirelens-development-secret-do-not-use-in-production";
-  const payload = `${userId}.${Date.now() + 60 * 60 * 1000}`;
-  const signature = createHmac("sha256", secret).update(payload).digest("base64url");
-  const token = `${Buffer.from(payload).toString("base64url")}.${signature}`;
-  return `hirelens_session=${token}`;
+  return `hirelens_session=${issueSessionToken({ id: userId, passwordHash: null }, secret, Date.now(), 3600)}`;
 }
 
 async function main() {

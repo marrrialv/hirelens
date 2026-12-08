@@ -12,6 +12,7 @@
 import { createHmac } from "node:crypto";
 import { consume, peek, reset, LIMITS, retryMessage } from "../src/lib/auth/rate-limit";
 import { createResetToken, verifyResetToken, userIdFromToken } from "../src/lib/auth/reset";
+import { issueSessionToken, readSessionToken, sessionMatches } from "../src/lib/auth/session-token";
 import { hashPassword } from "../src/lib/auth/password";
 import type { User } from "../src/lib/types";
 
@@ -73,6 +74,30 @@ check("analysis is refused beyond the cap", !(await consume("analyze", KEY)).ok)
 await reset("analyze", KEY);
 
 /* --------------------------------------------------------- reset token --- */
+
+/* ------------------------------------------------------------ sessions --- */
+
+console.log("\nSESSIONS\n" + "=".repeat(70));
+{
+  const secret = "session-test-secret-0123456789abcdef0123";
+  const account = { id: "usr_session_subject", passwordHash: "scrypt$old" };
+  const token = issueSessionToken(account, secret);
+  const claims = readSessionToken(token, secret);
+  check("a fresh session reads back as its user", claims?.userId === account.id);
+  check("…and matches the account as it is", Boolean(claims && sessionMatches(claims, account, secret)));
+  check(
+    "a password change ends every session issued before it",
+    Boolean(claims) && !sessionMatches(claims!, { passwordHash: "scrypt$new" }, secret),
+  );
+  const [encoded, signature] = token.split(".");
+  const forged = `${Buffer.from(Buffer.from(encoded, "base64url").toString().replace(account.id, "usr_someone_else")).toString("base64url")}.${signature}`;
+  check("a session edited to another user is refused", readSessionToken(forged, secret) === null);
+  check("a session signed with another secret is refused", readSessionToken(token, "another-secret-0123456789abcdef01234") === null);
+  check("an expired session is refused", readSessionToken(issueSessionToken(account, secret, Date.now() - 2000, 1), secret) === null);
+  const legacyPayload = `${account.id}.${Date.now() + 60_000}`;
+  const legacy = `${Buffer.from(legacyPayload).toString("base64url")}.${createHmac("sha256", secret).update(legacyPayload).digest("base64url")}`;
+  check("a session from before the password stamp is refused", readSessionToken(legacy, secret) === null);
+}
 
 console.log("\nPASSWORD RESET TOKENS\n" + "=".repeat(70));
 

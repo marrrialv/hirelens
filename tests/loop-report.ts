@@ -18,7 +18,8 @@
  * deterministic scoring path — no model provider is required.
  */
 
-import { createHmac, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { issueSessionToken } from "../src/lib/auth/session-token";
 import { readFileSync } from "node:fs";
 
 const BASE = process.env.HIRELENS_TEST_ORIGIN ?? "http://localhost:3010";
@@ -38,12 +39,11 @@ function serverEnv(key: string): string | undefined {
   return undefined;
 }
 
+/** Exactly the app's cookie (src/lib/auth/session-token.ts), for a user with no password. */
 function sessionCookie(userId: string): string {
   const secret =
     serverEnv("SESSION_SECRET") ?? "hirelens-development-secret-do-not-use-in-production";
-  const payload = `${userId}.${Date.now() + 3_600_000}`;
-  const sig = createHmac("sha256", secret).update(payload).digest("base64url");
-  return `hirelens_session=${Buffer.from(payload).toString("base64url")}.${sig}`;
+  return `hirelens_session=${issueSessionToken({ id: userId, passwordHash: null }, secret, Date.now(), 3600)}`;
 }
 
 const LISTING = [

@@ -1,21 +1,21 @@
 import "server-only";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { PublicUser, User } from "@/lib/types";
 import { findUserById } from "@/lib/db/store";
+import { SESSION_MAX_AGE_SECONDS, issueSessionToken, readSessionToken, sessionMatches } from "./session-token";
 
 /**
  * Sessions.
  *
- * A signed, HTTP-only cookie carrying the user id and an expiry. The signature
- * is HMAC-SHA256 over the payload, verified in constant time. There is no
- * server-side session table to keep in sync, and nothing sensitive is stored in
- * the cookie itself.
+ * A signed, HTTP-only cookie carrying the user id, an expiry and a stamp of
+ * the password (see session-token.ts). The signature is HMAC-SHA256 over the
+ * payload, verified in constant time. There is no server-side session table to
+ * keep in sync, and nothing sensitive is stored in the cookie itself.
  */
 
 const COOKIE_NAME = "hirelens_session";
-const MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 /**
  * In development a stable fallback keeps sessions alive across restarts. In
@@ -33,39 +33,15 @@ function secret(): string {
   return "hirelens-development-secret-do-not-use-in-production";
 }
 
-function sign(payload: string): string {
-  return createHmac("sha256", secret()).update(payload).digest("base64url");
-}
-
-function serialise(userId: string): string {
-  const payload = `${userId}.${Date.now() + MAX_AGE_SECONDS * 1000}`;
-  return `${Buffer.from(payload).toString("base64url")}.${sign(payload)}`;
-}
-
-function deserialise(token: string): string | null {
-  const [encoded, signature] = token.split(".");
-  if (!encoded || !signature) return null;
-
-  const payload = Buffer.from(encoded, "base64url").toString("utf8");
-  const expected = sign(payload);
-
-  const a = Buffer.from(signature);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-
-  const [userId, expiresAt] = payload.split(".");
-  if (!userId || !expiresAt || Number(expiresAt) < Date.now()) return null;
-  return userId;
-}
-
-export async function createSession(userId: string): Promise<void> {
+/** Sign in as this account, as it is now (its current password hash). */
+export async function createSession(user: Pick<User, "id" | "passwordHash">): Promise<void> {
   const store = await cookies();
-  store.set(COOKIE_NAME, serialise(userId), {
+  store.set(COOKIE_NAME, issueSessionToken(user, secret()), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: MAX_AGE_SECONDS,
+    maxAge: SESSION_MAX_AGE_SECONDS,
   });
 }
 
@@ -80,10 +56,13 @@ export async function currentUser(): Promise<User | null> {
   const token = store.get(COOKIE_NAME)?.value;
   if (!token) return null;
 
-  const userId = deserialise(token);
-  if (!userId) return null;
+  const claims = readSessionToken(token, secret());
+  if (!claims) return null;
 
-  return findUserById(userId);
+  const user = await findUserById(claims.userId);
+  // A password change since this session was issued ends it.
+  if (!user || !sessionMatches(claims, user, secret())) return null;
+  return user;
 }
 
 /** For pages and routes that require a session. Redirects if absent. */

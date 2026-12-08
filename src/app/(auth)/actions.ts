@@ -81,7 +81,7 @@ export async function signUp(
   };
 
   await insertUser(user);
-  await createSession(user.id);
+  await createSession(user);
   redirect("/onboarding");
 }
 
@@ -155,7 +155,7 @@ export async function signIn(
    */
   await reset("signIn", `email:${parsed.data.email}`);
 
-  await createSession(user.id);
+  await createSession(user);
 
   const next = safeNext(formData.get("next"));
   redirect(next ?? (user.onboarded ? "/dashboard" : "/onboarding"));

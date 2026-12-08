@@ -137,11 +137,13 @@ export async function completePasswordReset(
    * keyed on the old hash, so this link — and any other outstanding one —
    * stops verifying the moment this succeeds.
    */
-  await updateUser(user.id, { passwordHash: await hashPassword(parsed.data.password) });
+  const updated = await updateUser(user.id, { passwordHash: await hashPassword(parsed.data.password) });
+  if (!updated) return { error: "That reset link is not valid. Request a new one." };
 
   // Any session established before the reset belonged to whoever held the old
-  // password. Start a fresh one for the person who just proved the mailbox.
+  // password. The new hash already ends every one of them, on every device
+  // (session-token.ts); start a fresh one for the person who proved the mailbox.
   await destroySession();
-  await createSession(user.id);
+  await createSession(updated);
   redirect(user.onboarded ? "/dashboard" : "/onboarding");
 }
