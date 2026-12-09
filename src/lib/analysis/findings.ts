@@ -1,5 +1,6 @@
 import { countOf } from "@/lib/utils";
 import { isCredential } from "@/lib/scoring/weights";
+import { involvementReading } from "@/lib/analysis/involvement";
 import type {
   AnalysisResult,
   EvidenceRef,
@@ -54,6 +55,8 @@ export interface Finding {
   /** Required by the listing, or merely preferred. */
   required: boolean;
   state: FindingState;
+  /** Whose work the CV line describes, when it is not the candidate's own finished work. */
+  involvement?: SkillMatchRow["involvement"];
   /** Modelled points recoverable. Zero where the model has no remedy. */
   points: number;
   /**
@@ -158,6 +161,7 @@ function refer(skill: string): { subject: string; object: string } {
  */
 function readingFor(state: FindingState, row: SkillMatchRow): string | null {
   const { subject, object } = refer(row.skill);
+  if (row.involvement) return involvementReading(row.involvement, object);
   switch (state) {
     case "missing":
       return row.importance === "required"
@@ -293,7 +297,10 @@ export function buildFindings(analysis: AnalysisResult): Finding[] {
      * side project — name it with specifics", which is not advice, it is a
      * template misfiring in public.
      */
-    const fix = isCredential(row.skill)
+    // Unfinished or expired: the engine's own advice says so; the generic
+    // "if you hold this" would not.
+    const unfinished = row.involvement === "in-progress" || row.involvement === "lapsed";
+    const fix = isCredential(row.skill) && !(unfinished && row.advice)
       ? row.importance === "required"
         ? "If you hold this, put it in your education section with the institution and year — a screener looks for it explicitly and will not infer it. If you do not, it cannot be written around: say so plainly and lead with the requirements you do meet."
         : "Listed as preferred rather than required. If you hold it, make it visible in your education section; if not, it is not worth delaying this application over."
@@ -322,6 +329,7 @@ export function buildFindings(analysis: AnalysisResult): Finding[] {
       title: row.skill,
       required: row.importance === "required",
       state,
+      ...(row.involvement ? { involvement: row.involvement } : {}),
       // Tenths survive to the finding; display rounds (see `formatPoints`).
       points: improvement?.delta ?? row.pointsAvailable ?? 0,
       cost: row.pointsLost ?? 0,

@@ -89,6 +89,7 @@ export function buildWorkspace({
       alsoCovers: f.alsoCovers,
       blockId: blockIdForQuote(blocks, f.cv?.quote),
       state: f.state,
+      ...(f.involvement ? { involvement: f.involvement } : {}),
     }));
 
   /* -------------------------------------------------------- Requirements */

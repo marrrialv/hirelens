@@ -1270,8 +1270,9 @@ function effortFor(strength: MatchStrength, label: string, involvement?: MatchRe
   if (strength === "strong") return null;
   // Saying which part was yours is a rewording.
   if (involvement === "contributed" || involvement === "team") return 10;
-  // Finishing or renewing a qualification is not a writing task.
-  if (involvement === "in-progress" || involvement === "lapsed") return null;
+  // Finishing a qualification, renewing one, or doing the work yourself is
+  // not a writing task.
+  if (involvement) return null;
   if (isCredential(label)) return strength === "missing" ? null : 5;
   switch (strength) {
     case "needs-evidence":
@@ -1319,10 +1320,10 @@ function adviceFor(
     if (strength === "strong" || strength === "partial") return null;
     const said = related[0];
     if (involvement === "in-progress" && said) {
-      return `Your CV says “${label}” is not finished yet: “${truncate(said.quote, 90)}”. Keep it there, with the date you expect to finish. A reader will not count it as held until then.`;
+      return `Keep “${label}” on your CV with the date you expect to finish. A reader will not count it as held until then. Your CV says: “${truncate(said.quote, 90)}”.`;
     }
     if (involvement === "lapsed" && said) {
-      return `Your CV says your “${label}” has expired: “${truncate(said.quote, 90)}”. If you have renewed it, put the new date on that line. If not, this job will need it renewed.`;
+      return `If you have renewed “${label}”, put the new date on that line. If not, this job will need it renewed. Your CV says: “${truncate(said.quote, 90)}”.`;
     }
     /*
      * The credential is named, not called "this".
@@ -1348,17 +1349,17 @@ function adviceFor(
     const where = line ? ` “${truncate(line.quote, 90)}” (${line.locator})` : "";
     switch (involvement) {
       case "contributed":
-        return `For “${label}”, your CV says you helped:${where}. A reader cannot tell which part was yours. If you did the work yourself, say what you did and how big it was. If your part was smaller, keep the wording as it is.`;
+        return `Say what you did yourself for “${label}”, and how big it was. Your CV only says you helped:${where}. If your part was smaller, keep the wording as it is.`;
       case "team":
-        return `For “${label}”, your CV says your team did the work:${where}. A reader cannot tell which part was yours. Say what you did yourself, and how big it was.`;
+        return `Say what you did yourself for “${label}”, and how big it was. Your CV only says your team did it:${where}.`;
       case "exposure":
-        return `For “${label}”, your CV shows you saw or studied it, not that you did it:${where}. If you have done it yourself, say where and what for. If not, say in your cover letter that you are learning it.`;
+        return `If you have done “${label}” yourself, say where and what for. Your CV only shows you saw or studied it:${where}. If you have not, say in your cover letter that you are learning it.`;
       case "in-progress":
-        return `For “${label}”, your CV says it is not finished yet:${where}. Keep it, with the date you expect to finish. A reader will not count it until then.`;
+        return `Keep “${label}” on your CV with the date you expect to finish. A reader will not count it until then. Your CV says:${where}.`;
       case "lapsed":
-        return `For “${label}”, your CV says it has expired:${where}. If you have renewed it, put the new date on that line.`;
+        return `If you have renewed “${label}”, put the new date on that line. Your CV says it has expired:${where}.`;
       case "others":
-        return `For “${label}”, your CV says someone else did the work:${where}. If you did part of it yourself, say which part, in your own words. If you did not, say so plainly in your cover letter.`;
+        return `If you did part of “${label}” yourself, say which part, in your own words. Your CV says someone else did it:${where}. If you did not, say so plainly in your cover letter.`;
     }
   }
 
@@ -1479,14 +1480,22 @@ function scoreSkills(job: ParsedJob, cv: ParsedCv, { assume, classified }: Scori
     // What this one row could still contribute to the *overall* score if its
     // evidence reached the honest ceiling for its match type.
     const creditNow = MATCH_CREDIT[strength];
-    const creditPotential =
-      MATCH_CREDIT[
-        strength === "needs-evidence" || strength === "partial"
-          ? "strong"
-          : strength === "weak"
-            ? "partial"
-            : strength
-      ];
+    /*
+     * Seen, studied, unfinished, expired, or someone else's: no wording earns
+     * these, exactly as for a missing requirement. Only saying what your own
+     * part was — for help and team work — is a rewrite.
+     */
+    const notYours =
+      involvement === "exposure" || involvement === "in-progress" || involvement === "lapsed" || involvement === "others";
+    const creditPotential = notYours
+      ? creditNow
+      : MATCH_CREDIT[
+          strength === "needs-evidence" || strength === "partial"
+            ? "strong"
+            : strength === "weak"
+              ? "partial"
+              : strength
+        ];
     /*
      * To a tenth of a point, not a whole one.
      *
@@ -1529,9 +1538,10 @@ function scoreSkills(job: ParsedJob, cv: ParsedCv, { assume, classified }: Scori
       candidateEvidence: proof,
       relatedEvidence: related,
       assessment: assessment ?? ASSESSMENT[strength],
+      ...(involvement ? { involvement } : {}),
       gap: gapFor(strength, requirement.label, involvement),
       strengthNow: STRENGTH_NOW[strength],
-      strengthPotential: STRENGTH_POTENTIAL[strength],
+      strengthPotential: notYours ? STRENGTH_NOW[strength] : STRENGTH_POTENTIAL[strength],
       pointsAvailable: Math.max(0, pointsAvailable),
       pointsLost: Math.max(0, pointsLost),
       effortMinutes: effortFor(strength, requirement.label, involvement),
@@ -2122,7 +2132,7 @@ function buildStrengths(
 function buildGaps(dimensions: DimensionScore[], rows: SkillMatchRow[]): string[] {
   const out: string[] = [];
   const missingRequired = rows.filter(
-    (row) => row.importance === "required" && row.match === "missing",
+    (row) => row.importance === "required" && row.match === "missing" && !row.involvement,
   );
   if (missingRequired.length) {
     const names = list(missingRequired.map((row) => row.skill));
@@ -2130,6 +2140,18 @@ function buildGaps(dimensions: DimensionScore[], rows: SkillMatchRow[]): string[
       missingRequired.length === 1
         ? `${names} is a stated requirement and is absent from your CV entirely.`
         : `${names} are stated requirements and are absent from your CV entirely.`,
+    );
+  }
+  // On the CV, but not finished or no longer valid: not "absent entirely".
+  const notYet = rows.filter(
+    (row) => row.importance === "required" && (row.involvement === "in-progress" || row.involvement === "lapsed"),
+  );
+  if (notYet.length) {
+    const names = list(notYet.map((row) => row.skill));
+    out.push(
+      notYet.length === 1
+        ? `${names} is on your CV, but not finished or no longer valid, so it does not count yet.`
+        : `${names} are on your CV, but not finished or no longer valid, so they do not count yet.`,
     );
   }
 
@@ -2248,9 +2270,13 @@ export function buildImprovements(
   const byKey = new Map(breakdown.dimensions.map((dimension) => [dimension.key, dimension]));
   const rows = breakdown.skillRows;
   const unproven = rows.filter((row) => row.match === "needs-evidence");
-  const partial = rows.filter((row) => row.match === "partial" && row.importance === "required");
+  // "Add a second example" is the wrong step for a line that says you only
+  // helped: the row's own advice asks for your part instead.
+  const partial = rows.filter((row) => row.match === "partial" && row.importance === "required" && !row.involvement);
+  // An unfinished or expired qualification is in the CV; "no evidence
+  // anywhere" would be untrue. Its row carries its own advice.
   const missingRequired = rows.filter(
-    (row) => row.importance === "required" && row.match === "missing",
+    (row) => row.importance === "required" && row.match === "missing" && !row.involvement,
   );
 
   /* --- The specific lines each recommendation will point at --- */

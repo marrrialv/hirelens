@@ -27,6 +27,7 @@ import { ScoreComposition } from "@/components/analysis/score-composition";
 import { ImproveEditor } from "@/components/analysis-workspace/improve-editor";
 import type { CompanyLogo } from "@/lib/company-logo";
 import type { Lens } from "@/lib/lens";
+import { INVOLVEMENT_LINE, type RowInvolvement } from "@/lib/analysis/involvement";
 import { MATCH_LABEL, STAGE_LABEL, type DimensionScore, type MatchStrength, type Stage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { TextReveal } from "@/components/motion/text-reveal";
@@ -64,6 +65,8 @@ export interface Priority {
   alsoCovers: string[];
   blockId: number | null;
   state: "missing" | "weak" | "claimed" | "partial";
+  /** Whose work the CV line describes, when it is not the candidate's own finished work. */
+  involvement?: RowInvolvement;
 }
 
 export interface RequirementItem {
@@ -510,7 +513,9 @@ function PriorityItem({
                   ) : null}
                 </Field>
                 <Field label="What is missing">
-                  <p className="text-caption leading-relaxed text-ink">{STATE_LINE[p.state]}</p>
+                  <p className="text-caption leading-relaxed text-ink">
+                    {p.involvement ? INVOLVEMENT_LINE[p.involvement] : STATE_LINE[p.state]}
+                  </p>
                   {p.reading ? <p className="mt-1.5 text-caption text-ink-muted">{p.reading}</p> : null}
                 </Field>
               </div>

@@ -5,6 +5,7 @@ import type {
   MatchStrength,
   SkillMatchRow,
 } from "@/lib/types";
+import { involvementReading } from "@/lib/analysis/involvement";
 
 /**
  * The diagnostic view-model.
@@ -221,6 +222,7 @@ function refer(skill: string): { subject: string; object: string } {
  */
 function mayReadAs(row: SkillMatchRow): string | null {
   const { subject, object } = refer(row.skill);
+  if (row.involvement) return involvementReading(row.involvement, object);
   switch (row.match) {
     case "missing":
       return row.importance === "required"

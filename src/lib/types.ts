@@ -388,6 +388,13 @@ export interface SkillMatchRow {
   relatedEvidence: EvidenceRef[];
   /** Plain verdict: "Partial match", "No evidence found in your CV". */
   assessment: string;
+  /**
+   * Whose work the CV line describes, when it is not plainly the
+   * candidate's own finished work: they helped, their team did it, they saw
+   * or studied it, it is not finished, it has expired, or someone else did
+   * it. Absent on rows read before schema 29.
+   */
+  involvement?: "contributed" | "team" | "exposure" | "in-progress" | "lapsed" | "others";
   /** What is specifically absent, when something is. */
   gap: string | null;
   /** 0–10 now, and after the recommended action — only if it is truthful. */
