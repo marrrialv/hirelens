@@ -198,7 +198,9 @@ function newId(prefix: string): string {
  *    only saw it ("shadowed", "a course in"), or names a qualification not
  *    finished or expired ("working towards", "expected 2027", "expired")
  *    is no longer proof. Help and team work ("helped", "part of the team
- *    that") is shown at most once. Scores move down where CVs said these.
+ *    that") is shown at most once. And a short skills line ("Go,
+ *    PostgreSQL, Docker") is a skills list, not proof from a role. Scores
+ *    move down where CVs said these.
  */
 export const SCHEMA_VERSION = 29;
 

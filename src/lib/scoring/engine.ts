@@ -46,10 +46,21 @@ export interface ScoreBreakdown {
   gaps: string[];
 }
 
-/** A skills-section line is a comma-heavy list — a claim, not proof. */
-function looksLikeSkillsList(line: string) {
+/**
+ * A skills-section line is a list — a claim, not proof.
+ *
+ * Recognised by its commas, and — since a short list has few — by where it
+ * came from: a line the parser read from the skills section is a list
+ * whatever its length. "Go, PostgreSQL, Docker" has two commas and was
+ * quoted as proof that a role showed PostgreSQL.
+ */
+function looksLikeSkillsList(line: string, cv?: ParsedCv) {
   const commas = (line.match(/[,•|]/g) ?? []).length;
-  return commas >= 3 && line.length < 400;
+  if (commas >= 3 && line.length < 400) return true;
+  if (!cv?.skillLines?.length) return false;
+  const flat = (value: string) => value.replace(/^\s*([•▪◦*\-–—]|\d+[.)])\s+/, "").replace(/\s+/g, " ").trim().toLowerCase();
+  const needle = flat(line);
+  return cv.skillLines.some((entry) => flat(entry) === needle);
 }
 
 /* ------------------------------------------------------------ Locators --- */
@@ -75,7 +86,7 @@ function locateInCv(cv: ParsedCv, line: string): string {
       return `Projects · ${project.name}`;
     }
   }
-  if (looksLikeSkillsList(needle)) return "Skills section";
+  if (looksLikeSkillsList(needle, cv)) return "Skills section";
   return "Your CV";
 }
 
@@ -1082,11 +1093,11 @@ function classifyMatchBase(requirement: JobRequirement, cv: ParsedCv): MatchResu
       .map((skill) => skill.canonical);
     const names = (text: string) => [canonical, ...kinds].some((key) => mentionsSkill(text, key));
     const graded = direct.evidence
-      .filter((line) => !looksLikeSkillsList(line))
+      .filter((line) => !looksLikeSkillsList(line, cv))
       .map((line) => ({ line, level: involvementIn(line, names) ?? ("own" as Involvement) }));
     const proofLines = graded.filter((entry) => entry.level === "own").map((entry) => entry.line);
     const sharedLines = graded.filter((entry) => isShared(entry.level));
-    const listLines = direct.evidence.filter(looksLikeSkillsList);
+    const listLines = direct.evidence.filter((line) => looksLikeSkillsList(line, cv));
     const proof = proofLines.map((line) => cvRef(cv, line));
 
     if (proofLines.length >= 2) {
@@ -1146,7 +1157,7 @@ function classifyMatchBase(requirement: JobRequirement, cv: ParsedCv): MatchResu
   });
   if (adjacentHit) {
     const bestLine =
-      adjacentHit.evidence.find((line) => !looksLikeSkillsList(line)) ??
+      adjacentHit.evidence.find((line) => !looksLikeSkillsList(line, cv)) ??
       adjacentHit.evidence[0];
     return {
       strength: "weak",

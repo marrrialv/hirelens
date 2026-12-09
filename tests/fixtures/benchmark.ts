@@ -97,6 +97,21 @@ export const BENCHMARK: BenchCase[] = [
     why: "Docker is in the skills list and in no role.",
   },
   {
+    key: "sw-postgres-short-skills-line",
+    field: "software",
+    kind: "listed",
+    requirement: "Experience with PostgreSQL",
+    cv: cv(
+      "Backend Developer",
+      "Corran",
+      "Feb 2021 to Present",
+      ["Built the invoicing service in Go, handling 40,000 invoices a month."],
+      "SKILLS\nGo, PostgreSQL, Docker",
+    ),
+    expect: "listed",
+    why: "A three-item skills line is still a skills list, not a role. Added 2026-12-09: it was read as proof because it has only two commas.",
+  },
+  {
     key: "sw-java-trap",
     field: "software",
     kind: "trap",
@@ -1184,7 +1199,7 @@ export const HOLDOUT: BenchCase[] = [
  */
 export const BENCHMARK_FLOOR = {
   /** Share of all cases judged as the label (or an allowed alternative). */
-  accuracy: 61 / 61,
+  accuracy: 62 / 62,
   /** Of the cases where a role shows it, the share the X-Ray found. */
   shownRecall: 35 / 36,
   /*
