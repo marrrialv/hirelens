@@ -168,6 +168,30 @@ function escapeRegex(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+const SKILL_PATTERNS = new Map<string, { patterns: RegExp[]; not: string[] }>();
+
+/**
+ * Does this text name the skill? The same test `detectSkills` makes, for one
+ * skill: the scorer asks it of a CV line with someone else's work taken out,
+ * to see whether the candidate's own part still names the skill.
+ */
+export function mentionsSkill(text: string, canonical: string): boolean {
+  let compiled = SKILL_PATTERNS.get(canonical);
+  if (!compiled) {
+    const skill = getSkill(canonical);
+    compiled = {
+      patterns: PHRASES.filter((entry) => entry.skill.canonical === skill?.canonical).map(
+        ({ phrase }) => new RegExp(`(^|[^a-z0-9+#.])${escapeRegex(phrase)}($|[^a-z0-9+#])`, "i"),
+      ),
+      not: skill?.not ?? [],
+    };
+    SKILL_PATTERNS.set(canonical, compiled);
+  }
+  const haystack = text.toLowerCase();
+  if (compiled.not.some((veto) => haystack.includes(veto))) return false;
+  return compiled.patterns.some((pattern) => pattern.test(haystack));
+}
+
 /**
  * Find every taxonomy skill mentioned in a block of text, with the line that
  * mentioned it. Matching is word-boundary aware so "go" does not match "going".

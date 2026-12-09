@@ -193,8 +193,14 @@ function newId(prefix: string): string {
  *    Airflow. Generic terms are their own rows now; a tool still proves the
  *    work it does (Airflow shows data pipelines); rival products are similar,
  *    not the same. Scores move where listings or CVs named these.
+ * 29: whose work a line describes, and whether it is finished. A line that
+ *    gives the work to someone else ("…the platform team, who migrated…"),
+ *    only saw it ("shadowed", "a course in"), or names a qualification not
+ *    finished or expired ("working towards", "expected 2027", "expired")
+ *    is no longer proof. Help and team work ("helped", "part of the team
+ *    that") is shown at most once. Scores move down where CVs said these.
  */
-export const SCHEMA_VERSION = 28;
+export const SCHEMA_VERSION = 29;
 
 /* ----------------------------------------------------- Backend selection --- */
 

@@ -22,10 +22,16 @@ import { engineVerdict, isCorrect, isFalseProof } from "./fixtures/benchmark-jud
 
 const VERBOSE = process.argv.includes("--verbose");
 
-/** Floors for the check set, set from its first measured run. */
+/**
+ * Floors for the check set, set from its first run with the rules
+ * (2026-12-09): 21 of 22, no false proofs. The one miss is not about
+ * attribution — "ACCA qualified, 2020" in a certifications list is read as
+ * named rather than held — and is left for a separate fix so this set stays
+ * untuned.
+ */
 export const ATTRIBUTION_FLOOR = {
-  checkAccuracy: 0,
-  checkFalseProofs: Infinity,
+  checkAccuracy: 21,
+  checkFalseProofs: 0,
 };
 
 interface Tally {

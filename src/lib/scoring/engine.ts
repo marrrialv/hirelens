@@ -15,10 +15,11 @@ import type {
   SkillMatchRow,
 } from "@/lib/types";
 import { SENIORITY_RANK } from "@/lib/types";
-import { getSkill } from "@/lib/parsing/taxonomy";
+import { getSkill, mentionsSkill } from "@/lib/parsing/taxonomy";
 import { abbreviationAlternatives, lemma, requirementTokens, stemToken } from "@/lib/parsing/requirements";
 import { conceptsIn, containsPhrase, lineShows, phraseTokens, type Concept } from "@/lib/parsing/concepts";
 import { clamp, seededRandom } from "@/lib/utils";
+import { INVOLVEMENT_ORDER, involvementIn, isShared, levelsIn, maskTo, type Involvement } from "./attribution";
 import {
   DIMENSIONS,
   IMPORTANCE_WEIGHT,
@@ -139,6 +140,63 @@ export interface MatchResult {
   related: EvidenceRef[];
   /** Replaces the plain verdict when the strength alone would mislead. */
   assessment?: string;
+  /**
+   * Whose work the evidence describes, when it is not plainly the
+   * candidate's own finished work (see ./attribution).
+   */
+  involvement?: Exclude<Involvement, "own">;
+}
+
+/**
+ * How a row reads when its line is not plainly the candidate's own finished
+ * work. `lead` opens the row's one-line summary, before the CV's own words.
+ */
+const INVOLVEMENT_TEXT: Record<Exclude<Involvement, "own">, { assessment: string; lead: string }> = {
+  contributed: { assessment: "You helped with it", lead: "You helped" },
+  team: { assessment: "Your team did it", lead: "Your team did it" },
+  exposure: { assessment: "Seen or studied, not done", lead: "Seen or studied, not done" },
+  "in-progress": { assessment: "Not finished yet", lead: "Not finished yet" },
+  lapsed: { assessment: "Expired", lead: "Expired" },
+  others: { assessment: "Someone else did it", lead: "Someone else did it" },
+};
+
+/** The most creditable of a set of levels. */
+function strongestLevel(levels: Involvement[]): Involvement {
+  return [...levels].sort((a, b) => INVOLVEMENT_ORDER.indexOf(a) - INVOLVEMENT_ORDER.indexOf(b))[0];
+}
+
+/**
+ * A row shown only through help or team work: shown, never more than once.
+ * The reader cannot tell which part was the candidate's.
+ */
+function sharedResult(level: Involvement, proof: EvidenceRef[]): MatchResult {
+  const kind = level === "team" ? "team" : "contributed";
+  return {
+    strength: "partial",
+    evidence: `${INVOLVEMENT_TEXT[kind].lead}: “${truncate(proof[0]?.quote ?? "", 100)}”`,
+    proof: proof.slice(0, 3),
+    related: [],
+    assessment: INVOLVEMENT_TEXT[kind].assessment,
+    involvement: kind,
+  };
+}
+
+/**
+ * A row whose only lines are someone else's work, exposure, or a
+ * qualification not finished or no longer valid. Never shown: the line is
+ * quoted as related, so the reader sees what was read and why it does not
+ * count.
+ */
+function notOwnResult(level: Involvement, line: EvidenceRef, strength: MatchStrength = "weak"): MatchResult {
+  const kind = (level === "own" ? "others" : level) as Exclude<Involvement, "own">;
+  return {
+    strength,
+    evidence: `${INVOLVEMENT_TEXT[kind].lead}: “${truncate(line.quote, 100)}”`,
+    proof: [],
+    related: [line],
+    assessment: INVOLVEMENT_TEXT[kind].assessment,
+    involvement: kind,
+  };
 }
 
 /**
@@ -164,6 +222,10 @@ interface SearchUnit {
   line: string;
   inRole: boolean;
   parts?: EvidenceRef[];
+  /** For a unit assembled from several lines: those lines, in the order that makes `line`. */
+  pieces?: string[];
+  /** An education entry: a date range still open means not finished. */
+  education?: boolean;
 }
 
 function roleHeadingRef(role: ParsedCv["roles"][number]): EvidenceRef {
@@ -200,6 +262,7 @@ function searchableLines(cv: ParsedCv): SearchUnit[] {
         line: `${role.title} ${role.company} ${role.bullets.join(" ")}`,
         inRole: true,
         parts: [heading, ...role.bullets.map((bullet) => cvRef(cv, bullet))],
+        pieces: [`${role.title} ${role.company}`, ...role.bullets],
       });
     }
   }
@@ -207,6 +270,7 @@ function searchableLines(cv: ParsedCv): SearchUnit[] {
     lines.push({
       line: `${project.name} ${project.description}`,
       inRole: true,
+      pieces: [project.name, project.description],
       parts: [
         { source: "cv", quote: project.name.trim(), locator: `Projects · ${project.name}` },
         { source: "cv", quote: project.description.trim(), locator: `Projects · ${project.name}` },
@@ -230,6 +294,9 @@ function searchableLines(cv: ParsedCv): SearchUnit[] {
     lines.push({
       line: `${entry.credential} ${entry.institution}`,
       inRole: false,
+      education: true,
+      // Read as written, dates included: "2024 – Present" is not finished.
+      ...(entry.line ? { pieces: [entry.line] } : {}),
       parts: [
         entry.line
           ? { source: "cv", quote: entry.line.trim(), locator: "Education" }
@@ -242,6 +309,39 @@ function searchableLines(cv: ParsedCv): SearchUnit[] {
   }
   if (cv.headline) lines.push({ line: cv.headline, inRole: false });
   return lines;
+}
+
+/**
+ * How directly a search unit shows something: the strongest reading of its
+ * lines under which `shows` still finds it (see ./attribution), or null.
+ *
+ * An assembled unit is read line by line, so a role cannot borrow the words
+ * of someone else's clause from one bullet to complete a match in another.
+ * An education entry is read with its dates: "2024 – Present" is a course
+ * not yet finished.
+ */
+function unitInvolvement(
+  unit: SearchUnit,
+  shows: (line: string, parts?: EvidenceRef[]) => boolean,
+): Involvement | null {
+  const options = { education: unit.education };
+  const pieces = unit.pieces ?? [unit.line];
+  const present = new Set<Involvement>(["own"]);
+  for (const piece of pieces) for (const level of levelsIn(piece, options)) present.add(level);
+  for (const part of unit.parts ?? []) for (const level of levelsIn(part.quote, options)) present.add(level);
+  if (present.size === 1) return shows(unit.line, unit.parts) ? "own" : null;
+  for (const level of INVOLVEMENT_ORDER) {
+    if (!present.has(level)) continue;
+    const line = pieces.map((piece) => maskTo(piece, level, options)).join(" ");
+    const parts = unit.parts?.map((part) => ({ ...part, quote: maskTo(part.quote, level, options) }));
+    if (shows(line, parts)) return level;
+  }
+  return null;
+}
+
+/** Named, if not shown: a skills line, summary or education entry that is not someone else's or unfinished. */
+function namedLevel(level: Involvement): boolean {
+  return INVOLVEMENT_ORDER.indexOf(level) <= INVOLVEMENT_ORDER.indexOf("exposure");
 }
 
 /**
@@ -394,23 +494,39 @@ const STRENGTH_ORDER: MatchStrength[] = ["missing", "weak", "needs-evidence", "p
 function classifyByConcepts(concepts: Concept[], cv: ParsedCv): MatchResult {
   const units = searchableLines(cv).filter((unit) => !unit.parts || unit.parts.length === 1);
 
-  const results = concepts.map((concept) => {
-    const hits = units.filter((unit) => lineShows(concept, unit.line));
-    const inRole = hits.filter((unit) => unit.inRole);
-    if (inRole.length) {
-      const proof = dedupeRefs(inRole.flatMap((unit) => unit.parts ?? [cvRef(cv, unit.line)])).slice(0, 3);
+  const results: MatchResult[] = concepts.map((concept) => {
+    const graded = units.flatMap((unit) => {
+      const level = unitInvolvement(unit, (line) => lineShows(concept, line));
+      return level ? [{ unit, level }] : [];
+    });
+    const refsOf = (hits: typeof graded) =>
+      dedupeRefs(hits.flatMap(({ unit }) => unit.parts ?? [cvRef(cv, unit.line)])).slice(0, 3);
+
+    const own = graded.filter((hit) => hit.unit.inRole && hit.level === "own");
+    if (own.length) {
+      const proof = refsOf(own);
       const substantive = proof.some((ref) => /\d/.test(ref.quote) && ref.quote.length > 60);
       const strength: MatchStrength = proof.length >= 2 || substantive ? "strong" : "partial";
-      return { strength, proof, related: [] as EvidenceRef[] };
+      return { strength, evidence: "", proof, related: [] };
     }
-    if (hits.length) {
+    const shared = graded.filter((hit) => hit.unit.inRole && isShared(hit.level));
+    if (shared.length) return sharedResult(strongestLevel(shared.map((hit) => hit.level)), refsOf(shared));
+
+    const named = graded.filter((hit) => !hit.unit.inRole && namedLevel(hit.level));
+    if (named.length) {
       return {
-        strength: "needs-evidence" as MatchStrength,
-        proof: [] as EvidenceRef[],
-        related: [hits[0].parts?.[0] ?? cvRef(cv, hits[0].line)],
+        strength: "needs-evidence",
+        evidence: "",
+        proof: [],
+        related: [named[0].unit.parts?.[0] ?? cvRef(cv, named[0].unit.line)],
       };
     }
-    return { strength: "missing" as MatchStrength, proof: [] as EvidenceRef[], related: [] as EvidenceRef[] };
+    if (graded.length) {
+      const level = strongestLevel(graded.map((hit) => hit.level));
+      const hit = graded.find((entry) => entry.level === level)!;
+      return notOwnResult(level, hit.unit.parts?.[0] ?? cvRef(cv, hit.unit.line));
+    }
+    return { strength: "missing", evidence: "", proof: [], related: [] };
   });
 
   const weakest = [...results].sort(
@@ -419,6 +535,9 @@ function classifyByConcepts(concepts: Concept[], cv: ParsedCv): MatchResult {
 
   if (weakest.strength === "strong" || weakest.strength === "partial") {
     const proof = dedupeRefs(results.flatMap((result) => result.proof)).slice(0, 3);
+    // Any concept shown only through help or team work makes the row that.
+    const shared = results.find((result) => result.involvement);
+    if (shared?.involvement) return sharedResult(shared.involvement, proof);
     return {
       strength: weakest.strength,
       evidence:
@@ -437,6 +556,7 @@ function classifyByConcepts(concepts: Concept[], cv: ParsedCv): MatchResult {
       related: weakest.related,
     };
   }
+  if (weakest.involvement) return weakest;
   return { strength: "missing", evidence: "Not in your CV", proof: [], related: [] };
 }
 
@@ -469,12 +589,17 @@ function classifyPhraseMatch(requirement: JobRequirement, cv: ParsedCv): MatchRe
     return { strength: "missing", evidence: "Not in your CV", proof: [], related: [] };
   }
 
-  const hits: SearchUnit[] = [];
+  const hits: (SearchUnit & { level: Involvement })[] = [];
   const partials: (SearchUnit & { covered: number })[] = [];
 
-  for (const entry of searchableLines(cv)) {
-    const lineTokens = tokenSet(entry.line);
-    const assembled = (entry.parts?.length ?? 0) > 1;
+  /*
+   * Does this line (and, for an assembled role, its parts) carry the
+   * requirement? Asked of the line as written, then — when it does — of the
+   * line with other people's work, exposure and unfinished things taken out,
+   * to see how much of it is the candidate's own.
+   */
+  const coverage = (line: string, unitParts: EvidenceRef[] | undefined, assembled: boolean) => {
+    const lineTokens = tokenSet(line);
     // Any one alternative satisfying the line satisfies the requirement.
     let best = 0;
     let matched = false;
@@ -504,15 +629,24 @@ function classifyPhraseMatch(requirement: JobRequirement, cv: ParsedCv): MatchRe
       const anchored = () =>
         assembled
           ? !compound &&
-            (entry.parts ?? []).some((part) => {
+            (unitParts ?? []).some((part) => {
               const partTokens = tokenSet(part.quote);
               return group.filter((token) => covers(partTokens, token)).length * 2 > group.length;
             })
-          : !compound || withinReach(entry.line, group);
+          : !compound || withinReach(line, group);
       if (covered === group.length && anchored()) matched = true;
       best = Math.max(best, covered / group.length);
     }
-    if (matched) hits.push(entry);
+    return { best, matched };
+  };
+
+  for (const entry of searchableLines(cv)) {
+    const assembled = (entry.parts?.length ?? 0) > 1;
+    const { best, matched } = coverage(entry.line, entry.parts, assembled);
+    if (matched) {
+      const level = unitInvolvement(entry, (line, parts) => coverage(line, parts, assembled).matched) ?? "own";
+      hits.push({ ...entry, level });
+    }
     // Wording more than half covered is worth surfacing as adjacent, never as
     // a match.
     else if (best > 0.5) partials.push({ ...entry, covered: best });
@@ -524,7 +658,7 @@ function classifyPhraseMatch(requirement: JobRequirement, cv: ParsedCv): MatchRe
    * whole-role unit is the fallback for requirements proved across lines.
    */
   const roleHits = hits
-    .filter((entry) => entry.inRole)
+    .filter((entry) => entry.inRole && entry.level === "own")
     .sort((a, b) => Number(Boolean(a.parts)) - Number(Boolean(b.parts)));
   if (roleHits.length) {
     const proof = dedupeRefs(roleHits.flatMap((entry) => cite(cv, entry, groups))).slice(0, 3);
@@ -549,13 +683,33 @@ function classifyPhraseMatch(requirement: JobRequirement, cv: ParsedCv): MatchRe
     };
   }
 
-  if (hits.length) {
+  /*
+   * Shown only through help or a team's work: shown, never more than once.
+   * Then named outside a role. Then lines that are someone else's work,
+   * exposure or unfinished, quoted so the reader sees why they do not count.
+   */
+  const shared = hits.filter((entry) => entry.inRole && isShared(entry.level));
+  if (shared.length) {
+    return sharedResult(
+      strongestLevel(shared.map((entry) => entry.level)),
+      dedupeRefs(shared.flatMap((entry) => cite(cv, entry, groups))).slice(0, 3),
+    );
+  }
+
+  const namedHits = hits.filter((entry) => !entry.inRole && namedLevel(entry.level));
+  if (namedHits.length) {
     return {
       strength: "needs-evidence",
       evidence: "Named in your CV, but not shown in any role",
       proof: [],
-      related: cite(cv, hits[0], groups).slice(0, 1),
+      related: cite(cv, namedHits[0], groups).slice(0, 1),
     };
+  }
+
+  if (hits.length) {
+    const level = strongestLevel(hits.map((entry) => entry.level));
+    const hit = hits.find((entry) => entry.level === level)!;
+    return notOwnResult(level, cite(cv, hit, groups)[0]);
   }
 
   if (partials.length) {
@@ -647,10 +801,22 @@ function classifyCredential(requirement: JobRequirement, cv: ParsedCv): MatchRes
   });
 
   if (wanted > 0) {
-    const held = entries
-      .map((entry) => ({ entry, level: degreeLevel(`${entry.credential} ${entry.field ?? ""}`) }))
-      .filter((candidate) => candidate.level > 0)
-      .sort((a, b) => b.level - a.level)[0];
+    /*
+     * A degree still being studied is not held: "MSc Data Science (expected
+     * 2027)" and "BSc Nursing, 2024 – Present" were both counted as a degree
+     * at that level.
+     */
+    const graded = entries
+      .map((entry) => ({
+        entry,
+        level: degreeLevel(`${entry.credential} ${entry.field ?? ""}`),
+        status:
+          involvementIn(entry.line ?? describe(entry), (text) => degreeLevel(text) > 0, { education: true }) ??
+          ("own" as Involvement),
+      }))
+      .filter((candidate) => candidate.level > 0);
+    const finished = graded.filter((candidate) => candidate.status === "own" || candidate.status === "exposure");
+    const held = [...finished].sort((a, b) => b.level - a.level)[0];
 
     if (held && held.level >= wanted) {
       return {
@@ -659,6 +825,17 @@ function classifyCredential(requirement: JobRequirement, cv: ParsedCv): MatchRes
         proof: [quoteOf(held.entry)],
         related: [],
       };
+    }
+
+    const unfinished = graded
+      .filter((candidate) => !finished.includes(candidate) && candidate.level >= wanted)
+      .sort((a, b) => b.level - a.level)[0];
+    if (unfinished) {
+      return notOwnResult(
+        unfinished.status === "lapsed" ? "lapsed" : "in-progress",
+        quoteOf(unfinished.entry),
+        "missing",
+      );
     }
 
     return {
@@ -724,10 +901,29 @@ function classifyCertificate(requirement: JobRequirement, cv: ParsedCv): MatchRe
   if (!names.length) return classifyPhraseMatch(requirement, cv);
 
   const lines = cvLines(cv);
+  const contains = (text: string) => {
+    const tokens = phraseTokens(text);
+    return names.some((name) => containsPhrase(tokens, name, 1));
+  };
   let below: { line: string; level: number } | null = null;
+  /*
+   * A line naming the credential that does not hold it: "working towards",
+   * "(expired 2023)", "Provisional … licence", "exam booked", or someone
+   * else's. The most nearly held is kept, to quote.
+   */
+  let notHeld: { line: string; status: Involvement } | null = null;
   for (const line of lines) {
-    const tokens = phraseTokens(line);
-    if (!names.some((name) => containsPhrase(tokens, name, 1))) continue;
+    if (!contains(line)) continue;
+    const status =
+      involvementIn(line, contains, { education: credentialLocator(cv, line) === "Education" }) ??
+      ("own" as Involvement);
+    if (status !== "own" && status !== "exposure") {
+      const kind: Involvement = status === "in-progress" || status === "lapsed" ? status : "others";
+      if (!notHeld || INVOLVEMENT_ORDER.indexOf(kind) < INVOLVEMENT_ORDER.indexOf(notHeld.status)) {
+        notHeld = { line, status: kind };
+      }
+      continue;
+    }
     const level = Number(line.match(LEVEL)?.[1] ?? 0);
     if (wantedLevel && level && level < wantedLevel) {
       below ??= { line, level };
@@ -748,6 +944,13 @@ function classifyCertificate(requirement: JobRequirement, cv: ParsedCv): MatchRe
       proof: [],
       related: [{ source: "cv", quote: below.line, locator: credentialLocator(cv, below.line) }],
     };
+  }
+  if (notHeld) {
+    return notOwnResult(
+      notHeld.status,
+      { source: "cv", quote: notHeld.line, locator: credentialLocator(cv, notHeld.line) },
+      "missing",
+    );
   }
   return { strength: "missing", evidence: "Not in your CV", proof: [], related: [] };
 }
@@ -867,7 +1070,22 @@ function classifyMatchBase(requirement: JobRequirement, cv: ParsedCv): MatchResu
   const direct = heldSkill(cv, canonical);
 
   if (direct) {
-    const proofLines = direct.evidence.filter((line) => !looksLikeSkillsList(line));
+    /*
+     * Each line is read for whose work it describes. "Helped the platform
+     * team migrate 14 services to Kubernetes" is shown, but only once;
+     * "…the platform team, who migrated our services to Kubernetes" is not
+     * shown at all. A line the skill test cannot find again is left as it
+     * was read.
+     */
+    const kinds = cv.skills
+      .filter((skill) => getSkill(skill.canonical)?.implies?.includes(canonical))
+      .map((skill) => skill.canonical);
+    const names = (text: string) => [canonical, ...kinds].some((key) => mentionsSkill(text, key));
+    const graded = direct.evidence
+      .filter((line) => !looksLikeSkillsList(line))
+      .map((line) => ({ line, level: involvementIn(line, names) ?? ("own" as Involvement) }));
+    const proofLines = graded.filter((entry) => entry.level === "own").map((entry) => entry.line);
+    const sharedLines = graded.filter((entry) => isShared(entry.level));
     const listLines = direct.evidence.filter(looksLikeSkillsList);
     const proof = proofLines.map((line) => cvRef(cv, line));
 
@@ -892,6 +1110,19 @@ function classifyMatchBase(requirement: JobRequirement, cv: ParsedCv): MatchResu
         proof,
         related: [],
       };
+    }
+
+    if (sharedLines.length) {
+      return sharedResult(
+        strongestLevel(sharedLines.map((entry) => entry.level)),
+        sharedLines.map((entry) => cvRef(cv, entry.line)),
+      );
+    }
+
+    const weaker = graded.filter((entry) => entry.level !== "own" && !isShared(entry.level));
+    if (!listLines.length && weaker.length) {
+      const level = strongestLevel(weaker.map((entry) => entry.level));
+      return notOwnResult(level, cvRef(cv, weaker.find((entry) => entry.level === level)!.line));
     }
 
     return {
@@ -949,7 +1180,20 @@ const ASSESSMENT: Record<MatchStrength, string> = {
   missing: "Not in your CV",
 };
 
-function gapFor(strength: MatchStrength, label: string): string | null {
+function gapFor(strength: MatchStrength, label: string, involvement?: MatchResult["involvement"]): string | null {
+  switch (involvement) {
+    case "contributed":
+    case "team":
+      return `What you did yourself for “${label}”, and how big it was.`;
+    case "exposure":
+      return `“${label}” done by you, in a job or a project.`;
+    case "in-progress":
+      return `“${label}”, finished.`;
+    case "lapsed":
+      return `“${label}”, renewed.`;
+    case "others":
+      return `“${label}” done by you, not by someone else.`;
+  }
   switch (strength) {
     case "strong":
       return null;
@@ -1011,8 +1255,12 @@ function contributionsFor(
  * `null` means there is nothing to do: the requirement is already evidenced, or
  * it is missing and no amount of editing changes that.
  */
-function effortFor(strength: MatchStrength, label: string): number | null {
+function effortFor(strength: MatchStrength, label: string, involvement?: MatchResult["involvement"]): number | null {
   if (strength === "strong") return null;
+  // Saying which part was yours is a rewording.
+  if (involvement === "contributed" || involvement === "team") return 10;
+  // Finishing or renewing a qualification is not a writing task.
+  if (involvement === "in-progress" || involvement === "lapsed") return null;
   if (isCredential(label)) return strength === "missing" ? null : 5;
   switch (strength) {
     case "needs-evidence":
@@ -1039,6 +1287,7 @@ function adviceFor(
   cv: ParsedCv,
   proof: EvidenceRef[],
   related: EvidenceRef[],
+  involvement?: MatchResult["involvement"],
 ): string | null {
   /*
    * A credential gets different advice, not differently-worded advice.
@@ -1057,6 +1306,13 @@ function adviceFor(
    */
   if (isCredential(label)) {
     if (strength === "strong" || strength === "partial") return null;
+    const said = related[0];
+    if (involvement === "in-progress" && said) {
+      return `Your CV says “${label}” is not finished yet: “${truncate(said.quote, 90)}”. Keep it there, with the date you expect to finish. A reader will not count it as held until then.`;
+    }
+    if (involvement === "lapsed" && said) {
+      return `Your CV says your “${label}” has expired: “${truncate(said.quote, 90)}”. If you have renewed it, put the new date on that line. If not, this job will need it renewed.`;
+    }
     /*
      * The credential is named, not called "this".
      *
@@ -1069,6 +1325,30 @@ function adviceFor(
     return importance === "required"
       ? `This job requires “${label}” and your CV does not show it. If you have it, add it to your education section with the place and the year. Whoever reads your CV looks for it directly and will not assume it. If you do not have it, no wording can hide that. Say so plainly, and lead with what you do have.`
       : `“${label}” is a nice-to-have here, not a requirement. If you have it, make sure it is easy to find in your education section. If you do not, it is not worth delaying this application over.`;
+  }
+
+  /*
+   * The line is there; whose work it describes is the problem. Advice that
+   * says "add a second example" or "you have done something close" would be
+   * wrong here — the honest step is to say what their own part was.
+   */
+  if (involvement && (strength === "partial" || strength === "weak")) {
+    const line = strength === "partial" ? proof[0] : related[0];
+    const where = line ? ` “${truncate(line.quote, 90)}” (${line.locator})` : "";
+    switch (involvement) {
+      case "contributed":
+        return `For “${label}”, your CV says you helped:${where}. A reader cannot tell which part was yours. If you did the work yourself, say what you did and how big it was. If your part was smaller, keep the wording as it is.`;
+      case "team":
+        return `For “${label}”, your CV says your team did the work:${where}. A reader cannot tell which part was yours. Say what you did yourself, and how big it was.`;
+      case "exposure":
+        return `For “${label}”, your CV shows you saw or studied it, not that you did it:${where}. If you have done it yourself, say where and what for. If not, say in your cover letter that you are learning it.`;
+      case "in-progress":
+        return `For “${label}”, your CV says it is not finished yet:${where}. Keep it, with the date you expect to finish. A reader will not count it until then.`;
+      case "lapsed":
+        return `For “${label}”, your CV says it has expired:${where}. If you have renewed it, put the new date on that line.`;
+      case "others":
+        return `For “${label}”, your CV says someone else did the work:${where}. If you did part of it yourself, say which part, in your own words. If you did not, say so plainly in your cover letter.`;
+    }
   }
 
   switch (strength) {
@@ -1173,8 +1453,15 @@ function scoreSkills(job: ParsedJob, cv: ParsedCv, { assume, classified }: Scori
      * figure it reports is the engine's, down to how experience relevance
      * moves with it. Never set outside a simulation.
      */
-    const { strength, evidence, proof, related, assessment } = assume?.(requirement)
-      ? { strength: "strong" as MatchStrength, evidence: "Taken as shown, for the simulation", proof: [], related: [], assessment: undefined }
+    const { strength, evidence, proof, related, assessment, involvement } = assume?.(requirement)
+      ? {
+          strength: "strong" as MatchStrength,
+          evidence: "Taken as shown, for the simulation",
+          proof: [],
+          related: [],
+          assessment: undefined,
+          involvement: undefined,
+        }
       : classifyOnce(requirement, cv, classified);
     const weight = IMPORTANCE_WEIGHT[requirement.importance];
 
@@ -1231,14 +1518,14 @@ function scoreSkills(job: ParsedJob, cv: ParsedCv, { assume, classified }: Scori
       candidateEvidence: proof,
       relatedEvidence: related,
       assessment: assessment ?? ASSESSMENT[strength],
-      gap: gapFor(strength, requirement.label),
+      gap: gapFor(strength, requirement.label, involvement),
       strengthNow: STRENGTH_NOW[strength],
       strengthPotential: STRENGTH_POTENTIAL[strength],
       pointsAvailable: Math.max(0, pointsAvailable),
       pointsLost: Math.max(0, pointsLost),
-      effortMinutes: effortFor(strength, requirement.label),
+      effortMinutes: effortFor(strength, requirement.label, involvement),
       contributions: contributionsFor(strength, requirement.importance, related),
-      advice: adviceFor(strength, requirement.label, requirement.importance, cv, proof, related),
+      advice: adviceFor(strength, requirement.label, requirement.importance, cv, proof, related, involvement),
     };
   });
 

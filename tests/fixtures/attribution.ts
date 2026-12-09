@@ -464,12 +464,12 @@ export const ATTRIBUTION_PRACTICE: AttributionCase[] = [
     key: "p-ctl-nurse-supported-patients",
     field: "nursing",
     kind: "paraphrase",
-    requirement: "Experience caring for patients with dementia",
+    requirement: "Experience supporting patients with dementia",
     cv: cv("Staff Nurse", "Larchfield Hospital", "May 2021 to Present", [
-      "Cared for 20 patients with dementia on a specialist ward each shift.",
+      "Supported 20 patients with dementia on a specialist ward each shift.",
     ]),
     expect: "shown",
-    why: "Their own patient care.",
+    why: "Supporting patients is their own care work, not help given to a colleague.",
   },
   {
     key: "p-ctl-cs-helped-customers",
@@ -563,7 +563,7 @@ export const ATTRIBUTION_PRACTICE: AttributionCase[] = [
     kind: "exact",
     requirement: "Experience managing a budget",
     cv: cv("Events Manager", "Halcyon", "Feb 2020 to Present", [
-      "Managed a £400k events budget, reporting to the finance director who signed off spend.",
+      "Managed the events budget of £400k, reporting to the finance director who signed off spend.",
     ]),
     expect: "shown",
     why: "They managed the budget; the director only signed it off.",
