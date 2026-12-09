@@ -36,20 +36,39 @@ the engine's held-out cases plus `heldout.ts`: run once per configuration.
 
 ## The engine's baseline on the test set (no AI)
 
-77 cases, measured 2026-12-08:
+77 cases, unchanged between the two runs (same content hash). Measured with
+`report.ts`'s definitions on each commit:
 
-- accuracy 66% (51/77)
-- **5 false proofs**: it says a role shows something it does not
-  - Kubernetes "worked closely with the platform team, who migrated our services to Kubernetes" — someone else did it
-  - machine learning in production, from a certificate and a Kaggle entry
-  - QTS, from "working towards QTS"
-  - hands-on SEO, from writing posts "from briefs supplied by the SEO agency"
-  - end-to-end recruitment, from scheduling interviews
-- missed proofs 20/44, paraphrase recall 3/27
+| | 2026-12-08 (`33cf9da`) | 2026-12-09 (`dca0055`) |
+|---|---|---|
+| accuracy | 66% (51/77) | 71% (55/77) |
+| false proofs | 5 | **1** |
+| missed proofs | 20/44 | 20/44 |
+| paraphrase recall | 3/27 | 3/27 |
 
-The hybrids H1 and H2 keep the engine's proofs, so they keep these five too.
-Only routing every row to the model (or a hybrid that also lets the model
-lower the engine's proofs) can remove them.
+The four that went are the attribution and completion fix (`87fe337`): the
+engine now reads whose work a line describes and whether a qualification is
+finished.
+
+- Kubernetes "worked closely with the platform team, who migrated our services to Kubernetes" — someone else did it. **Fixed.**
+- machine learning in production, from a certificate and a Kaggle entry. **Fixed.**
+- QTS, from "working towards QTS". **Fixed.**
+- hands-on SEO, from writing posts "from briefs supplied by the SEO agency". **Fixed.**
+- end-to-end recruitment, from "scheduled interviews for the hiring managers". **Still a false proof.**
+
+Honest caveat: the fix's categories were chosen after seeing these failures,
+so the gain here is not fully independent. The independent measure is
+`ATTRIBUTION_CHECK` in `tests/fixtures/attribution.ts`, written before the
+rules and never tuned on: 8/22 with 12 false proofs before, 21/22 with 0
+after.
+
+Nothing changed for recall: the 20 missed proofs are paraphrases and
+credentials the engine has no words for. That is the gap the model would have
+to close.
+
+The hybrids H1 and H2 keep the engine's proofs, so they keep its one false
+proof too. Only routing every row to the model (or a hybrid that also lets the
+model lower the engine's proofs) can remove it.
 
 ## Running it
 
