@@ -1,4 +1,5 @@
 import "server-only";
+import { encryptionConfigured } from "@/lib/crypto/secrets";
 import { siteOrigin } from "@/lib/site";
 
 /**
@@ -70,11 +71,16 @@ export interface GoogleConfig {
  * Null rather than throwing, because "Google is not configured on this
  * deployment" is a state the Settings page should render as a plain sentence —
  * not a crash on a page that also lists somebody's devices.
+ *
+ * The token encryption key is part of the setup. Without a valid one the
+ * refresh token cannot be stored, so offering the button would send someone
+ * through Google's consent screen only to fail on the way back.
  */
 export function googleConfig(): GoogleConfig | null {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) return null;
+  if (!encryptionConfigured()) return null;
 
   return {
     clientId,

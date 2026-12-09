@@ -30,7 +30,7 @@ export async function GET() {
     return NextResponse.json(
       {
         error: "Google Calendar is not configured on this deployment.",
-        hint: "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.",
+        hint: "Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and a valid TOKEN_ENCRYPTION_KEY.",
       },
       { status: 501 },
     );

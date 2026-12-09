@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { backendName } from "@/lib/db/store";
 import { siteOrigin } from "@/lib/site";
+import { encryptionConfigured } from "@/lib/crypto/secrets";
+import { googleConfig } from "@/lib/google/oauth";
 import { reportError } from "@/lib/observability";
 
 export const runtime = "nodejs";
@@ -106,7 +108,10 @@ export async function GET() {
     emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM),
     // Without it, connecting a calendar is refused rather than storing tokens
     // in the clear.
-    tokenEncryptionConfigured: Boolean(process.env.TOKEN_ENCRYPTION_KEY?.trim()),
+    // Set and well-formed: a short passphrase is "set" but fails on first use.
+    tokenEncryptionConfigured: Boolean(process.env.TOKEN_ENCRYPTION_KEY?.trim()) && encryptionConfigured(),
+    // Google keys and a usable encryption key, so the Connect button works.
+    calendarConfigured: Boolean(googleConfig()),
     // The address the app puts in emails and the sitemap. Fixed at build time,
     // so if this says localhost the fix is a rebuild with the variable set,
     // not a restart.

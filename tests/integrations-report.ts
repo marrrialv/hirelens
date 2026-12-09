@@ -43,7 +43,8 @@ import {
   updateLead,
   userForDeviceToken,
 } from "../src/lib/db/store";
-import { decryptSecret, encryptSecret, hashToken } from "../src/lib/crypto/secrets";
+import { decryptSecret, encryptSecret, encryptionConfigured, hashToken } from "../src/lib/crypto/secrets";
+import { googleConfig } from "../src/lib/google/oauth";
 import { redirectAllowed, deviceLabel } from "../src/lib/integrations/extension";
 import type { User } from "../src/lib/types";
 
@@ -363,6 +364,50 @@ async function main() {
   );
 
   await deleteAccount(otherUser);
+
+  /* ------------------------------------------------- calendar config --- */
+
+  console.log("\nCALENDAR IS ONLY OFFERED WITH A USABLE KEY\n" + "=".repeat(70));
+  {
+    const env = process.env as Record<string, string | undefined>;
+    const saved = {
+      NODE_ENV: env.NODE_ENV,
+      key: env.TOKEN_ENCRYPTION_KEY,
+      id: env.GOOGLE_CLIENT_ID,
+      secret: env.GOOGLE_CLIENT_SECRET,
+      site: env.NEXT_PUBLIC_SITE_URL,
+    };
+    env.NEXT_PUBLIC_SITE_URL = "https://hirelens.example";
+    env.GOOGLE_CLIENT_ID = "test-client-id.apps.googleusercontent.com";
+    env.GOOGLE_CLIENT_SECRET = "test-client-secret";
+    env.NODE_ENV = "production";
+
+    delete env.TOKEN_ENCRYPTION_KEY;
+    check("production, no key: calendar not offered", googleConfig() === null);
+    check("production, no key: no token can be written", !encryptionConfigured());
+
+    env.TOKEN_ENCRYPTION_KEY = "a-short-passphrase";
+    check("production, a passphrase instead of a key: calendar not offered", googleConfig() === null);
+
+    env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString("hex");
+    check("production, a 32-byte hex key: calendar offered", googleConfig() !== null);
+    env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+    check("production, a 32-byte base64 key: calendar offered", googleConfig() !== null);
+
+    delete env.GOOGLE_CLIENT_SECRET;
+    check("production, a key but no Google secret: calendar not offered", googleConfig() === null);
+
+    for (const [name, value] of [
+      ["NODE_ENV", saved.NODE_ENV],
+      ["TOKEN_ENCRYPTION_KEY", saved.key],
+      ["GOOGLE_CLIENT_ID", saved.id],
+      ["GOOGLE_CLIENT_SECRET", saved.secret],
+      ["NEXT_PUBLIC_SITE_URL", saved.site],
+    ] as const) {
+      if (value === undefined) delete env[name];
+      else env[name] = value;
+    }
+  }
 
   /* -------------------------------------------------------------- summary --- */
 
