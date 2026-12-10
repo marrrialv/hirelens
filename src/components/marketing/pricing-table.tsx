@@ -24,6 +24,10 @@ import { cn } from "@/lib/utils";
  * one figure to the next rather than swapping. "3 months free" is computed
  * from the two prices, not typed.
  *
+ * Between the two rows, a note that nobody is charged yet: the prices are
+ * real, the checkout is not built, and the plans are turned on by hand
+ * (settings/plan-actions.ts). It goes when payments arrive.
+ *
  * Every number is read from `PRICING_PLANS`, the same module the settings
  * screen and the checkout copy use, so this table cannot disagree with them.
  */
@@ -134,6 +138,12 @@ export function PricingTable({ ctaHref = "/signup" }: { ctaHref?: string }) {
             </article>
           );
         })}
+
+        {/* First on a phone, where the cards and lists are one long column. */}
+        <p className="order-first rounded-2xl bg-accent-soft px-5 py-3.5 text-balance text-center text-caption leading-relaxed text-ink md:order-none md:col-span-3">
+          <span className="font-semibold text-ink-strong">You can&rsquo;t pay online yet, and nothing here will charge you.</span>{" "}
+          Start free, then write to us from Settings and we turn on Plus or Pro by hand.
+        </p>
 
         {/* The feature panels, on the second row. */}
         {PRICING_PLANS.map((plan, index) => (

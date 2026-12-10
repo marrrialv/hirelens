@@ -5,12 +5,15 @@ import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/utils";
 import { FREE_ANALYSES_PER_MONTH, PLAN_LIMITS, PRICING_PLANS } from "@/lib/pricing";
 import { ACCEPTED_EXTENSIONS, MAX_UPLOAD_BYTES } from "@/lib/parsing/extract-text";
+import { isModelConfigured } from "@/lib/ai/provider";
 
 /**
  * The questions a first visit actually has, answered from the code.
  *
  * Figures (plan limits, file types, sizes) are read from the modules that
- * enforce them, so the answer here is the answer the product gives.
+ * enforce them, so the answer here is the answer the product gives. The same
+ * goes for AI: whether it writes anything is a setting of the deployment, so
+ * the two answers that depend on it read that setting instead of assuming it.
  *
  * An accordion of native <details>: the questions scan in one column on a
  * phone, open with a tap, and work without script.
@@ -18,6 +21,7 @@ import { ACCEPTED_EXTENSIONS, MAX_UPLOAD_BYTES } from "@/lib/parsing/extract-tex
 export function Faq() {
   const plus = PRICING_PLANS.find((plan) => plan.id === "plus")!;
   const pro = PRICING_PLANS.find((plan) => plan.id === "pro")!;
+  const ai = isModelConfigured();
   const items: { q: string; a: React.ReactNode }[] = [
     {
       q: "Does the score tell me if I will get the job?",
@@ -27,10 +31,15 @@ export function Faq() {
       q: "Where does the number come from?",
       a: "Seven parts: your skills, your experience, the work itself, your level, your industry, your education, and how your CV is written. Each part is scored by our own code, and each one shows you why. The big number is just those seven added up, and every analysis lets you check the maths.",
     },
-    {
-      q: "What does the AI actually do?",
-      a: "It only writes words. Three of them: the short summary, the suggested rewrites of your own lines, and the interview feedback. It never writes a number. If a rewrite adds a fact you did not write, we throw it away. Turn the AI off and everything still works, just in simpler language.",
-    },
+    ai
+      ? {
+          q: "What does the AI actually do?",
+          a: "It only writes words, in three places: the short summary, the suggested rewrites of your own lines, and the interview feedback. It never writes a number. If a rewrite adds a fact you did not write, we throw it away. Turn the AI off and everything still works, just in simpler language.",
+        }
+      : {
+          q: "Does it use AI?",
+          a: "Not at the moment. The score, the gaps, the suggested rewrites and the interview feedback all come from our own code, which follows fixed rules. That is why every point can show you the line it came from. If we turn AI on later, it will only write words. It will never set a number.",
+        },
     {
       q: "Does it work for jobs outside tech?",
       a: "Yes. When we do not already know a requirement by name, we match the job ad's own words against your CV's own words. That is how nursing registrations, teaching qualifications and trade certificates are read. We test it on nursing, teaching, construction, hospitality, legal and finance jobs on purpose.",
@@ -41,7 +50,7 @@ export function Faq() {
     },
     {
       q: "What if I only have a link?",
-      a: "Paste the link and we will open the page. Some job sites block us. If that happens, paste the text instead, or use our browser add-on, which sends the page straight from the tab you are reading.",
+      a: "Paste the link and we will open the page. Some job sites block us. If that happens, copy the text of the job ad and paste that instead. It works just as well.",
     },
     {
       q: "What is free, exactly?",
@@ -49,7 +58,9 @@ export function Faq() {
     },
     {
       q: "How long does it take?",
-      a: "Reading your CV and scoring it takes a few seconds, and the score appears straight away. The written parts — the summary, the rewrites and the interview questions — take about two minutes more.",
+      a: ai
+        ? "Reading your CV and scoring it takes a few seconds, and the score appears straight away. The written parts — the summary, the rewrites and the interview questions — take about two minutes more."
+        : "A few seconds. The score, the gaps, the suggested rewrites and the interview questions all arrive together.",
     },
     {
       q: "Will it email an employer or apply for me?",
