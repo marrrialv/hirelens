@@ -72,7 +72,7 @@ export const PRICING_PLANS: PricingPlan[] = [
   {
     id: "pro",
     name: "Pro",
-    tagline: "Practise interviews out loud and see the patterns across your whole search.",
+    tagline: "Practise interviews out loud, for as many jobs as you want to check.",
     monthly: 39,
     yearlyMonthly: 29,
     highlight: {
@@ -84,7 +84,6 @@ export const PRICING_PLANS: PricingPlan[] = [
       "Unlimited Application X-Rays",
       "Interview simulator: answer out loud, get scored feedback",
       "Personalised interview preparation",
-      "Patterns across every job you check",
     ],
     cta: "Upgrade to Pro",
     featured: true,
@@ -180,7 +179,7 @@ export const PLAN_COMPARISON: {
     rows: [
       { label: "Application tracker", free: true, plus: true, pro: true },
       { label: "CV optimisation per job", free: false, plus: true, pro: true },
-      { label: "Search-level insights", free: false, plus: false, pro: true },
+      { label: "Career DNA", free: true, plus: true, pro: true },
     ],
   },
 ];
