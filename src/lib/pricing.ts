@@ -42,6 +42,7 @@ export const PRICING_PLANS: PricingPlan[] = [
       "1 Application X-Ray a month",
       "Strong, partial and missing evidence for every requirement",
       "Your most important gaps, ranked, with what to change",
+      "Career DNA: what your whole career proves, and which gap to close first",
       "Company research with sources",
       "5 likely interview questions",
       "Application tracker",
