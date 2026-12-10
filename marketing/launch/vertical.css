@@ -1,0 +1,19 @@
+/* 1080×1920. Only what moves or grows from film.css. */
+html,body{width:1080px;height:1920px}
+#s1sky{background-image:url(art/sky-open-v.jpg)!important}
+#s1o2{background:radial-gradient(ellipse 80% 62% at 50% 40%,#E4EEFF 0,#F7DDEA 52%,#F4A983 100%)!important}
+#dwall{background-image:url(art/wallpaper-v.jpg)!important}
+#s9sky{background-image:url(art/sky-cards-v.jpg)!important}
+#mascot{left:540px}
+#bar{height:56px;font-size:24px;gap:30px}
+.panel{width:880px;height:640px}
+#pl{left:100px!important;top:196px;background:url(art/sky-open-v.jpg) 50% 100%/1200px!important}
+#pr{left:100px;top:862px}
+#s9m{transform-origin:540px 850px!important}
+#vl,#vl2{left:539px!important}
+.gcard{left:70px;width:880px;height:196px;border-radius:44px}
+.gcard .ic{left:36px;top:36px;width:124px;height:124px;border-radius:28px}
+.gcard h3{left:190px;top:46px;font-size:48px}
+.gcard p{left:190px;top:114px;font-size:32px;letter-spacing:-.025em}
+.gcard>i{left:460px!important}
+#s9m>.abs{z-index:0}

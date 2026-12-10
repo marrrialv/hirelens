@@ -15,3 +15,6 @@ next-env.d.ts
 
 .DS_Store
 Thumbs.db
+
+# Motion-clone working files (reanimate skill)
+.reanimate/

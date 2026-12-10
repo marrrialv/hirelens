@@ -1,0 +1,15 @@
+[
+ {"id": "01", "text": "Meet Hire-Lens!", "voice": "am_fenrir", "speed": 1.0, "lang": "en-us", "asr": "Meet Hire Lens."},
+ {"id": "02", "text": "Your CV, read against the job you want,", "voice": "am_fenrir", "speed": 1.25, "lang": "en-us", "asr": "Your CV, read against the job you want,"},
+ {"id": "03", "text": "so you know what's missing.", "voice": "am_fenrir", "speed": 1.0, "lang": "en-us", "asr": "so you know what's missing."},
+ {"id": "04", "text": "It reads the whole job, so you can check your fit, improve any line, and track every application.", "voice": "am_fenrir", "speed": 1.25, "lang": "en-us", "asr": "It reads the whole job, so you can check your fit, improve any line, and track every application."},
+ {"id": "05", "text": "And it shows you exactly what to do next.", "voice": "am_fenrir", "speed": 1.2, "lang": "en-us", "asr": "And it shows you exactly what to do next."},
+ {"id": "06", "text": "But Hire-Lens doesn't just give you a score.", "voice": "am_fenrir", "speed": 1.14, "lang": "en-us", "asr": "But Hire Lens doesn't just give you a score."},
+ {"id": "07", "text": "Give it a job, and it shows you what to change, line by line.", "voice": "am_fenrir", "speed": 1.22, "lang": "en-us", "asr": "Give it a job, and it shows you what to change, line by line."},
+ {"id": "08", "text": "Practise your interviews out loud, before the real one.", "voice": "am_fenrir", "speed": 1.25, "lang": "en-us", "asr": "Practice your interviews out loud, before the real one."},
+ {"id": "09", "text": "It checks every line, ranks every fix, and gives you feedback on every answer.", "voice": "am_fenrir", "speed": 1.14, "lang": "en-us", "asr": "It checks every line, ranks every fix, and gives you feedback on every answer."},
+ {"id": "10a", "text": "Your CV.", "voice": "am_fenrir", "speed": 1.1, "lang": "en-us", "asr": "Your CV."},
+ {"id": "10b", "text": "Your interview.", "voice": "am_fenrir", "speed": 1.1, "lang": "en-us", "asr": "Your interview."},
+ {"id": "10c", "text": "Your next step.", "voice": "am_fenrir", "speed": 1.1, "lang": "en-us", "asr": "Your next step."},
+ {"id": "11", "text": "Meet Hire-Lens!", "voice": "am_fenrir", "speed": 1.0, "lang": "en-us", "asr": "Meet Hire Lens."}
+]
