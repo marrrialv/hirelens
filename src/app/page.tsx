@@ -6,13 +6,14 @@ import { MarketingNav } from "@/components/marketing/nav";
 import { HeroPlayful } from "@/components/marketing/hero-playful";
 import { EmployerMarquee } from "@/components/marketing/employer-marquee";
 import { FixLine, MockInterview, XRayLive } from "@/components/marketing/showcase";
+import { CareerView } from "@/components/marketing/career-view";
 import { SceneTruths } from "@/components/marketing/scene-truths";
 import { Scene } from "@/components/motion/scene";
 import { InAction } from "@/components/marketing/in-action";
 import { PricingPlayful } from "@/components/marketing/pricing-playful";
 import { Faq } from "@/components/marketing/faq";
 import { Reveal, RevealLines } from "@/components/motion/reveal";
-import { landingDemo } from "@/lib/demo/landing";
+import { careerDemo, landingDemo } from "@/lib/demo/landing";
 
 /**
  * The landing page.
@@ -20,16 +21,17 @@ import { landingDemo } from "@/lib/demo/landing";
  * The hero says what HireLens is for, and three sentences told one at a time
  * as you scroll say why a CV goes unanswered. Everything under them shows the
  * product doing it, in the order a user meets it: the X-Ray reading a job against a
- * CV, a weak line rewritten, then a mock interview. Each demonstration
- * plays once, in seconds, as it comes into view, and replays the engine's own
- * output for the sample CV (src/lib/demo/landing.ts) rather than figures
- * written for the page. Then the app on a phone, the plans, questions, and
- * one last button.
+ * CV, a weak line rewritten, a mock interview, then what several jobs add up
+ * to: Career DNA and the gap simulator. Each demonstration plays once, in
+ * seconds, as it comes into view, and replays the engine's own output for the
+ * sample CV (src/lib/demo/landing.ts) rather than figures written for the
+ * page. Then the app on a laptop and a phone, the plans, questions, and one
+ * last button.
  *
  * It carries no reviews and no user counts, because there are none to carry.
  */
 export default async function LandingPage() {
-  const demo = await landingDemo();
+  const [demo, career] = await Promise.all([landingDemo(), careerDemo()]);
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-clip">
       <MarketingNav />
@@ -44,6 +46,7 @@ export default async function LandingPage() {
         <XRayLive demo={demo} />
         <FixLine demo={demo} />
         <MockInterview demo={demo} />
+        <CareerView demo={career} />
         <InAction />
         <PricingPlayful />
         <Faq />

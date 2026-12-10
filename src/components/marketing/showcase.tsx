@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
  * will animate resets it to the start, while it is still below the fold.
  */
 
-const EASE = [0.22, 1, 0.36, 1] as const;
+export const EASE = [0.22, 1, 0.36, 1] as const;
 
 /**
  * Step through a sequence while the section is on screen. Renders finished on
@@ -32,7 +32,7 @@ const EASE = [0.22, 1, 0.36, 1] as const;
  * view, and pauses when scrolled away. `stepMs` may vary by step, so a step
  * that types a line lasts as long as the typing.
  */
-function usePlayback(total: number, stepMs: number | ((step: number) => number), startMs = 350) {
+export function usePlayback(total: number, stepMs: number | ((step: number) => number), startMs = 350) {
   const ref = React.useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
   const client = useIsClient();
@@ -86,7 +86,7 @@ function useTypewriter(text: string, phase: "before" | "typing" | "after", cps =
 
 const phaseOf = (step: number, at: number) => (step < at ? "before" : step === at ? "typing" : "after");
 
-function SectionHead({ eyebrow, title, sub }: { eyebrow: string; title: React.ReactNode; sub: string }) {
+export function SectionHead({ eyebrow, title, sub }: { eyebrow: string; title: React.ReactNode; sub: string }) {
   return (
     <div className="mx-auto max-w-2xl text-center">
       <p className="eyebrow mb-3">{eyebrow}</p>

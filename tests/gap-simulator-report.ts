@@ -13,6 +13,7 @@ import { runAnalysis } from "../src/lib/analysis/run";
 import { scoreApplication, type MatchResult } from "../src/lib/scoring/engine";
 import { careerDnaFrom, demandKey } from "../src/lib/career-dna";
 import { simulateGaps } from "../src/lib/gap-simulator";
+import { careerDemo } from "../src/lib/demo/landing";
 import type { AnalysisResult, JobRequirement } from "../src/lib/types";
 
 let pass = 0;
@@ -136,6 +137,24 @@ async function main() {
   } else {
     check("closing the top gaps together is offered when several gaps exist", sim.gaps.length < 2);
   }
+
+  /*
+   * The landing page shows this simulator on the sample person. Its section
+   * renders nothing when there is no gap to show, and it prints an average
+   * beside the two scores it averages, so both are held here.
+   */
+  const demo = await careerDemo();
+  check("landing: the sample person has skills proven and gaps to pick", demo.proven.length === 3 && demo.gaps.length >= 3);
+  check(
+    "landing: the average shown is the average of the scores shown",
+    demo.together?.before === Math.round(demo.jobs.reduce((sum, job) => sum + job.score, 0) / demo.jobs.length),
+    JSON.stringify({ jobs: demo.jobs.map((job) => job.score), together: demo.together }),
+  );
+  check(
+    "landing: every gap raises at least one of the jobs shown",
+    demo.gaps.every((gap) => demo.jobs.some((job) => (gap.after[job.id] ?? 0) > job.score)),
+  );
+  check("landing: one gap is on the CV but not shown", demo.gaps.some((gap) => gap.kind === "listed"));
 
   console.log(`\n${pass} passed, ${fail} failed`);
   if (fail) {

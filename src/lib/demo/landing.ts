@@ -1,5 +1,11 @@
 import "server-only";
 import { getExampleAnalysis } from "./example";
+import { DEMO_CV, DEMO_JOB_SECONDARY } from "./fixtures";
+import { DEMO_ANALYSIS_SECONDARY_ID, DEMO_USER_ID } from "./seed";
+import { parseCv } from "@/lib/parsing/cv-parser";
+import { runAnalysis } from "@/lib/analysis/run";
+import { careerDnaFrom } from "@/lib/career-dna";
+import { simulateGaps, type GapImpact } from "@/lib/gap-simulator";
 import type { MatchStrength } from "@/lib/types";
 import { evaluateAnswer, pickFollowUp } from "@/lib/interview/evaluate";
 import { DIMENSION_LABEL } from "@/lib/interview/debrief";
@@ -40,6 +46,20 @@ export interface LandingDemo {
   fixes: { before: string; after: string; needs: string }[];
   /** The interview coach on this listing's first question. */
   practice: PracticeDemo;
+}
+
+/** Career DNA and the gap simulator, for the sample CV and its two sample jobs. */
+export interface CareerDemo {
+  years: number;
+  roles: number;
+  /** How many things a role or project shows; `proven` holds the first few. */
+  provenCount: number;
+  proven: { label: string; current: boolean; quote: string; where: string }[];
+  /** Every job checked, at the score the CV gets today. */
+  jobs: { id: string; company: string; title: string; score: number }[];
+  /** Closing one gap: what each job that asks for it would score. */
+  gaps: { key: string; label: string; kind: GapImpact["kind"]; after: Record<string, number> }[];
+  together: { labels: string[]; before: number; after: number } | null;
 }
 
 const statusOf = (match: MatchStrength): DemoStatus =>
@@ -104,6 +124,63 @@ export async function landingDemo(): Promise<LandingDemo> {
     totals,
     fixes,
     practice: practiceFor(a.interview.questions[0]),
+  };
+}
+
+/**
+ * The same person after a second job: what Career DNA shows them, and what the
+ * simulator says closing a gap would change. Both are the functions the
+ * Career DNA page calls, on the two listings the demo account has checked.
+ */
+export async function careerDemo(): Promise<CareerDemo> {
+  const cv = parseCv(DEMO_CV, "alex-morgan-cv.pdf");
+  const analyses = [
+    await getExampleAnalysis(),
+    await runAnalysis({
+      id: DEMO_ANALYSIS_SECONDARY_ID,
+      userId: DEMO_USER_ID,
+      cv,
+      jobText: DEMO_JOB_SECONDARY,
+      sourceUrl: null,
+      useModel: false,
+    }),
+  ];
+  const dna = careerDnaFrom(cv, analyses);
+  const simulation = simulateGaps(cv, analyses, dna.demand);
+
+  /* The three the simulator closes together, then one that is on the CV but
+     shown in no role: a different problem with a much cheaper fix. */
+  const missing = simulation.gaps.filter((gap) => simulation.together?.labels.includes(gap.label));
+  const listed = simulation.gaps.filter((gap) => gap.kind === "listed" && !missing.includes(gap)).slice(0, 1);
+
+  return {
+    years: Math.floor(dna.summary.years),
+    roles: dna.summary.roles,
+    provenCount: dna.proven.length,
+    proven: [...dna.proven]
+      // Lines with a figure read best at a glance.
+      .sort((a, b) => Number(/\d/.test(b.proof[0]?.quote ?? "")) - Number(/\d/.test(a.proof[0]?.quote ?? "")))
+      .slice(0, 3)
+      .map((capability) => ({
+        label: capability.label,
+        current: capability.current,
+        // In full: the figure is usually at the end of the line.
+        quote: trim(capability.proof[0]?.quote ?? "", 180),
+        where: capability.proof[0]?.where ?? "",
+      })),
+    jobs: analyses.map((analysis) => ({
+      id: analysis.id,
+      company: analysis.job.company,
+      title: analysis.job.title,
+      score: analysis.score,
+    })),
+    gaps: [...missing, ...listed].map((gap) => ({
+      key: gap.key,
+      label: gap.label,
+      kind: gap.kind,
+      after: Object.fromEntries(gap.jobs.map((job) => [job.analysisId, job.after])),
+    })),
+    together: simulation.together,
   };
 }
 
