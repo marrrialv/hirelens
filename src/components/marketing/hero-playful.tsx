@@ -62,7 +62,7 @@ const TILES: { icon: string | SimpleIcon; label: string; className: string; size
 
 const STEPS = [
   { icon: FileText, label: "Your CV" },
-  { icon: ListChecks, label: "The listing" },
+  { icon: ListChecks, label: "The job" },
   { icon: ScanSearch, label: "The score", lens: true },
   { icon: PenLine, label: "The rewrite" },
   { icon: MessageSquareText, label: "The interview" },
@@ -200,10 +200,28 @@ export function HeroPlayful({ ticker }: { ticker: React.ReactNode }) {
           </Link>
         </motion.div>
 
-        <motion.p className="mt-5 text-caption text-ink-muted" {...enter(1.1)}>
-          One free check every month. No card needed. Delete everything in one
-          click.
-        </motion.p>
+        {/*
+          What the button leads to, in the order it happens (the sign-up
+          form, then the two onboarding steps, then the report), so nobody
+          clicks without knowing what they are agreeing to.
+        */}
+        <motion.div className="mt-6" {...enter(1.1)}>
+          <ol className="mx-auto flex w-fit flex-col items-start gap-1.5 text-caption text-ink sm:flex-row sm:items-center sm:gap-2">
+            {["Create a free account", "Add your CV", "Paste a job"].map((label, i) => (
+              <li key={label} className="flex items-center gap-2">
+                {i > 0 ? <ArrowRight className="hidden size-3 text-ink-subtle sm:block" aria-hidden /> : null}
+                <span className="grid size-5 place-items-center rounded-full bg-accent-soft text-[0.6875rem] font-semibold text-accent">
+                  {i + 1}
+                </span>
+                {label}
+              </li>
+            ))}
+          </ol>
+          <p className="mt-2 text-caption text-ink-muted">
+            Your first X-Ray in about two minutes. One free every month, no card
+            needed.
+          </p>
+        </motion.div>
       </div>
 
       {/*
