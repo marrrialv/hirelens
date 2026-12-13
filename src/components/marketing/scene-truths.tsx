@@ -24,7 +24,7 @@ import { useSceneProgress } from "@/components/motion/scene";
 
 const LINES = [
   "You applied. Nothing came back.",
-  "Your CV says “responsible for”. The listing asks for proof.",
+  "Your CV says “responsible for”. The job asks for proof.",
   "The experience is there. The page doesn’t show it.",
 ];
 
@@ -58,7 +58,7 @@ export function SceneTruths() {
 
         <Finale progress={progress}>
           <span className="block text-ink-strong">There&rsquo;s no such thing as a strong CV.</span>
-          <span className="block text-ink-subtle">Only a strong CV for this listing.</span>
+          <span className="block text-ink-subtle">Only a strong CV for this job.</span>
         </Finale>
       </div>
     </div>

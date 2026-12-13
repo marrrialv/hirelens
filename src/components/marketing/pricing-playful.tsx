@@ -29,7 +29,7 @@ export function PricingPlayful() {
             </p>
             {plus ? (
               <p className="mx-auto mt-5 w-fit rounded-xl bg-surface px-4 py-2 text-caption text-ink-muted shadow-card ring-1 ring-ink/[0.05]">
-                <span className="font-semibold text-ink-strong">From ${plus.monthly} a month.</span> The line behind every point, on every listing. No ads, no data sold.
+                <span className="font-semibold text-ink-strong">From ${plus.monthly} a month.</span> The line behind every point, on every job. No ads, no data sold.
               </p>
             ) : null}
           </div>

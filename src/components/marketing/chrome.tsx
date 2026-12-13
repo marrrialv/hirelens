@@ -131,7 +131,7 @@ export function MarketingFooter({ ground = "mesh" }: { ground?: "surface" | "mes
             title="Method"
             links={[
               { label: "How scoring works", href: "/#how-it-works" },
-              { label: "How you compare", href: "/#positioning" },
+              { label: "Career DNA", href: "/#career" },
             ]}
           />
           <FooterColumn
@@ -164,7 +164,7 @@ export function MarketingFooter({ ground = "mesh" }: { ground?: "surface" | "mes
           </p>
           <p className="max-w-xl sm:text-right">
             Scores describe application competitiveness against a specific
-            listing. They are not predictions of hiring outcomes.
+            job. They are not predictions of hiring outcomes.
           </p>
         </div>
       </div>
