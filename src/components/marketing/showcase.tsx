@@ -332,19 +332,54 @@ function ScoreDial({ score, show, animate }: { score: number; show: boolean; ani
 /* ================================================================= Fix === */
 
 /** Placeholders ("[what changed as a result]") as the dashed chips the editor shows. */
-function withBlanks(text: string) {
-  // A placeholder still being typed ("[what chan") is already a chip.
-  return text.split(/(\[[^\]]*(?:\]|$))/).map((part, i) =>
-    part.startsWith("[") ? (
-      <span
-        key={i}
-        className="mx-0.5 rounded-md border border-dashed border-accent/60 bg-accent-soft px-1.5 py-0.5 text-accent"
-      >
-        {part.replace(/^\[|\]$/g, "")}
-      </span>
-    ) : (
-      <React.Fragment key={i}>{part}</React.Fragment>
-    ),
+/**
+ * A sentence typed in, with the text in the page exactly once.
+ *
+ * The part not yet typed is already there, transparent: the line keeps its
+ * final size from the start, and a screen reader, copy and paste, reader
+ * mode and search engines all get the sentence once. (It used to be drawn
+ * twice — a hidden full copy plus the visible typed copy — so anything that
+ * read the page text saw every sentence doubled.)
+ *
+ * `[placeholder]` parts become dashed chips, as the product shows them.
+ */
+function Typed({ text, shown, caret }: { text: string; shown: number; caret: boolean }) {
+  const pieces = text.split(/(\[[^\]]*\])/).filter(Boolean);
+  const starts = pieces.map((_, i) => pieces.slice(0, i).join("").length);
+  const shownIn = pieces.map((part, i) => Math.max(0, Math.min(part.length, shown - starts[i])));
+  const caretAt = caret ? shownIn.findIndex((k, i) => k < pieces[i].length) : -1;
+  return (
+    <>
+      {pieces.map((part, i) => {
+        const k = shownIn[i];
+        const here = i === caretAt;
+        const mark = here ? <span aria-hidden className="xray-caret">|</span> : null;
+        if (part.startsWith("[")) {
+          const label = part.slice(1, -1);
+          const seen = Math.max(0, Math.min(label.length, k - 1));
+          return (
+            <span
+              key={i}
+              className={cn(
+                "mx-0.5 rounded-md border border-dashed px-1.5 py-0.5 transition-opacity duration-150",
+                k > 0 ? "border-accent/60 bg-accent-soft text-accent" : "border-transparent opacity-0",
+              )}
+            >
+              {label.slice(0, seen)}
+              {mark}
+              <span className="opacity-0">{label.slice(seen)}</span>
+            </span>
+          );
+        }
+        return (
+          <React.Fragment key={i}>
+            {part.slice(0, k)}
+            {mark}
+            <span className="opacity-0">{part.slice(k)}</span>
+          </React.Fragment>
+        );
+      })}
+    </>
   );
 }
 
@@ -357,7 +392,6 @@ export function FixLine({ demo }: { demo: LandingDemo }) {
   const typed = useTypewriter(after, phaseOf(step, 2));
 
   if (!fix) return null;
-  const visible = fix.after.slice(0, typed);
 
   return (
     <section id="improve" className="relative scroll-mt-20 py-14 sm:py-24">
@@ -390,12 +424,8 @@ export function FixLine({ demo }: { demo: LandingDemo }) {
           </div>
 
           <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-[hsl(156_70%_24%)]">Said more clearly</p>
-          <p className="mt-2 min-h-[3.5em] text-body font-medium leading-relaxed text-ink-strong sm:text-lead">
-            <span className="sr-only">{fix.after}</span>
-            <span aria-hidden>
-              {withBlanks(visible)}
-              {typed < fix.after.length && step >= 2 ? <span className="xray-caret">|</span> : null}
-            </span>
+          <p className="mt-2 text-body font-medium leading-relaxed text-ink-strong sm:text-lead">
+            <Typed text={fix.after} shown={typed} caret={step >= 2 && typed < fix.after.length} />
           </p>
 
           <motion.p
@@ -536,8 +566,8 @@ export function MockInterview({ demo }: { demo: LandingDemo }) {
             </div>
 
             <p className="mt-6 max-w-sm text-balance text-[1.1875rem] font-semibold leading-snug tracking-[-0.015em] text-ink-strong sm:text-[1.375rem]">
-              <span className="sr-only">{p.question}</span>
-              <span aria-hidden>
+              {/* One copy of the question: each word fades in where it already sits. */}
+              <span>
                 {words.map((word, i) => (
                   <span
                     key={i}
@@ -576,18 +606,13 @@ export function MockInterview({ demo }: { demo: LandingDemo }) {
               Your answer
               <span className="rounded-md bg-ink/[0.05] px-1.5 py-0.5 text-[0.6875rem] font-medium text-ink-muted">Sample</span>
             </p>
-            <p className="mt-3 min-h-[8.5em] text-caption leading-relaxed text-ink">
-              <span className="sr-only">{p.answer}</span>
-              <span aria-hidden>
-                {step >= 2 ? (
-                  <>
-                    {p.answer.slice(0, typed)}
-                    {typed < p.answer.length ? <span className="xray-caret">|</span> : null}
-                  </>
-                ) : (
-                  <span className="text-ink-subtle">Your answer appears here as you speak.</span>
-                )}
-              </span>
+            <p className="relative mt-3 text-caption leading-relaxed text-ink">
+              <Typed text={p.answer} shown={step >= 2 ? typed : 0} caret={step >= 2 && typed < p.answer.length} />
+              {step < 2 ? (
+                <span aria-hidden className="absolute inset-x-0 top-0 text-ink-subtle">
+                  Your answer appears here as you speak.
+                </span>
+              ) : null}
             </p>
 
             <div
