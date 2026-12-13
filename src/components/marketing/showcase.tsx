@@ -3,11 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { motion, useInView } from "motion/react";
-import { ArrowRight, Check, Mic, RotateCcw, ScanSearch } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Mic, RotateCcw, ScanSearch } from "lucide-react";
 import { useReducedMotion } from "@/components/motion/use-reduced-motion";
 import { useIsClient } from "@/components/motion/use-is-client";
 import type { DemoStatus, LandingDemo } from "@/lib/demo/landing";
 import { cn } from "@/lib/utils";
+import { DIMENSIONS, MATCH_CREDIT } from "@/lib/scoring/weights";
 
 /**
  * The landing page below the hero: what HireLens does, shown doing it.
@@ -149,7 +150,7 @@ export function XRayLive({ demo }: { demo: LandingDemo }) {
               Paste a job. <span className="text-ink-subtle">See what your CV proves.</span>
             </>
           }
-          sub={`A real X-Ray of a sample CV against a ${demo.company} listing. Every line below is the product's own output.`}
+          sub={`A real X-Ray of a sample CV against a sample ${demo.company} job. Every line below is the product's own output.`}
         />
 
         <div ref={ref} className="mx-auto mt-8 grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-4 sm:mt-12 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
@@ -237,7 +238,8 @@ export function XRayLive({ demo }: { demo: LandingDemo }) {
             <p className="mt-1 max-w-[16rem] text-[0.75rem] leading-snug text-ink-subtle">
               How much of this job the CV shows. Not a chance of being hired.
             </p>
-            <p className="mt-5 text-[0.75rem] text-ink-subtle">All {totals.requirements} requirements in the listing</p>
+            <HowScored score={demo.score} />
+            <p className="mt-5 text-[0.75rem] text-ink-subtle">All {totals.requirements} requirements in the job</p>
             <dl className="mt-2 grid w-full grid-cols-2 gap-2 text-left">
               {tally.map((t, i) => (
                 <motion.div
@@ -278,6 +280,44 @@ export function XRayLive({ demo }: { demo: LandingDemo }) {
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * How the number is made, folded away until asked for.
+ *
+ * Read from the scoring configuration itself (src/lib/scoring/weights.ts),
+ * so this can never describe a different model from the one that scored.
+ */
+function HowScored({ score }: { score: number }) {
+  const partial = Math.round(MATCH_CREDIT.partial * 100);
+  return (
+    <details className="group mt-3 w-full text-left">
+      <summary className="focus-ring mx-auto flex w-fit cursor-pointer list-none items-center gap-1 rounded-md px-1 py-1 text-[0.75rem] font-semibold text-accent [&::-webkit-details-marker]:hidden">
+        How is {score} worked out?
+        <ChevronDown className="size-3.5 transition-transform duration-200 group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="mt-2 rounded-xl bg-surface/80 px-3.5 py-3 ring-1 ring-line">
+        <p className="text-[0.75rem] leading-snug text-ink">
+          Seven parts, each scored from your CV against this job, then added up with fixed weights:
+        </p>
+        <ul className="mt-2.5 space-y-1.5">
+          {DIMENSIONS.map((d) => (
+            <li key={d.key} className="grid grid-cols-[minmax(0,1fr)_4rem_2.25rem] items-center gap-2 text-[0.6875rem]">
+              <span className="truncate text-ink-muted">{d.label}</span>
+              <span aria-hidden className="h-1 overflow-hidden rounded-full bg-ink/[0.07]">
+                <span className="block h-full rounded-full bg-accent-fill" style={{ width: `${(d.weight / 0.3) * 100}%` }} />
+              </span>
+              <span className="text-right font-semibold tabular-nums text-ink-strong">{Math.round(d.weight * 100)}%</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2.5 text-[0.6875rem] leading-snug text-ink-muted">
+          In skills, a requirement your CV shows strongly counts in full, a partial one counts {partial}%, a missing one counts nothing.
+          The same CV and job always give the same number. Every X-Ray shows this sum part by part.
+        </p>
+      </div>
+    </details>
   );
 }
 
