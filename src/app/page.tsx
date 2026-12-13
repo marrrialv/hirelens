@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { MarketingFooter } from "@/components/marketing/chrome";
 import { MarketingNav } from "@/components/marketing/nav";
 import { HeroPlayful } from "@/components/marketing/hero-playful";
@@ -81,11 +80,10 @@ function ClosingCta() {
                   <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden />
                 </Link>
               </span>
-              <Button asChild size="lg" variant="outline">
-                <Link href="/example">Explore an example</Link>
-              </Button>
             </div>
-            <p className="mt-6 text-caption text-ink-muted">One X-Ray free every month. No card required.</p>
+            <p className="mt-6 text-caption text-ink-muted">
+              Create a free account, add your CV, paste a job. One X-Ray free every month, no card needed.
+            </p>
           </div>
         </Reveal>
       </div>
